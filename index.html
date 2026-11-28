@@ -5967,7 +5967,7 @@ const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
 // Later changes don't push a backup already waiting further back (steady progress would otherwise postpone it for good)
-function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;if(CL.st==="synced")clSet("pending");
+function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
   CL.timer=setTimeout(clSync,Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
 function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender()}
 function clBoot(){

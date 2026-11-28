@@ -16,7 +16,7 @@ service cloud.firestore {
         && request.resource.data.rev is int
         && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1)
         && request.resource.data.at == request.time;
-      allow delete: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
     match /{document=**} {
       allow read, write: if false;

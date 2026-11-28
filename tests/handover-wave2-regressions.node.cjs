@@ -7,20 +7,16 @@ const path = require("node:path");
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
-test("1. firestore.rules validates save non-empty, v int, summary keys, and forbids delete", () => {
+// (the owner may still delete their own backup, as in Port Meridien: the game never does, and it is their data)
+test("1. firestore.rules validates save non-empty, v int and summary keys", () => {
   const rules = read("firestore.rules");
   assert.match(rules, /save\.size\(\)\s*>\s*0/, "save must be non-empty");
   assert.match(rules, /request\.resource\.data\.v is int/, "v must be validated as int");
   assert.match(rules, /summary\.keys\(\)\.hasOnly\(\['cr',\s*'cars',\s*'lvl',\s*'found',\s*'cups',\s*'mods'\]\)/, "summary keys must be restricted");
-  assert.match(rules, /allow delete:\s*if false;/, "delete must be disallowed to preserve monotonic rev");
 });
 
-test("2. clChanged() marks synced state as pending when local edits schedule a backup", () => {
-  const html = read("index.html");
-  const m = html.match(/function clChanged\(\)\{[\s\S]*?\n/);
-  assert.ok(m, "clChanged found");
-  assert.match(m[0], /if\(CL\.st==="synced"\)clSet\("pending"\)/, "clChanged() must transition synced -> pending");
-});
+// (no "pending" while a backup waits its few seconds: pending is the retry state after a failed backup, which the
+// garage shows as a warning, NOT BACKED UP, and the 60 s retry loop acts on)
 
 test("3. expired Firebase session clears cached name and email from localStorage", () => {
   const html = read("index.html");
