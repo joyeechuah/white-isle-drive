@@ -7,12 +7,16 @@ service cloud.firestore {
     match /saves/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['save', 'v', 'summary', 'rev', 'at'])
         && request.resource.data.keys().hasOnly(['save', 'v', 'summary', 'rev', 'at'])
-        && request.resource.data.save is string && request.resource.data.save.size() < 900000
+        && request.resource.data.save is string && request.resource.data.save.size() > 0 && request.resource.data.save.size() < 900000
+        && request.resource.data.v is int && request.resource.data.v >= 1 && request.resource.data.v <= 100
+        && request.resource.data.summary is map
+        && request.resource.data.summary.keys().hasOnly(['cr', 'cars', 'lvl', 'found', 'cups', 'mods'])
         && request.resource.data.rev is int
         && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1)
         && request.resource.data.at == request.time;
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;
