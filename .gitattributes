@@ -1,0 +1,22 @@
+# Line endings: every text file is stored and checked out with LF, on every system, whatever core.autocrlf says.
+# On Windows, git is often set to check text out with CRLF; the test tooling and the game's sources expect LF,
+# and the repository already stores LF everywhere (tests/line-endings.spec.js checks both).
+* text=auto eol=lf
+
+# Binary assets are never converted, even when git's own guess would take one for text
+*.mp3 binary
+*.ogg binary
+*.wav binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.glb binary
+*.pdf binary
+*.zip binary
