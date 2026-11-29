@@ -6048,10 +6048,14 @@ function clSync(){clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.app
   if(CL.other||CL.mustRead){clSet("connecting");return clReadAccount().catch(clAccountError)}
   const full=clHash(clCanon(clPayload(save)));if(full===CL.meta.full&&CL.st==="synced")return Promise.resolve();
   return clUpload(CL.meta.rev)}
-// If the service isn't loaded yet (loading it failed when the panel opened), the tap only loads it and the button
-// comes back for a fresh tap: phones block a window opened after a wait, so it never opens one late
+// Retry a remembered account through the startup check, including cleanup if its session has ended.
+function clPrepareSignIn(msg){
+  if(CL.meta.uid)return clConnect(false);
+  clSet("connecting");
+  return CL.ad.init().then(()=>{if(!tabIdle&&CL.st==="connecting")clSet("guest",msg)},clAccountError)}
+// If loading failed when the panel opened, the tap only retries initialization. A fresh tap can open Google's window.
 function clSignIn(){if(CL.busy||CL.signingOut)return;
-  if(CL.ad&&CL.ad.loaded===false){clSet("connecting");CL.ad.init().then(()=>clSet(CL.meta.uid?"signedout":"guest","Ready: tap SIGN IN WITH GOOGLE."),e=>clSet(clOff(e)?"offline":"error",clErr(e)));return}
+  if(CL.ad&&CL.ad.loaded===false){clPrepareSignIn("Ready: tap SIGN IN WITH GOOGLE.");return}
   clConnect(true)}
 function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying)return;
   CL.signingOut=CL.ad.signOut().then(()=>{
@@ -6087,7 +6091,7 @@ function clKeep(which){const p=CL.pick;if(tabIdle||!p)return;CL.pick=null;show("
   if(which==="acc"){if(p.cloud)clApply(p.doc,p.cloud);else clStartNew(p.doc)}else clUpload(p.doc&&p.doc.rev||0)}
 function clOpen(){if(CL.pick){clPickShow();return}show("cloud",true);
   // the service loads while the panel is open, so SIGN IN can open Google's window at once
-  if(CL.ad&&!CL.user&&CL.ad.init&&!CL.ad.loaded&&CL.st!=="connecting"){CL.st="connecting";CL.ad.init().then(()=>{if(CL.st==="connecting")clSet(CL.meta.uid?"signedout":"guest")},e=>clSet(clOff(e)?"offline":"error",clErr(e)))}
+  if(CL.ad&&!CL.user&&CL.ad.init&&!CL.ad.loaded&&CL.st!=="connecting")clPrepareSignIn();
   clRender();try{$(CL.user?"clClose":"clIn").focus({preventScroll:true})}catch(e){}}
 const clOverlayOpen=()=>!$("cloud").classList.contains("hide")||!$("cloudPick").classList.contains("hide");
 function clDeferPick(){if(CL.pick)CL.pick.deferred=true;show("cloudPick",false);clRender()}
