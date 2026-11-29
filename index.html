@@ -80,9 +80,11 @@ body.touch #lhint{display:none}
 #gpick{position:absolute;left:50%;top:calc(20px + var(--st));transform:translateX(-50%);display:flex;align-items:center;gap:12px;pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;backdrop-filter:blur(8px)}
 #gpick .gnav{width:36px;height:36px;font-size:14px;border:0;background:transparent}
 #gpick .gnav:hover{background:rgba(255,255,255,.1)}
-#gdots{display:flex;gap:8px}
-.gdot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);border:0;padding:0;cursor:pointer}
-.gdot.on{background:#fff;transform:scale(1.35)}
+#gdots{display:flex;gap:0}
+.gdot{display:grid;place-items:center;width:24px;height:32px;background:transparent;border:0;border-radius:6px;padding:0;cursor:pointer}
+.gdot::before{content:"";width:6px;height:6px;border-radius:6px;background:#a7adb3}
+.gdot:hover::before{background:var(--ink)}
+.gdot.on::before{width:16px;background:var(--acc)}
 #gbar{position:absolute;left:0;right:0;bottom:0;padding:70px max(26px,calc(16px + var(--sr))) calc(22px + var(--sb)) max(26px,calc(16px + var(--sl)));background:linear-gradient(transparent,rgba(0,0,0,.92) 48%);display:flex;align-items:flex-end;justify-content:space-between;gap:18px 28px;flex-wrap:wrap;pointer-events:auto}
 .cname{min-width:0}
 .cname .mk{font-size:10px;letter-spacing:.4em;color:var(--mute);font-weight:700;text-transform:uppercase}
@@ -149,6 +151,7 @@ body.touch #lhint{display:none}
 #keys{position:absolute;left:50%;bottom:calc(18px + var(--sb));transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.55);white-space:nowrap;transition:opacity 1s;text-shadow:0 1px 4px #000}
 #chips{position:fixed;top:calc(14px + var(--st));right:calc(14px + var(--sr));z-index:26;display:flex;gap:6px}
 .chip{background:var(--panel);border:1px solid var(--line);padding:8px 12px;font-size:10px;letter-spacing:.18em;border-radius:3px;cursor:pointer;font-weight:700;backdrop-filter:blur(8px)}
+body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .chip:hover{border-color:#fff}
 #chRear[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
 #damageHud{align-self:flex-start;pointer-events:auto;cursor:pointer;min-height:42px;background:rgba(10,22,31,.88);color:#f2b33d;border:1px solid rgba(242,179,61,.55);border-radius:4px;padding:7px 12px;font-size:11px;font-weight:800;letter-spacing:.08em;white-space:nowrap;text-align:left;touch-action:manipulation}
@@ -168,8 +171,8 @@ body.touch #lhint{display:none}
 /* touch pads */
 #pads{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
 .pz{display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
-.pb{border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7);font-weight:700;font-size:11px;letter-spacing:.06em;touch-action:none;backdrop-filter:blur(6px)}
-.pb.on{background:rgba(255,255,255,.3);border-color:#fff;color:#fff;transform:scale(.94)}
+.pb{border-radius:50%;background:rgba(18,25,31,.68);border:2px solid rgba(255,255,255,.64);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;letter-spacing:.06em;touch-action:none;backdrop-filter:blur(6px)}
+.pb.on{background:rgba(21,68,79,.9);border-color:#fff;color:#fff;transform:scale(.94)}
 #bL,#bR{width:76px;height:76px;font-size:24px}
 #bG{width:84px;height:84px} #bB{width:66px;height:66px} #bB.rev{font-size:10px;letter-spacing:.02em} #bH{width:58px;height:58px;font-size:10px}
 
@@ -230,8 +233,8 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
 body.touch #minWrap{bottom:auto;top:calc(150px + var(--st) + var(--tlx,0px));left:calc(14px + var(--sl))}
 body.touch #speedo{bottom:auto;top:calc(60px + var(--st))}
 body.touch #toasts{top:calc(196px + var(--st))}
-/* short landscape phones: the touch pads fill the lower right, so toasts sit in the clear band under the top bar */
-@media (max-height:520px){body.touch #toasts{top:calc(130px + var(--st));right:auto;left:50%;transform:translateX(-50%);align-items:center;width:min(300px,40vw)}}
+/* short landscape phones: keep chips tall for touch without crowding speedo, and keep toasts off the centre road */
+@media (max-height:520px){body.touch #chips{top:calc(8px + var(--st))}body.touch #toasts{top:calc(58px + var(--st));right:calc(136px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(220px,32vw)}}
 /* and on the shortest (360 px tall), the smaller minimap and its GPS line sit higher, clear of the steering buttons */
 @media (max-height:400px){body.touch #minWrap{top:calc(124px + var(--st) + var(--tlx,0px))}}
 /* landscape phones: the damage pill sits beside the money, level and place instead of under them, so the column
@@ -253,6 +256,8 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 /* narrow portrait phones: the top bar takes two rows (chips, then money / level / place),
    and centre messages move into the clear band under the minimap */
 @media (max-width:560px){
+  #chips{top:calc(6px + var(--st));left:calc(8px + var(--sl));right:calc(8px + var(--sr));gap:4px}
+  #chips .chip{flex:1;min-width:0;padding:4px 1px;min-height:44px;letter-spacing:.08em}
   #tl{top:calc(56px + var(--st))}
   body.touch #speedo{top:calc(56px + var(--st))}
   body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px))}
@@ -263,8 +268,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #evhud>div{min-width:0;padding:4px 9px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   #evhud span{font-size:10px;letter-spacing:.14em}
   #evhud b{font-size:17px}
-  #toasts,body.touch #toasts{top:calc(394px + var(--st));right:auto;left:50%;transform:translateX(-50%);align-items:center;width:min(300px,calc(100% - 32px))}
-  #count{top:58%;font-size:96px}
+  #toasts,body.touch #toasts{top:calc(192px + var(--st));bottom:auto;right:calc(14px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(236px,calc(100% - 156px))}
+  .toast{padding:6px 10px} .toast b{font-size:11px;letter-spacing:.14em} .toast span{font-size:11px}
+  #count{top:44%;font-size:96px}
   #wrong{top:48%}
   #prompt,body.touch #prompt{bottom:calc(250px + var(--sb));white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 32px)}
   #gtitle .t,#dTitle .t{font-size:22px}
@@ -296,9 +302,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 .cub{display:flex;gap:8px}.cub .mbtn{flex:1}.cub .mbtn:disabled{opacity:.4;cursor:default}
 @media (max-width:640px){#cust{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:48%;padding:12px 14px}#cust h2{font-size:20px}#cuMin{display:block}#cust.mini{height:auto}}
 @media (max-height:520px) and (min-width:641px){#cust{top:8px;bottom:8px;width:min(340px,48%)}}
-.swb{width:19px;height:19px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0;flex:none}
+.swb{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0;flex:none}
 /* larger on touch screens, the ten colours still on one row (at 30 px they took two, as in Port Meridien) */
-@media (pointer:coarse){.sw{gap:7px;max-width:320px}.swb{width:25px;height:25px}.co,#cuViews .co{min-height:36px;padding:8px 11px}}
+@media (pointer:coarse){.sw{gap:7px;max-width:320px}.swb{width:25px;height:25px}#cuMin{width:42px;height:42px}.co,#cuViews .co{min-height:36px;padding:8px 11px}}
 .swb:hover{border-color:rgba(255,255,255,.7)}
 .swb.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 0 4px rgba(255,255,255,.9)}
 #mapZoom{position:absolute;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));display:flex;flex-direction:column;gap:6px}
@@ -1544,7 +1550,7 @@ function buildRoadMeshes(){
     const lines=[],ly=YO+.02;
     if(e.type==="highway")lines.push(strip(-.3,-.12,ly,false,free(1)),strip(.12,.3,ly,false,free(1)),strip(-3.95,-3.75,ly,false,dash(1)),strip(3.75,3.95,ly,false,dash(1)));
     else if(e.type!=="drive")lines.push(strip(-.1,.1,ly,false,dash(1)));
-    if(e.type==="coast"||e.type==="country"||e.type==="highway")lines.push(strip(-e.half+.35,-e.half+.55,ly,false,free(2.5)),strip(e.half-.55,e.half-.35,ly,false,free(2.5)));
+    if(e.type==="coast"||e.type==="country"||e.type==="highway")lines.push(strip(-e.half+.35,-e.half+.55,ly,false,free(3.5)),strip(e.half-.55,e.half-.35,ly,false,free(3.5)));
     for(const g of lines)rq(g,lineM,false);
     // zebra crossings and stop lines just outside town junctions
     if(e.type==="town"){
@@ -1880,6 +1886,9 @@ function buildHouse(){
   for(let x=1;x<=21;x+=1.5)put(B(.09,1.5,.09),darkM,x,6,19.1);
   put(B(21,.12,.12),darkM,11,6.75,19.1);
   for(let s=0;s<10;s++)put(B(3.2,.28,.9),darkM,-1.6,.35+s*.5,19.4+s*.9,true);
+  // twin diagonal steel stringers supporting the stair treads cleanly from floor to mezzanine
+  const stLen=Math.hypot(4.65,8.6),stPitch=-Math.atan2(4.65,8.6);
+  for(const sx of[-2.95,-.25]){const b=put(B(.18,.34,stLen),darkM,sx,2.42,23.5,true);b.rotation.order="YXZ";b.rotation.x=stPitch}
   put(B(6,3,.9),new THREE.MeshPhongMaterial({color:0x8d7a5f}),6,7,29.3,true);
   for(let i=0;i<12;i++)put(B(.35,1.6,.6),new THREE.MeshPhongMaterial({color:new THREE.Color(`hsl(${i*29},30%,40%)`).getHex()}),3.6+i*.42,7.2,29);
   put(B(.7,1.9,.4),new THREE.MeshPhongMaterial({color:0xf2f2f2}),14,6.2,25.5,true);
@@ -2536,7 +2545,7 @@ const headlinerM=new THREE.MeshLambertMaterial({color:0x2c2e31});
 // what every car shares and no car may free: wheel and body shapes, their textures, the common materials
 function carShared(){
   const G=new Set(Object.values(wheelGeo)),M=new Set([tireM,rimM,spokeM,blurM,gaugeM,darkInM,seatM,headlinerM,shadowM,trafficWheelM]),T=new Set([gaugeTex,blurM.map,shadowM&&shadowM.map]);
-  for(const k in SHAPE_CACHE){const p=SHAPE_CACHE[k];G.add(p.body);G.add(p.cabin);G.add(p.bodyR);G.add(p.bodyL);for(const t of [p.bt,p.ct])for(const x of Object.values(t))T.add(x);
+  for(const k in SHAPE_CACHE){const p=SHAPE_CACHE[k];G.add(p.body);G.add(p.cabin);G.add(p.bodyR);G.add(p.bodyL);if(p.headGeo)G.add(p.headGeo);if(p.tailGeo)G.add(p.tailGeo);for(const t of [p.bt,p.ct])for(const x of Object.values(t))T.add(x);
     for(const l of Object.values(p.liv))for(const x of [l.R,l.L,l.cab])if(x)T.add(x);for(const m of Object.values(p.glass))M.add(m)}
   for(const t of Object.values(PLATE_TEX))T.add(t);
   for(const k in WHEEL_CACHE)for(const g of Object.values(WHEEL_CACHE[k]))G.add(g);
@@ -2597,6 +2606,8 @@ function studioEnvTex(){
 const curCarEnv=()=>STUDIO_ENV.on?studioEnvTex():CAR_ENV.tex;
 function carIndoors(on){
   if(STUDIO_ENV.on===on)return;STUDIO_ENV.on=on;
+  const hc=on?0x6b6458:0xfff4e0;
+  for(const m of [carMeshes,showMeshes])for(const k in m)if(m[k]&&m[k].headM)m[k].headM.color.setHex(hc);
   const tex=curCarEnv();if(!tex)return;
   for(const m of CAR_ENV.mats){m.envMap=tex;m.needsUpdate=true}
 }
@@ -2812,8 +2823,8 @@ function cabinPaint(K){
     // edge, behind its rear edge), not by how steep they are: the raked screens of the GT, muscle car and supercar
     // face the sky as much as the roof does, and were painted body colour (no front or rear window from above)
     const sd=Math.abs(nx)>.5&&Math.abs(nz)<.5,mid=Math.abs(nx)<.55;
-    if(sd){if(Math.abs(z-zB)<.045){o.c=.015;o.r=.15;o.m=0;return}
-      if(y>T-.035||z<K.cz0+.25){o.c=1;o.r=.36;o.m=.35;return}glass();return}
+    if(sd){if(y>T-.035||z<K.cz0+.25){o.c=1;o.r=.36;o.m=.35;return}
+      if(Math.abs(z-zB)<.045){o.c=.015;o.r=.15;o.m=0;return}glass();return}
     if(z<=zRF-.03&&z>=zRR+.03&&ny>.5){o.c=1;o.r=.36;o.m=.35;return}       // roof
     if(mid&&z>zRF+.03){glass();return}                                     // windscreen
     // rear window: glass in the middle, framed in body colour (a strip under the roof's end, the pillars either side
@@ -2833,8 +2844,22 @@ function carParts(pr,shape,q,openCockpit){
   const zs=body.userData.zs,M=body.userData.M,cut=(zz)=>{let i=0;while(i<zs.length-1&&zs[i]<zz)i++;return i};
   const iR=cut(K.z0+.6),iF=cut(K.z1-.62);
   const ranges={tail:[0,iR*M*6],head:[iF*M*6,(NS-iF)*M*6]};
+  const lightSlice=(rng,lift)=>{
+    const[start,count]=rng;
+    const idx=body.index.array,srcP=body.attributes.position,srcN=body.attributes.normal,srcU=body.attributes.uv;
+    const map=new Map(),pos=[],nrm=[],uv=[],out=[];
+    for(let k=start;k<start+count;k++){const v=idx[k];let nv=map.get(v);
+      if(nv===undefined){nv=map.size;map.set(v,nv);
+        const nx=srcN.getX(v),ny=srcN.getY(v),nz=srcN.getZ(v);
+        pos.push(srcP.getX(v)+nx*lift,srcP.getY(v)+ny*lift,srcP.getZ(v)+nz*lift);
+        nrm.push(nx,ny,nz);uv.push(srcU.getX(v),srcU.getY(v))}
+      out.push(nv)}
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("normal",new THREE.Float32BufferAttribute(nrm,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(out);return g};
+  const headGeo=lightSlice(ranges.head,.004),tailGeo=lightSlice(ranges.tail,.004);
   const half=ix=>{const g=new THREE.BufferGeometry();for(const n of ["position","normal","uv"])g.setAttribute(n,body.attributes[n]);g.setIndex(ix);return g};
-  return SHAPE_CACHE[key]={K,body,cabin,bt,ct,ranges,bodyR:half(body.userData.idxR),bodyL:half(body.userData.idxL),liv:{},glass:{},q};
+  return SHAPE_CACHE[key]={K,body,cabin,bt,ct,ranges,headGeo,tailGeo,bodyR:half(body.userData.idxR),bodyL:half(body.userData.idxL),liv:{},glass:{},q};
 }
 /* ---------- wheels ---------- */
 const WHEEL_CACHE={};
@@ -3025,27 +3050,25 @@ function buildLook(cd,color,env,q,mods){
     const lb=lm(mk.R,parts.bt.rm);
     if(mk.L)shell.add(new THREE.Mesh(parts.bodyR,lb),new THREE.Mesh(parts.bodyL,lm(mk.L,parts.bt.rm)));else shell.add(new THREE.Mesh(parts.body,lb));
     if(mk.cab)glass.add(new THREE.Mesh(parts.cabin,lm(mk.cab,parts.ct.rm)))}
-  // lights glow from copies of the front and rear of the body, added on top
-  const lightMat=c=>new THREE.MeshBasicMaterial({color:c,map:parts.bt.lit,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
-  const headM=lightMat(0xfff4e0),tailM=lightMat(0x9a0e00);
-  const hl=new THREE.Mesh(parts.body,headM),tl=new THREE.Mesh(parts.body,tailM);
-  hl.onBeforeRender=(r,s,c,g)=>g.setDrawRange(parts.ranges.head[0],parts.ranges.head[1]);hl.onAfterRender=(r,s,c,g)=>g.setDrawRange(0,Infinity);
-  tl.onBeforeRender=(r,s,c,g)=>g.setDrawRange(parts.ranges.tail[0],parts.ranges.tail[1]);tl.onAfterRender=(r,s,c,g)=>g.setDrawRange(0,Infinity);
+  // lights glow from outward-offset front and rear shells, avoiding depth fighting against curved bodywork
+  const lightMat=c=>new THREE.MeshBasicMaterial({color:c,map:parts.bt.lit,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+  const headM=lightMat(STUDIO_ENV.on?0x6b6458:0xfff4e0),tailM=lightMat(0x9a0e00);
+  const hl=new THREE.Mesh(parts.headGeo,headM),tl=new THREE.Mesh(parts.tailGeo,tailM);
   shell.add(hl,tl);
   const add=(g,m,x,y,z,par)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;(par||shell).add(o);return o};
   // mirrors on the doors, just behind the windscreen base
   const mz=pr.ws[0]-.18,my=pr.ws[1]+.07;
-  // the mirror sits on the door top, just outside the glass, on a short black arm
+  // the mirror sits on the door top, just outside the glass, on a short black arm anchored into the door/A-pillar
   // The cap uses the same paint and finish as the body. Sample bare bonnet paint
   // at its centreline; wrapping the whole body atlas around a cap put grille and lamp marks on it.
   const capGeo=new THREE.SphereGeometry(.1,16,10),capUv=capGeo.attributes.uv;
   const bonnetZ=(pr.ws[0]+K.z1)/2;
   const paintU=Math.acos(1-2*(bonnetZ-K.z0)/(K.z1-K.z0))/Math.PI;
   for(let i=0;i<capUv.count;i++)capUv.setXY(i,paintU,1);
-  for(const s of [-1,1]){const hw=K.halfW(mz),xs=hw-S.tuck*1.7;
-    const cap=add(capGeo,bodyM,s*(hw+.02),my+.07,mz);cap.scale.set(.8,.55,1.1);
-    const gl=add(new THREE.CircleGeometry(.075,16),Mt.chrome,s*(hw+.02),my+.07,mz-.105);gl.rotation.y=Math.PI;gl.scale.set(1.05,.68,1);
-    add(new THREE.BoxGeometry(hw+.02-xs,.03,.07),Mt.black,s*(xs+hw+.02)/2,my+.03,mz+.02)}
+  for(const s of [-1,1]){const hw=K.halfW(mz),xs=Math.max(.42,hw-S.tuck*2.1-.06),cx=hw+.015;
+    const cap=add(capGeo,bodyM,s*cx,my+.055,mz);cap.scale.set(.8,.55,1.1);
+    const gl=add(new THREE.CircleGeometry(.075,16),Mt.chrome,s*cx,my+.055,mz-.105);gl.rotation.y=Math.PI;gl.scale.set(1.05,.68,1);
+    add(new THREE.BoxGeometry(cx-xs,.042,.075),Mt.black,s*(xs+cx)/2,my+.046,mz+.012)}
   // number plates
   const pyF=K.bp.bot(K.z1-.1)+.13,pyR=K.bp.bot(K.z0+.1)+.2;
   const pm=plateMat(M.plate);
@@ -5126,7 +5149,8 @@ let headLight=null,fillLight=null,curId=save.cur,testDrive=null;
 // the two street lamps nearest the car shine for real, so the car (not just the road) lights up as it passes under them
 const LAMP_LIGHTS=[0,1].map(()=>{const l=new THREE.PointLight(0xffc68a,0,26,1.3);scene.add(l);return l});
 const curCar=()=>carById(curId);
-function setState(s){state=s;carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
+function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
+function setState(s){if(s!=="PAUSE")hideRepair();state=s;carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
 function show(id,on){$(id).classList.toggle("hide",!on)}
 function hudOn(on){show("hud",on);show("chips",on);show("pads",on&&isTouch)}
 
