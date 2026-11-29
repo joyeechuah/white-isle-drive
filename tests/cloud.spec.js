@@ -429,6 +429,22 @@ test.describe("cloud save", () => {
     });
   }
 
+  test("an expired session clears cached name and email while keeping the progress owner id", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await progress(game, 345678);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await setCloud(game, "s.user=null;");
+    await game.reload();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("signedout");
+    const kept = await game.eval(() => JSON.parse(localStorage.getItem(__T.CLOUD_KEY)));
+    expect(kept).toMatchObject({ uid: "u1", name: "", email: "", owner: "u1", ownerName: "" });
+    await setCloud(game, `s.acct={uid:"u2",name:"Sam",email:"sam@example.com"};`);
+    await signIn(page, game);
+    await expect(page.locator("#cloudPick")).toBeVisible();
+  });
+
   test("reconnecting after a failed account lookup still asks before sharing progress", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
