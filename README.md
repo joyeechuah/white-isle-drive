@@ -123,6 +123,7 @@ The tests run against the real `index.html`, read fresh on every run. For tests 
 - **Customise**: options show on the car as you pick them and on the car you drive, APPLY pays the total once and saves it, CANCEL and Escape change nothing, options you can't afford can't be applied, every option builds on every body type, a race number reads the right way on both doors, a damaged customisation save is cleaned and selling a car forgets its customisation.
 - **Car models**: every car builds a sound body and glasshouse, paint reaches both, cars of one body type share shapes and textures, and freeing a car keeps what the others share.
 - **Stability and performance**: no leftovers after many screen changes, long frame gaps, a hidden tab, memory over a long drive, and measurements of frame cost, GPU load, load time and memory.
+- **Line endings**: the test hooks fit `index.html` with LF or CRLF line endings, and `.gitattributes` checks text out with LF on every system, Windows included, while binary assets come back byte for byte and `vendor/three.min.js` still matches its integrity hash.
 
 GitHub Actions (`.github/workflows/test.yml`) runs ESLint and then the suite on every push to `main` and every pull request. A failing test fails the run, and the HTML report, with screenshots and traces of any failure, is attached to it.
 

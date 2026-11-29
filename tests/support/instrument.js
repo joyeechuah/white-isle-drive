@@ -58,8 +58,11 @@ function count(hay, needle) {
   return n;
 }
 
-function instrumentedPage() {
-  let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+// source: the page to instrument, index.html from disk unless a test passes its own copy. A checkout on Windows can
+// have CRLF line endings; they're made LF first so the edits match either way. The browser's HTML parser turns
+// every CRLF into LF before it reads the page, so this serves the page the game would have run anyway
+function instrumentedPage(source = fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) {
+  let html = source.replace(/\r\n/g, "\n");
   for (const e of EDITS) {
     const n = count(html, e.find);
     if (n !== 1)
