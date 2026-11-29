@@ -5,14 +5,20 @@
 // The real Firebase service can't be reached from the tests: its code is checked by hand (see CLOUD_SETUP.md).
 const { test, expect, Game } = require("./support/game");
 
-const FAKE_CLOUD = () => {
+const FAKE_CLOUD = (trackLoading = false) => {
   const K = "__fakeCloud",
     st = () => JSON.parse(localStorage.getItem(K) || "null") || { docs: {}, user: null, fail: false, puts: 0, acct: { uid: "u1", name: "Jo", email: "jo@example.com" } },
     keep = (s) => localStorage.setItem(K, JSON.stringify(s)),
     down = () => Promise.reject(Object.assign(new Error("offline"), { code: "unavailable" }));
   window.__cloudGap = 0;
   window.__cloudAdapter = {
-    init: () => (st().fail ? down() : Promise.resolve(st().user)),
+    loaded: trackLoading ? false : undefined,
+    init() {
+      const s = st();
+      if (s.fail) return down();
+      if (trackLoading) this.loaded = true;
+      return Promise.resolve(s.user);
+    },
     signIn() {
       const s = st();
       if (s.fail) return down();
@@ -428,6 +434,43 @@ test.describe("cloud save", () => {
       expect(JSON.parse((await cloud(game)).docs.u1.save).cr).toBe(345678);
     });
   }
+
+  test("an expired session clears cached name and email while keeping the progress owner id", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await progress(game, 345678);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await setCloud(game, "s.user=null;");
+    await game.reload();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("signedout");
+    const kept = await game.eval(() => JSON.parse(localStorage.getItem(__T.CLOUD_KEY)));
+    expect(kept).toMatchObject({ uid: "u1", name: "", email: "", owner: "u1", ownerName: "" });
+    await setCloud(game, `s.acct={uid:"u2",name:"Sam",email:"sam@example.com"};`);
+    await signIn(page, game);
+    await expect(page.locator("#cloudPick")).toBeVisible();
+  });
+
+  test("the Cloud panel retry clears an expired account's cached identity after a failed startup lookup", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD, true);
+    await game.open();
+    await progress(game, 345678);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await setCloud(game, "s.user=null;s.fail=true;");
+    await game.reload();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("offline");
+
+    await setCloud(game, "s.fail=false;");
+    await page.locator("#gCloud").click();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("signedout");
+    const kept = await game.eval(() => JSON.parse(localStorage.getItem(__T.CLOUD_KEY)));
+    expect(kept).toMatchObject({ uid: "u1", name: "", email: "", owner: "u1", ownerName: "" });
+
+    await setCloud(game, 's.acct={uid:"u2",name:"Sam",email:"sam@example.com"};');
+    await page.locator("#clIn").click();
+    await expect(page.locator("#cloudPick")).toBeVisible();
+  });
 
   test("reconnecting after a failed account lookup still asks before sharing progress", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
