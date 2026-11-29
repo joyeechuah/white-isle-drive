@@ -12,7 +12,7 @@ A free-roam driving game set on a Mediterranean island modelled loosely on Ibiza
 
 **Online:** play it at [joyeechuah.github.io/white-isle-drive](https://joyeechuah.github.io/white-isle-drive/).
 
-**Locally:** download or clone the repository and open `index.html` in Chrome, Edge, Firefox or Safari. It needs an internet connection to load three.js and the web fonts. Browsers block a page opened straight from disk from loading the music files, so locally you'll hear the built-in backup music instead; to hear the full soundtrack, run a small local server in the folder (for example `python -m http.server`) and open `http://localhost:8000`.
+**Locally:** download or clone the repository and open `index.html` in Chrome, Edge, Firefox or Safari. Three.js (`vendor/three.min.js`) and the Barlow fonts (`fonts/`) are bundled with the game, so local play works offline (only optional cloud saves require an internet connection). Browsers block a page opened straight from disk from loading the music files, so opened via `file://` you'll hear the built-in backup music instead; to hear the full soundtrack locally, run `npm start` (or `python -m http.server`) in the folder and open `http://127.0.0.1:4173` (or `http://localhost:8000`).
 
 ## Controls
 
@@ -57,7 +57,7 @@ The pause menu opens photo mode, the Island Passport, the Contracts board and th
 - Speed radars, plus a free-ride points streak for speed, near misses, oncoming-lane driving and drifts that you bank as credits
 - Traffic on the roads, keeping to the left by default or to the right (DRIVE ON in the pause menu), a GPS minimap that draws the route to any marker or waypoint, and a full map with fast travel
 - Collision damage with impact-based momentum transfer, engine-power penalties and smoke; rear-view control on keyboard, touch and gamepad; **free garage repairs or optional credit-paid roadside repairs** via an interactive condition panel
-- Improved driving session lifecycle: finished AI rivals coast to a stop, inactive tabs stop simulation/audio, and traffic vehicles recover from failed placements
+- Improved driving session lifecycle & reliability: finished AI rivals coast to a stop, inactive tabs stop simulation/audio, traffic vehicles recover from failed placements, NPC collision speeds are clamped, and Firestore rules & expired session handling are hardened for optional cloud saves
 - Garage touch controls that support pinch-zoom from the lower information panel, plus stable three-finger pinch handoffs; controller actions don't accidentally activate a second screen
 - Five recorded tracks cover the title reveal, garage and customization, daytime cruising, late-night driving and races. Music plays more quietly behind driving menus.
 - Engine, tyre, surface and impact sound synthesised live with the Web Audio API
@@ -72,9 +72,9 @@ Optional cloud backup uses Firebase Authentication and Firestore, with the Fireb
 
 | Component | Technology / entry point |
 | --- | --- |
-| 3D world and cars | three.js / WebGL — `index.html` |
+| 3D world and cars | Bundled three.js r128 (`vendor/three.min.js`) / WebGL — `index.html` |
 | Driving, races, traffic, controls | Vanilla JavaScript — `index.html` |
-| Screens and responsive HUD | HTML / CSS — `index.html` |
+| Screens, typography and responsive HUD | HTML / CSS, bundled Barlow fonts (`fonts/`) — `index.html` |
 | Audio and soundtrack | Web Audio API, `audio/` |
 | Local progress | Browser `localStorage` |
 | Optional account backup | Google sign-in, Firebase / Firestore — `CLOUD_SETUP.md` |
@@ -98,7 +98,7 @@ npm run lint                            # ESLint and TypeScript's type check on 
 
 `npm start` serves the folder on the same address for playing locally with the full soundtrack.
 
-The tests run against the real `index.html`, read fresh on every run. For tests that need to look inside the game, `tests/support/instrument.js` adds read-only hooks to an in-memory copy; the file on disk is never changed. three.js is served from the npm package (the page's integrity hash is still checked) and web fonts are stubbed, so runs don't depend on outside sites. They cover:
+The tests run against the real `index.html`, read fresh on every run. For tests that need to look inside the game, `tests/support/instrument.js` adds read-only hooks to an in-memory copy; the file on disk is never changed. Both `vendor/three.min.js` (verified against its SRI hash) and `fonts/` are served directly from the repository, so test runs don't depend on outside sites. They cover:
 
 - **Smoke**: the untouched page loads, START, the garage, driving, pause and home; site files and the 404 page.
 - **Driving**: throttle, brakes (same at any frame rate), the brake holding the car after a stop and a fresh press reversing, pulling away after braking, gentle corner-assist slowing, steering, handbrake, the sea reset, R to reset, map travel, keys held while menus are open.
@@ -124,12 +124,13 @@ The tests run against the real `index.html`, read fresh on every run. For tests 
 - **Car models**: every car builds a sound body and glasshouse, paint reaches both, cars of one body type share shapes and textures, and freeing a car keeps what the others share.
 - **Stability and performance**: no leftovers after many screen changes, long frame gaps, a hidden tab, memory over a long drive, and measurements of frame cost, GPU load, load time and memory.
 - **Line endings**: the test hooks fit `index.html` with LF or CRLF line endings, and `.gitattributes` checks text out with LF on every system, Windows included, while binary assets come back byte for byte and `vendor/three.min.js` still matches its integrity hash.
+- **Browser audit regressions**: verified fixes for gameplay, graphics, HUD and input defects (`tests/audit-2026-regressions.spec.js`).
 
 GitHub Actions (`.github/workflows/test.yml`) runs ESLint and then the suite on every push to `main` and every pull request. A failing test fails the run, and the HTML report, with screenshots and traces of any failure, is attached to it.
 
 The tests come in two Playwright projects. `chromium` runs the logic and interaction tests with 3D drawing switched off, which is many times faster. `webgl` runs the tests tagged `@webgl`, which draw with real WebGL. Run one with `npx playwright test --project=webgl`.
 
-Limits: on machines without a GPU, CI runners included, Chrome draws with its software renderer (SwiftShader). The rendering tests prove the scene builds and draws, and the performance numbers are comparisons between runs, not frame rates on real devices. Phones are emulated screen sizes with emulated touch in desktop Chromium. Firefox and Safari aren't covered by the automated tests yet. **Known limitations:** WebGL is required; low-power phones may need the SMOOTH graphics setting; browser storage can be cleared; the game needs a network connection for its CDN-hosted renderer and web fonts; optional cloud features need Google sign-in and connectivity. The game does not support offline installation or cross-device synchronization for guest saves.
+Limits: on machines without a GPU, CI runners included, Chrome draws with its software renderer (SwiftShader). The rendering tests prove the scene builds and draws, and the performance numbers are comparisons between runs, not frame rates on real devices. Phones are emulated screen sizes with emulated touch in desktop Chromium. Firefox and Safari aren't covered by the automated tests yet. **Known limitations:** WebGL is required; low-power phones may need the SMOOTH graphics setting; browser storage can be cleared; optional cloud features need Google sign-in and connectivity. The game does not support offline PWA installation or cross-device synchronization for guest saves.
 
 ## Privacy
 
@@ -160,7 +161,7 @@ Found a bug or have an idea? I'd love to hear it.
 
 ## How this was made
 
-This game uses AI-assisted coding. I directed features and design, tested gameplay, reported issues and reviewed proposed fixes; implementation was developed with AI coding assistance, including Claude and Codex. Verification combines Playwright browser tests and hands-on playtesting. Contributions and implementation details are outlined above and in the linked documentation.
+This game uses AI-assisted coding. I directed features and design, tested gameplay, reported issues and reviewed proposed fixes; implementation was developed with AI coding assistance, including Claude, Codex and Gemini. Verification combines Playwright browser tests and hands-on playtesting. Contributions and implementation details are outlined above and in the linked documentation.
 
 ## Disclaimer
 
