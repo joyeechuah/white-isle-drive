@@ -1,0 +1,28 @@
+{
+  "asset": "hero-coupe-1.glb",
+  "blender_version": "5.3.0",
+  "bytes": 70052,
+  "sha256": "5578a6c3992b8b896074f53f88347181a29e51fffa0ae2e2a224d2d04ddfc583",
+  "meshes": 3,
+  "triangles": 1248,
+  "vertices": 736,
+  "bounds_gltf_m": {
+    "x": [
+      -1.055,
+      1.055
+    ],
+    "y": [
+      0.17,
+      1.261
+    ],
+    "z": [
+      -2.26,
+      2.25
+    ]
+  },
+  "budgets": {
+    "max_bytes": 200000,
+    "max_triangles": 5000,
+    "max_meshes": 3
+  }
+}
