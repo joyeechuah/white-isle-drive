@@ -2701,28 +2701,257 @@ const tireM=new THREE.MeshPhongMaterial({color:0x141416,shininess:18});
 const rimM=new THREE.MeshPhongMaterial({color:0xb6bcc4,shininess:170,specular:0xffffff});
 const spokeM=new THREE.MeshPhongMaterial({color:0x50555c,shininess:80});
 // cockpit gauge texture, shared by every car (only one cockpit is ever visible)
-const gaugeCv=document.createElement("canvas");gaugeCv.width=256;gaugeCv.height=112;
+const gaugeCv=document.createElement("canvas");gaugeCv.width=512;gaugeCv.height=192;
 const gaugeTex=new THREE.CanvasTexture(gaugeCv);
 const gaugeM=new THREE.MeshBasicMaterial({map:gaugeTex});
+const reducedMotionMQ=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
+let reducedMotionOn=!!(reducedMotionMQ&&reducedMotionMQ.matches);
+if(reducedMotionMQ){
+  const onRM=e=>{reducedMotionOn=!!e.matches};
+  if(typeof reducedMotionMQ.addEventListener==="function")reducedMotionMQ.addEventListener("change",onRM);
+  else if(typeof reducedMotionMQ.addListener==="function")reducedMotionMQ.addListener(onRM);
+}
+const GAUGE={step:1/30,acc:1/30,draws:0};
 function drawGauges(kph,rpm,gear){
-  const x=gaugeCv.getContext("2d");x.fillStyle="#08090b";x.fillRect(0,0,256,112);
-  const dial=(cx,v,max,lab)=>{x.strokeStyle="#3a3d42";x.lineWidth=3;x.beginPath();x.arc(cx,58,44,Math.PI*.8,Math.PI*2.2);x.stroke();
-    x.strokeStyle="#fff";x.beginPath();x.arc(cx,58,44,Math.PI*.8,Math.PI*.8+Math.PI*1.4*clamp(v/max,0,1));x.stroke();
-    const a=Math.PI*.8+Math.PI*1.4*clamp(v/max,0,1);x.strokeStyle="#f2b33d";x.lineWidth=2.5;x.beginPath();x.moveTo(cx,58);x.lineTo(cx+Math.cos(a)*38,58+Math.sin(a)*38);x.stroke();
-    x.fillStyle="#9aa1a8";x.font="700 10px Arial";x.textAlign="center";x.fillText(lab,cx,100)};
-  dial(64,kph,360,"KM/H");dial(192,rpm,8,"RPM x1000");
-  x.fillStyle="#fff";x.font="700 20px Arial";x.textAlign="center";x.fillText(String(Math.round(kph)),64,66);x.fillText(String(gear),192,66);
+  GAUGE.draws++;
+  const W=512,H=192,x=gaugeCv.getContext("2d");
+  const rpmN=clamp(rpm/8,0,1),redline=rpmN>=.85;
+  // Obsidian digital-motorsport cluster faceplate with subtle metallic framing
+  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#10151d");bg.addColorStop(1,"#06080c");
+  x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.strokeStyle="#28313d";x.lineWidth=3;x.strokeRect(3,3,W-6,H-6);
+  // Top shift-LED bar (12 discrete LEDs; smooth <=2 Hz pulse at >=85% RPM, steady under reduced motion)
+  const pulse=redline&&!reducedMotionOn?(.68+.32*Math.sin(performance.now()*.012)):1;
+  for(let i=0;i<12;i++){
+    const thr=.52+(i/11)*.44,lit=rpmN>=thr;
+    const col=i<5?"#2dd46a":i<9?"#f2b33d":"#e84038";
+    x.fillStyle=lit?col:"rgba(255,255,255,.08)";
+    x.globalAlpha=lit?(i>=9&&redline?pulse:1):1;
+    x.fillRect(102+i*26,12,20,8);
+  }
+  x.globalAlpha=1;
+  // Sweeping RPM arc (left side) with graduated ticks & redline zone
+  const cx=128,cy=118,R=72,a0=Math.PI*.78,sw=Math.PI*1.44,an=a0+sw*rpmN;
+  x.strokeStyle="rgba(255,255,255,.12)";x.lineWidth=11;x.lineCap="butt";
+  x.beginPath();x.arc(cx,cy,R,a0,a0+sw);x.stroke();
+  x.strokeStyle="rgba(226,72,61,.35)";x.lineWidth=11;
+  x.beginPath();x.arc(cx,cy,R,a0+sw*.85,a0+sw);x.stroke();
+  x.strokeStyle=redline?"#e84038":rpmN>.7?"#f2b33d":"#f2f6fa";x.lineWidth=11;
+  x.beginPath();x.arc(cx,cy,R,a0,an);x.stroke();
+  for(let i=0;i<=8;i++){
+    const a=a0+sw*(i/8),isRed=i>=7;
+    x.strokeStyle=isRed?"#ff7a70":"rgba(255,255,255,.65)";x.lineWidth=2;
+    x.beginPath();x.moveTo(cx+Math.cos(a)*(R-9),cy+Math.sin(a)*(R-9));x.lineTo(cx+Math.cos(a)*(R-17),cy+Math.sin(a)*(R-17));x.stroke();
+  }
+  // RPM needle + hub
+  x.strokeStyle=redline?"#ff6458":"#f2b33d";x.lineWidth=3.5;x.lineCap="round";
+  x.beginPath();x.moveTo(cx+Math.cos(an)*10,cy+Math.sin(an)*10);x.lineTo(cx+Math.cos(an)*(R-4),cy+Math.sin(an)*(R-4));x.stroke();
+  x.lineCap="butt";
+  x.fillStyle="#e6ecf2";x.beginPath();x.arc(cx,cy,6,0,TAU);x.fill();
+  x.fillStyle="#9aa6b4";x.font="700 12px Barlow,Arial,sans-serif";x.textAlign="center";x.textBaseline="alphabetic";
+  x.fillText("RPM x1000",cx,172);
+  // Center digital KM/H readout + highlighted gear indicator box
+  x.fillStyle="#f6f8fb";x.font="800 54px 'Barlow Condensed','Arial Narrow',Arial,sans-serif";x.textAlign="center";
+  x.fillText(String(Math.round(kph)),272,112);
+  x.fillStyle="#8f9cab";x.font="700 14px Barlow,Arial,sans-serif";x.fillText("KM/H",272,134);
+  // Gear pill
+  const gx=242,gy=144,gw=60,gh=36;
+  x.fillStyle=redline?"rgba(232,64,56,.26)":"rgba(255,255,255,.08)";x.fillRect(gx,gy,gw,gh);
+  x.strokeStyle=redline?"#e84038":rpmN>.75?"#f2b33d":"rgba(255,255,255,.28)";x.lineWidth=2;x.strokeRect(gx,gy,gw,gh);
+  x.fillStyle=redline?"#ffd0ca":"#ffffff";x.font="800 28px 'Barlow Condensed','Arial Narrow',Arial,sans-serif";
+  x.fillText(String(gear),gx+gw/2,gy+28);
+  // Right telemetry column: steering/traction assist + live event split or cruise info
+  const rx=346,rw=150;
+  x.fillStyle="rgba(255,255,255,.04)";x.fillRect(rx,34,rw,144);
+  x.strokeStyle="rgba(255,255,255,.12)";x.lineWidth=1.5;x.strokeRect(rx,34,rw,144);
+  // Assist & traction/slip indicators
+  const vS=P.vx*-Math.cos(P.h)+P.vz*Math.sin(P.h),slipActive=Math.abs(vS)>3.2||!!P.aBrk||(typeof kH==="function"&&kH()&&kph>15);
+  const pill=(px,py,pw,label,on,col)=>{
+    x.fillStyle=on?col:"rgba(255,255,255,.06)";x.fillRect(px,py,pw,24);
+    x.fillStyle=on?"#070a0f":"#667280";x.font="700 12px Barlow,Arial,sans-serif";x.textAlign="center";
+    x.fillText(label,px+pw/2,py+16);
+  };
+  pill(rx+10,44,60,"AST",!!save.assist,"#4cd3a9");
+  pill(rx+80,44,60,"TCS",slipActive,"#f2b33d");
+  // Sector/Event split when an event is active, otherwise cruise/trip readout
+  x.textAlign="left";
+  if(ev&&ev.E){
+    const cps=ev.E.cps?ev.E.cps.length:1,cpCur=Math.min(cps,(ev.cp||0)+1);
+    x.fillStyle="#8f9cab";x.font="700 11px Barlow,Arial,sans-serif";x.fillText("SECTOR / EVENT",rx+12,92);
+    x.fillStyle="#f2b33d";x.font="800 22px 'Barlow Condensed','Arial Narrow',Arial,sans-serif";
+    x.fillText("CP "+cpCur+"/"+cps,rx+12,118);
+    x.fillStyle="#f6f8fb";x.font="700 20px 'Barlow Condensed','Arial Narrow',Arial,sans-serif";
+    x.fillText(fmtT(Math.max(0,ev.t||0)),rx+12,146);
+    x.fillStyle="#8f9cab";x.font="600 11px Barlow,Arial,sans-serif";
+    x.fillText(ev.phase==="count"?"READY":ev.E.type==="tt"?"TIME TRIAL":"RACE",rx+12,166);
+  }else{
+    x.fillStyle="#8f9cab";x.font="700 11px Barlow,Arial,sans-serif";x.fillText("DRIVE MODE",rx+12,92);
+    x.fillStyle="#e8eef5";x.font="800 20px 'Barlow Condensed','Arial Narrow',Arial,sans-serif";
+    x.fillText(P.onRoad?"TARMAC":"OFF-ROAD",rx+12,118);
+    x.fillStyle="#8f9cab";x.font="700 11px Barlow,Arial,sans-serif";x.fillText("STEER",rx+12,144);
+    // Live steering balance bar
+    x.fillStyle="rgba(255,255,255,.12)";x.fillRect(rx+12,152,rw-24,8);
+    const mid=rx+12+(rw-24)/2,swW=clamp(P.steer,-1,1)*((rw-24)/2);
+    x.fillStyle="#4cd3a9";x.fillRect(swW>=0?mid:mid+swW,152,Math.abs(swW),8);
+    x.fillStyle="#ffffff";x.fillRect(mid-1,150,2,12);
+  }
   gaugeTex.needsUpdate=true;
 }
 const darkInM=new THREE.MeshPhongMaterial({color:0x2a2c30,shininess:30});
 const seatM=new THREE.MeshPhongMaterial({color:0x1c1d20,shininess:20});
 const headlinerM=new THREE.MeshLambertMaterial({color:0x2c2e31});
+const cockpitInM=new THREE.MeshPhongMaterial({vertexColors:true,shininess:38,specular:0x343840});
+// Shared class-tailored cockpit geometry cache (<= 350 triangles per car across static, paint, gauge & wheel)
+const COCKPIT_CACHE={};
+function buildWheelRimGeo(radius,tube,flatBottom){
+  const N=14,M=4,P=[],Nm=[],I=[],pts=[];
+  for(let i=0;i<N;i++){
+    const a=(i/N)*TAU;let cy=Math.sin(a)*radius;
+    if(flatBottom&&cy<-radius*.76)cy=-radius*.76;
+    pts.push([Math.cos(a)*radius,cy]);
+  }
+  for(let i=0;i<N;i++){
+    const prev=pts[(i-1+N)%N],cur=pts[i],next=pts[(i+1)%N];
+    const tx=next[0]-prev[0],ty=next[1]-prev[1],tl=Math.hypot(tx,ty)||1;
+    const rx=ty/tl,ry=-tx/tl;
+    for(let j=0;j<M;j++){
+      const b=((j+.5)/M)*TAU,cb=Math.cos(b),sb=Math.sin(b);
+      const nx=rx*cb,ny=ry*cb,nz=sb;
+      P.push(cur[0]+nx*tube,cur[1]+ny*tube,nz*tube);
+      Nm.push(nx,ny,nz);
+    }
+  }
+  for(let i=0;i<N;i++){
+    const i1=(i+1)%N;
+    for(let j=0;j<M;j++){
+      const j1=(j+1)%M;
+      const v00=i*M+j,v10=i1*M+j,v01=i*M+j1,v11=i1*M+j1;
+      I.push(v00,v10,v11,v00,v11,v01);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));
+  g.setAttribute("normal",new THREE.Float32BufferAttribute(Nm,3));
+  g.setIndex(I);return g;
+}
+function cockpitGeos(shape){
+  const key=PROF[shape]?shape:"gt";
+  if(COCKPIT_CACHE[key])return COCKPIT_CACHE[key];
+  const pr=PROF[key],[wz,wy]=pr.ws,dx=.37,cw=pr.cw,ez=wz-1.0;
+  const bx=new THREE.BoxGeometry(1,1,1),pl=new THREE.PlaneGeometry(1,1);
+  const sItems=[],pItems=[],wItems=[];
+  const box=(arr,w,h,d,x,y,z,c,rx=0,ry=0,rz=0)=>arr.push({g:bx,m:mat(x,y,z,ry,w,h,d,rx,rz),c});
+  const quad=(arr,w,h,x,y,z,c,rx=0,ry=0,rz=0)=>arr.push({g:pl,m:mat(x,y,z,ry,w,h,1,rx,rz),c});
+  // Class trim palettes
+  const PAL={
+    gt:{dash:0x22252b,door:0x1f2228,floor:0x15171b,head:0x24272d,bridge:0x16191f,accent:0xb0b8c2,rim:0x181a1f,spoke:0x98a0aa,mark:0xd92626,flat:true,paddles:true,rad:.172},
+    super:{dash:0x181a1f,door:0x16181c,floor:0x111317,head:0x1b1d22,bridge:0x121418,accent:0xd49a2a,rim:0x14161a,spoke:0x2b2f36,mark:0xf2b33d,flat:true,paddles:true,rad:.170},
+    roadster:{dash:0x282421,door:0x2b2622,floor:0x181614,head:0x1f1d1b,bridge:0x5e3c24,accent:0xdde2e8,rim:0x221b17,spoke:0xc8cfd8,mark:0xdde2e8,flat:false,paddles:false,rad:.175},
+    muscle:{dash:0x1c1e22,door:0x1b1d21,floor:0x141518,head:0x26282d,bridge:0x2a2e35,accent:0xcbd1d9,rim:0x191b1e,spoke:0xaeb5bf,mark:0xd93025,flat:false,paddles:false,rad:.182},
+    hatch:{dash:0x252930,door:0x22262c,floor:0x16181c,head:0x2d3138,bridge:0x181b20,accent:0xc82428,rim:0x1a1d22,spoke:0x8c949e,mark:0xd92626,flat:true,paddles:true,rad:.174},
+    suv:{dash:0x2d2926,door:0x292522,floor:0x191715,head:0x34302c,bridge:0x6e5138,accent:0xb4bcc6,rim:0x221f1c,spoke:0xa8b0ba,mark:0xb4bcc6,flat:false,paddles:false,rad:.185},
+    sedan:{dash:0x24272d,door:0x21242a,floor:0x16181b,head:0x2b2e34,bridge:0x1a1d22,accent:0x9ea6b0,rim:0x1a1c20,spoke:0x8c949e,mark:0xc8cdd4,flat:false,paddles:false,rad:.178}
+  }[key];
+  // Shared structural base: dash deck, floor quad, door cards, console tunnel, headliner/header, rearview mirror
+  box(sItems,cw+.08,.26,.76,0,wy-.12,ez+.74,PAL.dash);
+  quad(sItems,cw+.08,2.5,0,wy-.60,ez-.35,PAL.floor,-Math.PI/2);
+  for(const s of [-1,1])box(sItems,.08,.48,1.85,s*(cw/2+.02),wy-.20,ez,PAL.door);
+  box(sItems,.28,.32,.74,0,wy-.34,ez+.10,PAL.bridge);
+  if(!pr.open){
+    quad(sItems,cw-.06,1.45,0,pr.roof-.035,pr.roofF-.68,PAL.head,Math.PI/2);
+    box(sItems,.23,.062,.028,0,pr.roof-.11,pr.roofF-.10,0x16181c);
+  }else{
+    box(sItems,cw-.18,.045,.048,0,pr.roof-.02,pr.roofF+.05,PAL.head);
+    box(sItems,.21,.056,.024,0,pr.roof-.085,pr.roofF+.03,0x16181c);
+  }
+  // Class-specific sculpted dashboards & trim accents
+  if(key==="gt"){
+    // Sculpted twin-cowl binnacle + carbon center bridge + brushed-alloy passenger trim blade
+    box(sItems,.045,.155,.22,dx+.205,wy+.075,ez+.56,0x1d2026,0,.06);
+    box(sItems,.045,.155,.22,dx-.205,wy+.075,ez+.56,0x1d2026,0,-.06);
+    box(sItems,.45,.028,.19,dx,wy+.158,ez+.55,0x1a1d23,-.08);
+    box(sItems,.26,.22,.42,0,wy-.09,ez+.48,PAL.bridge,-.42);
+    box(sItems,cw*.44,.026,.04,-cw*.20,wy+.015,ez+.36,PAL.accent);
+  }else if(key==="super"){
+    // Low fighter-jet binnacle pod + floating carbon spine + anodized gold motorsport trim ribs
+    box(sItems,.44,.15,.22,dx,wy+.08,ez+.58,0x15171c);
+    box(sItems,.47,.024,.18,dx,wy+.162,ez+.54,0x101216,-.10);
+    box(sItems,.22,.20,.48,0,wy-.10,ez+.44,PAL.bridge,-.46);
+    box(sItems,.45,.018,.03,dx,wy+.012,ez+.44,PAL.accent);
+    box(sItems,cw*.40,.018,.03,-cw*.22,wy+.008,ez+.37,PAL.accent);
+  }else if(key==="roadster"){
+    // Classic sculpted open-air cowling + chromed twin cluster bezels
+    box(sItems,.43,.032,.18,dx,wy+.152,ez+.56,PAL.dash,-.06);
+    box(sItems,cw*.46,.08,.28,-cw*.21,wy+.025,ez+.54,0x312b26);
+    box(sItems,.026,.145,.04,dx+.19,wy+.085,ez+.505,PAL.accent);
+    box(sItems,.026,.145,.04,dx-.19,wy+.085,ez+.505,PAL.accent);
+  }else if(key==="muscle"){
+    // Squared retro double-brow dash + gunmetal fascia + vintage chrome lower lip
+    box(sItems,.46,.042,.20,dx,wy+.156,ez+.56,PAL.dash);
+    box(sItems,.48,.042,.20,-dx,wy+.125,ez+.58,PAL.dash);
+    box(sItems,cw-.14,.11,.04,0,wy+.055,ez+.40,0x4c525c);
+    box(sItems,cw-.12,.022,.03,0,wy-.005,ez+.365,PAL.accent);
+  }else if(key==="hatch"){
+    // Upright clean touring dash + sporty binnacle hood + GTI red horizontal blade + center stack
+    box(sItems,cw-.06,.05,.32,0,wy+.025,ez+.66,0x2a2e36);
+    box(sItems,.42,.03,.17,dx,wy+.155,ez+.56,0x1f2228,-.06);
+    box(sItems,cw-.14,.022,.032,0,wy+.018,ez+.37,PAL.accent);
+    box(sItems,.26,.14,.06,0,wy+.065,ez+.46,0x15181d,-.15);
+  }else{
+    // Commanding SUV/sedan tiered touring dash + warm walnut/bronze fascia inlay + satin silver console rails
+    box(sItems,cw-.04,.06,.34,0,wy+.03,ez+.68,PAL.dash);
+    box(sItems,.46,.032,.18,dx,wy+.158,ez+.56,0x221f1d,-.05);
+    box(sItems,cw-.16,.04,.035,0,wy+.012,ez+.375,PAL.bridge);
+    box(sItems,.024,.24,.36,.15,wy-.12,ez+.42,PAL.accent,-.35);
+    box(sItems,.024,.24,.36,-.15,wy-.12,ez+.42,PAL.accent,-.35);
+  }
+  // Painted A-pillars (plus visible painted bonnet ahead on roadster & muscle)
+  const pill=(a,b)=>{
+    const L=a.distanceTo(b),mid=a.clone().add(b).multiplyScalar(.5);
+    const m=new THREE.Matrix4().lookAt(mid,b,new V3(0,1,0));
+    m.setPosition(mid);m.scale(new V3(.068,.068,L));
+    pItems.push({g:bx,m,c:0xffffff});
+  };
+  for(const s of [-1,1]){
+    if(pr.open)pill(new V3(s*(cw/2-.06),wy+.02,wz-.02),new V3(s*(cw/2-.2),pr.roof-.02,pr.roofF+.05));
+    else pill(new V3(s*(cw/2-.06),wy+.02,wz-.02),new V3(s*(cw/2-.16),pr.roof-.03,pr.roofF));
+  }
+  if(key==="roadster"){
+    // Visible curved painted bonnet extending forward ahead of the low windscreen
+    box(pItems,pr.w*.78,.04,pr.front-wz-.35,0,wy-.045,(wz+pr.front-.25)/2,0xffffff,.065);
+  }else if(key==="muscle"){
+    // Visible long muscle bonnet with subtle central power-dome crest
+    box(pItems,pr.w*.74,.045,pr.front-wz-.4,0,wy-.03,(wz+pr.front-.3)/2,0xffffff,.04);
+  }
+  const paintGeo=merge(pItems);
+  // Sample clean bonnet paint area of parts.bt.col so A-pillars & hood show pure body paint
+  const pUv=paintGeo.attributes.uv;
+  for(let i=0;i<pUv.count;i++)pUv.setXY(i,.35,1);
+  // Steering wheel (merged single draw call): smooth rim, 3 spokes, center boss, 12-o'clock marker, optional shift paddles
+  const rim=buildWheelRimGeo(PAL.rad,.021,PAL.flat);
+  wItems.push({g:rim,m:mat(0,0,0),c:PAL.rim});
+  // Top 12-o'clock motorsport marker band
+  box(wItems,.026,.044,.046,0,PAL.rad,0,PAL.mark);
+  // Left, right & bottom sculpted spokes + center hub boss
+  box(wItems,PAL.rad*1.74,.032,.022,0,0,0,PAL.spoke);
+  box(wItems,.036,PAL.rad*.82,.022,0,-PAL.rad*.42,0,PAL.spoke);
+  box(wItems,.092,.078,.038,0,0,-.006,0x16181c);
+  if(PAL.paddles){
+    // Brushed aluminum left (-) and right (+) shift paddles behind the horizontal spokes
+    box(wItems,.034,.082,.010,-PAL.rad*.58,.026,.032,0xc8d0da,0,0,-.12);
+    box(wItems,.034,.082,.010,PAL.rad*.58,.026,.032,0xc8d0da,0,0,.12);
+  }
+  const staticGeo=merge(sItems),wheelGeoM=merge(wItems),gaugeGeo=new THREE.PlaneGeometry(.35,.13125);
+  bx.dispose();pl.dispose();rim.dispose();
+  return COCKPIT_CACHE[key]={staticGeo,paintGeo,wheelGeo:wheelGeoM,gaugeGeo,dx,wy,ez};
+}
 // frees what a car model owns; the wheels, tyres and cockpit materials are shared by every car and stay
 // what every car shares and no car may free: wheel and body shapes, their textures, the common materials
 function carShared(){
-  const G=new Set(Object.values(wheelGeo)),M=new Set([tireM,rimM,spokeM,blurM,gaugeM,darkInM,seatM,headlinerM,shadowM,trafficWheelM]),T=new Set([gaugeTex,blurM.map,shadowM&&shadowM.map]);
+  const G=new Set(Object.values(wheelGeo)),M=new Set([tireM,rimM,spokeM,blurM,gaugeM,darkInM,seatM,headlinerM,cockpitInM,shadowM,trafficWheelM]),T=new Set([gaugeTex,blurM.map,shadowM&&shadowM.map]);
   for(const k in SHAPE_CACHE){const p=SHAPE_CACHE[k];G.add(p.body);G.add(p.cabin);G.add(p.bodyR);G.add(p.bodyL);if(p.headGeo)G.add(p.headGeo);if(p.tailGeo)G.add(p.tailGeo);for(const t of [p.bt,p.ct])for(const x of Object.values(t))T.add(x);
     for(const l of Object.values(p.liv))for(const x of [l.R,l.L,l.cab])if(x)T.add(x);for(const m of Object.values(p.glass))M.add(m)}
+  for(const k in COCKPIT_CACHE){const c=COCKPIT_CACHE[k];G.add(c.staticGeo);G.add(c.paintGeo);G.add(c.wheelGeo);G.add(c.gaugeGeo)}
   for(const t of Object.values(PLATE_TEX))T.add(t);
   for(const k in WHEEL_CACHE)for(const g of Object.values(WHEEL_CACHE[k]))G.add(g);
   for(const k in LOOKM){for(const m of Object.values(LOOKM[k]))if(m.isMaterial){M.add(m);if(m.map)T.add(m.map)}LOOKM[k].rims.forEach(m=>M.add(m))}
@@ -3407,6 +3636,7 @@ function carGlbApply(car){
   const trimMesh=new THREE.Mesh(P.trimGeo,P.trimMat);trimMesh.castShadow=trimMesh.receiveShadow=true;
   car.shell.add(bodyMesh,trimMesh);
   if(car.glass){car.glass.geometry=P.glassGeo;car.glass.material=P.glassMat}
+  if(car.insidePaint)car.insidePaint.material=paintMat;
   car.bodyM=paintMat;car.glbActive=true;
   car.paint=c=>{paintMat.color.setHex(c)};
   return true;
@@ -3442,32 +3672,17 @@ function buildHeroCar(cd,color,mods){
   const pr=PROF[cd.shape];
   const q=carQ(),L=buildLook(cd,color===undefined?cd.body:color,carEnvTex(),q,mods);
   const G=L.G,body=L.bodyM,shell=L.shell,glass=L.glass,tailM=L.tailM,headM=L.headM;
-  const add=(g,m,x,y,z,rx=0,ry=0,par)=>{const q=new THREE.Mesh(g,m);q.position.set(x,y,z);q.rotation.set(rx,ry,0);q.castShadow=true;(par||G).add(q);return q};
-  const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
   const w={wheels:L.wheels,front:L.front};
-  // cockpit (left-hand drive)
+  // cockpit (left-hand drive), built from shared per-class geometry (4 draw calls, <= 350 triangles)
   const inside=new THREE.Group();inside.visible=false;G.add(inside);
-  const[wz,wy]=pr.ws,dx=.37,cw=pr.cw,ez=wz-1.0;   // driver sits on the left (+x)
-  // the outer shell is hidden in this view, so the dash, doors and floor stand in for it
-  add(B(cw+.1,.3,.8),darkInM,0,wy-.13,ez+.74,0,0,inside);
-  add(B(cw+.1,.04,2.6),seatM,0,wy-.62,ez-.4,0,0,inside);
-  add(B(.28,.34,.7),darkInM,0,wy-.36,ez+.05,0,0,inside);
-  add(B(.38,.13,.16),darkInM,dx,wy+.065,ez+.6,0,0,inside);
-  add(B(.4,.03,.12),darkInM,dx,wy+.145,ez+.56,0,0,inside);
-  const gp=new THREE.Mesh(new THREE.PlaneGeometry(.33,.11),gaugeM);gp.position.set(dx,wy+.07,ez+.518);gp.rotation.set(-.15,Math.PI,0,"YXZ");inside.add(gp);
-  const wheelG=new THREE.Group();wheelG.position.set(dx,wy-.05,ez+.27);wheelG.rotation.x=-.42;inside.add(wheelG);
+  const cg=cockpitGeos(cd.shape),{dx,wy,ez}=cg;
+  const staticMesh=new THREE.Mesh(cg.staticGeo,cockpitInM);inside.add(staticMesh);
+  const insidePaint=new THREE.Mesh(cg.paintGeo,body);inside.add(insidePaint);
+  const gp=new THREE.Mesh(cg.gaugeGeo,gaugeM);gp.position.set(dx,wy+.088,ez+.525);gp.rotation.set(-.14,Math.PI,0,"YXZ");inside.add(gp);
+  const wheelG=new THREE.Group();wheelG.position.set(dx,wy-.072,ez+.28);wheelG.rotation.x=-.38;inside.add(wheelG);
   const sw=new THREE.Group();wheelG.add(sw);
-  sw.add(new THREE.Mesh(new THREE.TorusGeometry(.19,.026,8,28),darkInM));
-  sw.add(new THREE.Mesh(B(.36,.035,.02),darkInM));sw.add(new THREE.Mesh(B(.035,.17,.02),darkInM).translateY(-.085));
-  const pill=(a,b)=>{const L=a.distanceTo(b),m=new THREE.Mesh(B(.07,.07,L),body);m.position.copy(a).add(b).multiplyScalar(.5);m.lookAt(b);inside.add(m)};
-  [-1,1].forEach(s=>{
-    if(pr.open)pill(new V3(s*(cw/2-.06),wy+.02,wz-.02),new V3(s*(cw/2-.2),pr.roof-.02,pr.roofF+.05));
-    else pill(new V3(s*(cw/2-.06),wy+.02,wz-.02),new V3(s*(cw/2-.16),pr.roof-.03,pr.roofF));
-    add(B(.08,.5,1.9),darkInM,s*(cw/2+.02),wy-.2,ez,0,0,inside);
-  });
-  if(!pr.open){add(B(cw-.08,.04,1.5),headlinerM,0,pr.roof-.04,pr.roofF-.7,0,0,inside);add(B(.24,.07,.03),darkInM,0,pr.roof-.12,pr.roofF-.12,0,0,inside)}
-  else add(B(cw-.2,.05,.05),darkInM,0,pr.roof-.02,pr.roofF+.05,0,0,inside);
-  const car={G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,steerWheel:sw,bodyM:body,wr:pr.wr,wb:pr.wb,tr:pr.tr,
+  sw.add(new THREE.Mesh(cg.wheelGeo,cockpitInM));
+  const car={G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,insidePaint,steerWheel:sw,bodyM:body,wr:pr.wr,wb:pr.wb,tr:pr.tr,
     eye:new V3(dx,Math.max(pr.eye+.03,wy+.24),ez),front_z:pr.front,shape:cd.shape,paint:L.paint,q,mods:L.mods,refs:L.refs,glbActive:false};
   if(CAR_GLB.ready&&cd.shape==="gt")carGlbApply(car);
   return car;
@@ -5491,7 +5706,7 @@ function placeCarMesh(dt){
     const bl=!!pc.blurOn;if(w.userData.blur&&w.userData.blur.visible!==bl){w.userData.blur.visible=bl;w.userData.spokes.forEach(s=>s.visible=!bl)}
   });
   const d=-P.steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));pc.front.forEach(f=>f.rotation.y=d);
-  pc.steerWheel.rotation.z=P.steer*2.2;
+  pc.steerWheel.rotation.z+=(P.steer*1.65-pc.steerWheel.rotation.z)*(1-Math.exp(-dt*18));
   pc.tailM.color.setHex((kB()||P.aBrk)&&vF>.5?0xff3018:night>.3?0xd01800:0x9a0e00);
   headLight.intensity=night*4.6;fillLight.intensity=night*.9;
 }
@@ -6440,7 +6655,10 @@ function updateHUD(dt){
   const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
-  if(camMode===3)drawGauges(kph,gi.rpm*8,gi.g);
+  if(camMode===3&&!lookingBehind){
+    GAUGE.acc+=dt;
+    if(GAUGE.acc>=GAUGE.step){GAUGE.acc=GAUGE.acc>GAUGE.step*2?0:GAUGE.acc-GAUGE.step;drawGauges(kph,gi.rpm*8,gi.g)}
+  }else GAUGE.acc=GAUGE.step;
   const fr=$("streak");fr.classList.toggle("off",!(FR.pts>0&&!ev));
   if(FR.pts>0){$("frLab").textContent=FR.label;$("frPts").textContent=fmtCr(FR.pts);$("frMul").textContent="x"+FR.mult.toFixed(2).replace(/0$/,"");$("frBar").style.width=clamp(FR.timer/4,0,1)*100+"%"}
   hudT-=dt;if(hudT<=0){hudT=.4;$("zone").textContent=zoneAt(P.x,P.z);const h=Math.floor(save.tod),m=Math.floor((save.tod-h)*60);$("clock").textContent=(h<10?"0":"")+h+":"+(m<10?"0":"")+m;

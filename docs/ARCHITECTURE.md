@@ -34,6 +34,13 @@ The page loads three.js r128 from `vendor/three.min.js` (the same file cdnjs ser
 - `openMap()` / `fastTravel()`, `goGarage()` and `goDrive()` coordinate movement between gameplay screens.
 - `garageCam()` and garage pointer handlers implement rotation and pinch zoom. Two-finger touches are tracked by pointer IDs to prevent zoom jumps.
 
+### Cameras and cockpit
+
+- `cycleCam()` cycles `camMode` through `0` (Chase), `1` (Far Chase), `2` (Bumper) and `3` (Cockpit), persisting `save.cam`. Holding rear-view (`B` or the rear-view button) temporarily looks behind the car with the exterior shell shown.
+- In modes `0–2`, `pc.inside` is hidden and `pc.shell` / `pc.glass` are visible. In mode `3` (Cockpit), `pc.inside` is visible while `pc.shell` and `pc.glass` are hidden so the driver views the road from `pc.eye`.
+- `cockpitGeos()` builds per-class shared interior geometry (`gt`, `super`, `roadster`, `muscle`, `hatch`, `suv`, plus `sedan` fallback) cached in `COCKPIT_CACHE` and registered in `carShared()` (4 draw calls and `<= 350` triangles per car: merged static interior, painted A-pillars/bonnet strip, gauge plane and merged steering wheel). `carGlbApply()` updates `car.insidePaint.material` so experimental `?models=glb` cars repaint cockpit A-pillars seamlessly.
+- `drawGauges()` renders a `512 × 192` instrument cluster (`gaugeCv` / `gaugeTex`) with an RPM arc, shift-LED bar, digital `KM/H`, gear indicator and assist/event telemetry, throttled via `GAUGE` to at most `30 Hz` and skipped whenever `camMode !== 3`. `pc.steerWheel.rotation.z` tracks `P.steer` (`±1.65 rad`) with frame-rate-independent damping.
+
 **State transition caution:** Input that changes screens must not continue into controls belonging to the new screen during the same frame (for example, the controller dealership-entry bug addressed in PR #35). Similar care is needed for asynchronous fade callbacks and inactive tabs.
 
 ## Save data and cloud backup
