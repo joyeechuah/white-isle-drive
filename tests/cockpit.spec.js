@@ -292,6 +292,13 @@ test.describe("cockpit camera", () => {
     for (const pt of res.curve) expect(pt.fov, `v=${pt.v} m/s`).toBeCloseTo(pt.expected, 2);
   });
 
+  test("invalid stored cockpitFov values fall back to 66", async ({ game }) => {
+    for (const bad of ["wide", 0, 50, -10, 999, null]) {
+      await game.open({ save: { v: 3, cockpitFov: bad } });
+      expect(await game.eval(() => __T.save.cockpitFov), `cockpitFov=${JSON.stringify(bad)}`).toBe(66);
+    }
+  });
+
   test("COCKPIT FOV setting cycles presets in Pause, persists in save.cockpitFov, sanitizes bad values, and only affects mode 3", async ({ game, page }) => {
     await game.open({ save: { v: 3, cockpitFov: 999 } });
     expect(await game.eval(() => __T.save.cockpitFov)).toBe(66);
