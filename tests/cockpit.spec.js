@@ -65,7 +65,7 @@ test.describe("cockpit camera", () => {
     await game.park();
     await game.watchToasts();
 
-    const labels = ["CHASE", "FAR CHASE", "BUMPER", "COCKPIT"];
+    const labels = ["CHASE", "FAR", "BUMPER", "COCKPIT"];
     const expectedOrder = [1, 2, 3, 0];
     for (const want of expectedOrder) {
       await game.key("c");
@@ -86,7 +86,7 @@ test.describe("cockpit camera", () => {
     }
     const toasts = await game.toastLog();
     expect(toasts.filter((t) => t.startsWith("CAMERA"))).toEqual([
-      "CAMERA | far chase",
+      "CAMERA | far",
       "CAMERA | bumper",
       "CAMERA | cockpit",
       "CAMERA | chase",
@@ -271,8 +271,9 @@ for (const [name, w, h] of [["mobile portrait", 390, 844], ["mobile landscape", 
         const ids = ["speedo", "mini", "chips", "bL", "bR", "bG", "bB", "bH"], box = {};
         for (const id of ids) {
           const e = document.getElementById(id);
-          if (!e || !e.offsetParent) continue;
+          if (!e || e.classList.contains("hide")) continue;
           const r = e.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
           box[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom };
         }
         const off = Object.entries(box).filter(([, b]) => b.l < -1 || b.t < -1 || b.r > innerWidth + 1 || b.b > innerHeight + 1).map(([id]) => id);
