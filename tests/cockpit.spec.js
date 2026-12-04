@@ -1,7 +1,10 @@
 // Cockpit camera (Milestone A): class-tailored dashboards (<= 350 triangles per car, shared via carShared()),
 // 512x192 drawGauges() cluster throttled to <= 30 Hz in camMode === 3 only, steering wheel tracking P.steer,
 // GPU memory stability across 10 rebuildCar() switches, ?models=glb fallback/compatibility, and mobile HUD safety.
+const fs = require("fs");
+const path = require("path");
 const { test, expect } = require("./support/game");
+const V1027 = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "save-2026-10-27.json"), "utf8"));
 
 const CLASS_SAMPLES = [
   { shape: "gt", id: "gtr" },
@@ -256,6 +259,190 @@ test.describe("cockpit camera", () => {
     test.info().annotations.push({ type: "draw calls by camera mode", description: JSON.stringify(calls) });
     expect(calls[0].calls).toBeLessThan(600);
     expect(calls[3].calls).toBeLessThan(600);
+  });
+
+  test("an old save without cockpitFov reproduces the exact 66° + min(12, v*0.14) FOV curve", async ({ game }) => {
+    await game.open({ save: V1027.raw });
+    await game.driveOut();
+    await game.park();
+    const res = await game.eval(() => {
+      const T = __T;
+      T.camMode = 3;
+      T.snapCam();
+      const curve = [];
+      for (const v of [0, 25, 60, 100]) {
+        T.P.vx = Math.sin(T.P.h) * v;
+        T.P.vz = Math.cos(T.P.h) * v;
+        // Let FOV converge completely at fixed speed
+        for (let i = 0; i < 180; i++) {
+          T.P.vx = Math.sin(T.P.h) * v;
+          T.P.vz = Math.cos(T.P.h) * v;
+          T.driveUpdate(1 / 60);
+        }
+        curve.push({ v, fov: +T.camera.fov.toFixed(4), expected: +(66 + Math.min(12, v * 0.14)).toFixed(4) });
+      }
+      return { cockpitFov: T.save.cockpitFov, curve };
+    });
+    expect(res.cockpitFov).toBe(66);
+    for (const pt of res.curve) expect(pt.fov, `v=${pt.v} m/s`).toBeCloseTo(pt.expected, 2);
+  });
+
+  test("COCKPIT FOV setting cycles presets in Pause, persists in save.cockpitFov, sanitizes bad values, and only affects mode 3", async ({ game, page }) => {
+    await game.open({ save: { v: 3, cockpitFov: 999 } });
+    expect(await game.eval(() => __T.save.cockpitFov)).toBe(66);
+    await game.driveOut();
+    await game.park();
+
+    // Open Pause and cycle COCKPIT FOV from 66° DEFAULT -> 72° WIDE -> 80° ULTRA-WIDE
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await expect(page.locator("#pFov")).toHaveText("COCKPIT FOV: 66° DEFAULT");
+    await page.locator("#pFov").click();
+    await expect(page.locator("#pFov")).toHaveText("COCKPIT FOV: 72° WIDE");
+    await page.locator("#pFov").click();
+    await expect(page.locator("#pFov")).toHaveText("COCKPIT FOV: 80° ULTRA-WIDE");
+    expect((await game.readSave()).cockpitFov).toBe(80);
+
+    // Reload and confirm 80° persisted and applies ONLY in mode 3 (mode 2 stays at 70° base)
+    await game.reload();
+    expect(await game.eval(() => __T.save.cockpitFov)).toBe(80);
+    await game.driveOut();
+    await game.park();
+    const fovs = await game.eval(() => {
+      const T = __T;
+      T.P.vx = T.P.vz = 0;
+      const settle = (m) => {
+        T.camMode = m;
+        T.snapCam();
+        for (let i = 0; i < 180; i++) {
+          T.P.vx = T.P.vz = 0;
+          T.driveUpdate(1 / 60);
+        }
+        return +T.camera.fov.toFixed(3);
+      };
+      return { mode0: settle(0), mode1: settle(1), mode2: settle(2), mode3: settle(3) };
+    });
+    expect(fovs.mode0).toBeCloseTo(58, 1);
+    expect(fovs.mode1).toBeCloseTo(60, 1);
+    expect(fovs.mode2).toBeCloseTo(70, 1);
+    expect(fovs.mode3).toBeCloseTo(80, 1);
+  });
+
+  test("head motion reacts to cornering, heavy braking, and off-road vibration, and can be toggled in Pause", async ({ game, page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await game.open();
+    await game.driveOut();
+    await game.park();
+
+    const active = await game.eval(() => {
+      const T = __T;
+      T.save.assist = false;
+      T.camMode = 3;
+      T.snapCam();
+      // 1) Cornering right at speed -> lateral sway + apex look-into-turn yaw
+      T.P.vx = Math.sin(T.P.h) * 30;
+      T.P.vz = Math.cos(T.P.h) * 30;
+      T.keys.w = true;
+      T.keys.d = true;
+      for (let i = 0; i < 30; i++) T.driveUpdate(1 / 60);
+      const turn = { swayX: T.COCKPIT_CAM.swayX, yaw: T.COCKPIT_CAM.yaw };
+      T.keys.w = false;
+      T.keys.d = false;
+      // 2) Heavy braking from speed -> negative pitch dip
+      T.P.vx = Math.sin(T.P.h) * 35;
+      T.P.vz = Math.cos(T.P.h) * 35;
+      T.snapCam();
+      T.keys.s = true;
+      for (let i = 0; i < 20; i++) T.driveUpdate(1 / 60);
+      const brakePitch = T.COCKPIT_CAM.pitch;
+      T.keys.s = false;
+      // 3) Speed vibration amplitude: tarmac vs off-road
+      T.P.vx = Math.sin(T.P.h) * 40;
+      T.P.vz = Math.cos(T.P.h) * 40;
+      let roadVib = 0;
+      for (let i = 0; i < 40; i++) {
+        T.P.onRoad = true;
+        T.driveUpdate(1 / 60);
+        roadVib = Math.max(roadVib, Math.hypot(T.COCKPIT_CAM.vibX, T.COCKPIT_CAM.vibY));
+      }
+      // Move far off-road so surf === 2
+      T.P.x += 50;
+      T.P.vx = Math.sin(T.P.h) * 40;
+      T.P.vz = Math.cos(T.P.h) * 40;
+      let offVib = 0;
+      for (let i = 0; i < 40; i++) {
+        T.driveUpdate(1 / 60);
+        offVib = Math.max(offVib, Math.hypot(T.COCKPIT_CAM.vibX, T.COCKPIT_CAM.vibY));
+      }
+      return { turn, brakePitch, roadVib, offVib };
+    });
+
+    expect(Math.abs(active.turn.swayX)).toBeGreaterThan(0.005);
+    expect(Math.abs(active.turn.swayX)).toBeLessThanOrEqual(0.036);
+    expect(active.turn.yaw).toBeLessThan(-0.01);
+    expect(Math.abs(active.turn.yaw)).toBeLessThanOrEqual(0.071);
+    expect(active.brakePitch).toBeLessThan(-0.004);
+    expect(Math.abs(active.brakePitch)).toBeLessThanOrEqual(0.027);
+    expect(active.roadVib).toBeGreaterThan(0.0005);
+    expect(active.offVib).toBeGreaterThan(active.roadVib * 1.5);
+
+    // Toggle HEAD MOTION OFF in Pause -> all offsets become exact 0
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await expect(page.locator("#pMotion")).toHaveText("HEAD MOTION: ON");
+    await page.locator("#pMotion").click();
+    await expect(page.locator("#pMotion")).toHaveText("HEAD MOTION: OFF");
+    await page.locator("#pRes").click();
+    await game.waitState("DRIVE");
+    const offState = await game.eval(() => {
+      const T = __T;
+      T.P.vx = Math.sin(T.P.h) * 35;
+      T.P.vz = Math.cos(T.P.h) * 35;
+      T.keys.s = true;
+      T.keys.d = true;
+      for (let i = 0; i < 25; i++) T.driveUpdate(1 / 60);
+      T.keys.s = false;
+      T.keys.d = false;
+      const C = T.COCKPIT_CAM;
+      return { swayX: C.swayX, yaw: C.yaw, pitch: C.pitch, vibX: C.vibX, vibY: C.vibY };
+    });
+    expect(offState).toEqual({ swayX: 0, yaw: 0, pitch: 0, vibX: 0, vibY: 0 });
+  });
+
+  test("with prefers-reduced-motion enabled, head-motion offsets are exact 0", async ({ game, page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await game.open();
+    await game.driveOut();
+    await game.park();
+
+    const res = await game.eval(() => {
+      const T = __T;
+      T.save.assist = false;
+      T.camMode = 3;
+      T.snapCam();
+      T.P.vx = Math.sin(T.P.h) * 40;
+      T.P.vz = Math.cos(T.P.h) * 40;
+      T.keys.d = true;
+      T.keys.s = true;
+      for (let i = 0; i < 30; i++) T.driveUpdate(1 / 60);
+      T.keys.d = false;
+      T.keys.s = false;
+      const C = T.COCKPIT_CAM;
+      T.pc.G.updateMatrixWorld(true);
+      const staticEyeWorld = T.pc.G.localToWorld(T.pc.eye.clone());
+      const camDelta = T.camera.position.distanceTo(staticEyeWorld);
+      return { swayX: C.swayX, yaw: C.yaw, pitch: C.pitch, vibX: C.vibX, vibY: C.vibY, camDelta };
+    });
+    expect(res.swayX).toBe(0);
+    expect(res.yaw).toBe(0);
+    expect(res.pitch).toBe(0);
+    expect(res.vibX).toBe(0);
+    expect(res.vibY).toBe(0);
+    expect(res.camDelta).toBe(0);
+
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await expect(page.locator("#pMotion")).toHaveText("HEAD MOTION: OFF (REDUCED)");
   });
 });
 
