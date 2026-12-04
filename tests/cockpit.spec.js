@@ -271,15 +271,15 @@ test.describe("cockpit camera", () => {
       T.snapCam();
       const curve = [];
       for (const v of [0, 25, 60, 100]) {
-        T.P.vx = Math.sin(T.P.h) * v;
-        T.P.vz = Math.cos(T.P.h) * v;
-        // Let FOV converge completely at fixed speed
+        const fx = Math.sin(T.P.h), fz = Math.cos(T.P.h);
+        // Let FOV converge at steady speed; compare against post-step forward speed (after stepPlayer drag)
         for (let i = 0; i < 180; i++) {
-          T.P.vx = Math.sin(T.P.h) * v;
-          T.P.vz = Math.cos(T.P.h) * v;
+          T.P.vx = fx * v;
+          T.P.vz = fz * v;
           T.driveUpdate(1 / 60);
         }
-        curve.push({ v, fov: +T.camera.fov.toFixed(4), expected: +(66 + Math.min(12, v * 0.14)).toFixed(4) });
+        const vActual = Math.abs(T.P.vx * Math.sin(T.P.h) + T.P.vz * Math.cos(T.P.h));
+        curve.push({ v, vActual: +vActual.toFixed(4), fov: +T.camera.fov.toFixed(4), expected: +(66 + Math.min(12, vActual * 0.14)).toFixed(4) });
       }
       return { cockpitFov: T.save.cockpitFov, curve };
     });
