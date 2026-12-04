@@ -267,13 +267,18 @@ test.describe("cockpit camera", () => {
     await game.park();
     const res = await game.eval(() => {
       const T = __T;
+      T.save.assist = false;
       T.camMode = 3;
       T.snapCam();
+      const x0 = T.P.x, z0 = T.P.z, h0 = T.P.h, fx = Math.sin(h0), fz = Math.cos(h0);
       const curve = [];
       for (const v of [0, 25, 60, 100]) {
-        const fx = Math.sin(T.P.h), fz = Math.cos(T.P.h);
-        // Let FOV converge at steady speed; compare against post-step forward speed (after stepPlayer drag)
+        // Pin position & heading on the road so the car stays at steady speed v without driving off-road
         for (let i = 0; i < 180; i++) {
+          T.P.x = x0;
+          T.P.z = z0;
+          T.P.h = h0;
+          T.P.r = 0;
           T.P.vx = fx * v;
           T.P.vz = fz * v;
           T.driveUpdate(1 / 60);
