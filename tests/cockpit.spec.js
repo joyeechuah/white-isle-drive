@@ -65,7 +65,8 @@ test.describe("cockpit camera", () => {
     await game.park();
     await game.watchToasts();
 
-    const labels = ["CHASE", "FAR", "BUMPER", "COCKPIT"];
+    const labels = await game.eval(() => __T.CAMS);
+    expect(labels).toEqual(["CHASE", "FAR", "BUMPER", "COCKPIT"]);
     const expectedOrder = [1, 2, 3, 0];
     for (const want of expectedOrder) {
       await game.key("c");
@@ -85,12 +86,9 @@ test.describe("cockpit camera", () => {
       await expect(page.locator("#chCam")).toHaveText("CAM: " + labels[want]);
     }
     const toasts = await game.toastLog();
-    expect(toasts.filter((t) => t.startsWith("CAMERA"))).toEqual([
-      "CAMERA | far",
-      "CAMERA | bumper",
-      "CAMERA | cockpit",
-      "CAMERA | chase",
-    ]);
+    expect(toasts.filter((t) => t.startsWith("CAMERA"))).toEqual(
+      expectedOrder.map((i) => "CAMERA | " + labels[i].toLowerCase())
+    );
   });
 
   test("512x192 gauge canvas redraws only when camMode === 3 and at most 30 Hz", async ({ game }) => {
@@ -264,30 +262,38 @@ for (const [name, w, h] of [["mobile portrait", 390, 844], ["mobile landscape", 
       await game.open();
       await game.driveOut();
       await game.park();
+      const probe = () =>
+        game.eval(() => {
+          const ids = ["speedo", "mini", "chips", "bL", "bR", "bG", "bB", "bH"], box = {};
+          for (const id of ids) {
+            const e = document.getElementById(id);
+            if (!e || e.classList.contains("hide")) continue;
+            const r = e.getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            box[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+          }
+          const off = Object.entries(box).filter(([, b]) => b.l < -1 || b.t < -1 || b.r > innerWidth + 1 || b.b > innerHeight + 1).map(([id]) => id);
+          const ov = [], ks = Object.keys(box);
+          for (let i = 0; i < ks.length; i++)
+            for (let j = i + 1; j < ks.length; j++) {
+              const a = box[ks[i]], b = box[ks[j]];
+              if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2) ov.push(ks[i] + "/" + ks[j]);
+            }
+          return { shown: ks, off, overlaps: ov };
+        });
+      // Measure driving HUD in chase mode (0) first, then verify cockpit mode (3) shows the exact same HUD set
+      await game.eval(() => { __T.camMode = 0; __T.snapCam(); });
+      await game.steps(4, {});
+      await game.frames(2);
+      const chase = await probe();
       await game.eval(() => { __T.camMode = 3; __T.snapCam(); });
       await game.steps(4, {});
       await game.frames(3);
-      const layout = await game.eval(() => {
-        const ids = ["speedo", "mini", "chips", "bL", "bR", "bG", "bB", "bH"], box = {};
-        for (const id of ids) {
-          const e = document.getElementById(id);
-          if (!e || e.classList.contains("hide")) continue;
-          const r = e.getBoundingClientRect();
-          if (!r.width || !r.height) continue;
-          box[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom };
-        }
-        const off = Object.entries(box).filter(([, b]) => b.l < -1 || b.t < -1 || b.r > innerWidth + 1 || b.b > innerHeight + 1).map(([id]) => id);
-        const ov = [], ks = Object.keys(box);
-        for (let i = 0; i < ks.length; i++)
-          for (let j = i + 1; j < ks.length; j++) {
-            const a = box[ks[i]], b = box[ks[j]];
-            if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2) ov.push(ks[i] + "/" + ks[j]);
-          }
-        return { shown: ks, off, overlaps: ov };
-      });
-      expect(layout.shown).toEqual(expect.arrayContaining(["speedo", "mini", "chips", "bL", "bR", "bG", "bB"]));
-      expect(layout.off).toEqual([]);
-      expect(layout.overlaps).toEqual([]);
+      const cockpit = await probe();
+      expect(cockpit.shown).toEqual(["speedo", "mini", "chips", "bL", "bR", "bG", "bB", "bH"]);
+      expect(cockpit.shown).toEqual(chase.shown);
+      expect(cockpit.off).toEqual([]);
+      expect(cockpit.overlaps).toEqual([]);
     });
   });
 }
