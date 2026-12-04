@@ -27,6 +27,27 @@ test.describe("smoke", () => {
     await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
   });
 
+  test("studio reflection map is ready before START and clicking START compiles no new programs @webgl", async ({ game, page }) => {
+    await game.open({ autostart: false, render: true });
+    await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
+    await game.frames(2);
+    const before = await game.eval(() => ({
+      hasStudioTex: !!__T.STUDIO_ENV.tex,
+      programs: __T.renderer.info.programs.length,
+    }));
+    expect(before.hasStudioTex, "studio reflection map exists before START").toBe(true);
+    await page.locator("#lstart").click();
+    await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
+    await game.waitState("GARAGE");
+    await game.frames(3);
+    const after = await game.eval(() => ({
+      hasStudioTex: !!__T.STUDIO_ENV.tex,
+      programs: __T.renderer.info.programs.length,
+    }));
+    expect(after.hasStudioTex).toBe(true);
+    expect(after.programs, "new WebGL programs created after clicking START").toBe(before.programs);
+  });
+
   test("garage, drive, pause, resume and home", async ({ game, page }) => {
     await game.open();
     await game.driveOut();
