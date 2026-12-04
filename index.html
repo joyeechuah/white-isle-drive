@@ -2839,8 +2839,9 @@ function cockpitGeos(shape){
   if(COCKPIT_CACHE[key])return COCKPIT_CACHE[key];
   const pr=PROF[key],[wz,wy]=pr.ws,dx=.37,cw=pr.cw,ez=wz-1.0;
   const eyeY=Math.max(pr.eye+.03,wy+.24);
-  // Keep windscreen header & A-pillar tops safely past the 0.25 m near plane across all 6 classes
-  const topZ=Math.max(pr.roofF,ez+.46),topY=Math.max(pr.roof,eyeY+.20);
+  // Keep windscreen header & A-pillar tops safely past the 0.25 m near plane and strictly inside pr.roof
+  // so hidden cockpit geometry never inflates Box3.setFromObject(car.G) in chase cameras
+  const topZ=Math.max(pr.roofF,ez+.44),topY=pr.roof-.02;
   // Anchor gauge cluster & steering wheel relative to driver eye so 100% of gauges stay clear above the wheel rim
   const gaugeY=eyeY-.125,gaugeZ=ez+.62;
   const wheelY=eyeY-.295,wheelZ=ez+.40;
@@ -2865,10 +2866,10 @@ function cockpitGeos(shape){
   for(const s of [-1,1])box(sItems,.08,.48,1.85,s*(cw/2+.02),dashTop-.18,ez,PAL.door);
   box(sItems,.26,.30,.72,0,dashTop-.28,ez+.12,PAL.bridge);
   if(!pr.open){
-    // Solid windscreen header extending above roofline so sky never leaks above the roof in 16:9 or portrait
-    box(sItems,cw+.24,.36,.07,0,topY+.16,topZ,PAL.head);
-    quad(sItems,cw+.1,1.4,0,topY-.015,topZ-.72,PAL.head,Math.PI/2);
-    box(sItems,.18,.044,.022,0,topY-.052,topZ+.035,0x15171b);
+    // Windscreen header & headliner kept strictly <= pr.roof so exterior bounding boxes never expand
+    box(sItems,cw-.14,.034,.05,0,topY,topZ,PAL.head);
+    quad(sItems,cw-.14,1.35,0,pr.roof-.015,topZ-.68,PAL.head,Math.PI/2);
+    box(sItems,.18,.044,.022,0,topY-.048,topZ+.03,0x15171b);
   }else{
     // Slim open-air windscreen header frame with clear sky above
     box(sItems,cw-.24,.034,.04,0,topY,topZ,PAL.head);

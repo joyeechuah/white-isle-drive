@@ -41,7 +41,10 @@ test.describe("cockpit camera", () => {
         let sig = pos.length;
         for (let i = 0; i < pos.length; i += 7) sig = (sig * 31 + Math.round(pos[i] * 1000)) | 0;
         for (let i = 0; i < col.length; i += 5) sig = (sig * 31 + Math.round(col[i] * 255)) | 0;
-        out[shape] = { id, meshes, tris: Math.round(tris), allShared, sig };
+        cached.staticGeo.computeBoundingBox();
+        cached.paintGeo.computeBoundingBox();
+        const maxY = Math.max(cached.staticGeo.boundingBox.max.y, cached.paintGeo.boundingBox.max.y);
+        out[shape] = { id, meshes, tris: Math.round(tris), allShared, sig, maxY: +maxY.toFixed(4), roof: T.PROF[shape].roof };
       }
       return out;
     }, CLASS_SAMPLES);
@@ -54,6 +57,7 @@ test.describe("cockpit camera", () => {
       expect(r.meshes, `${shape}: interior draw calls`).toBeLessThanOrEqual(4);
       expect(r.tris, `${shape}: interior triangles`).toBeLessThanOrEqual(350);
       expect(r.tris, `${shape}: non-trivial interior geometry`).toBeGreaterThan(100);
+      expect(r.maxY, `${shape}: interior stays within car roofline`).toBeLessThanOrEqual(r.roof + 0.005);
       sigs.add(r.sig);
     }
     expect(sigs.size, "all 6 classes have distinct static dashboard geometry/trim").toBe(6);
