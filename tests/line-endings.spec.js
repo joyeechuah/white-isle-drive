@@ -44,8 +44,10 @@ test.describe(".gitattributes", () => {
   const BIN = Buffer.from("ID3\nglTF\r\nRIFF\nwOF2\r\n", "latin1");
   const TEXT = ["index.html", "404.html", "tests/a.spec.js", "README.md", "package.json", "fonts/fonts.css", ".github/workflows/test.yml", "fonts/OFL.txt", "vendor/three.LICENSE"];
   const BINARY = ["audio/cruise.mp3", "fonts/barlow.woff2", "fonts/barlow.woff", "docs/screenshot.jpg", "docs/a.jpeg", "docs/a.png", "docs/a.webp", "docs/a.gif", "favicon.ico", "audio/a.ogg", "audio/a.wav", "fonts/a.ttf", "fonts/a.otf", "models/car.glb", "docs/a.pdf", "a.zip"];
-  // the real three.js, which the browser refuses to run if a single byte differs from its hash in index.html
+  // the real three.js r128 file: verified here against the cdnjs SHA-512 hash (not on the <script> tag, because
+  // browsers refuse a local script with an integrity attribute when index.html is opened from disk via file://)
   const THREE = "vendor/three.min.js";
+  const THREE_SRI = "sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==";
   let dir;
 
   test.beforeAll(() => {
@@ -80,12 +82,12 @@ test.describe(".gitattributes", () => {
     for (const f of BINARY) expect(fs.readFileSync(path.join(dir, f)).equals(BIN), f).toBe(true);
   });
 
-  test("vendor/three.min.js matches its integrity hash in index.html, on disk and in a fresh checkout with core.autocrlf=true", () => {
+  test("vendor/three.min.js matches its expected SHA-512 hash, on disk and in a fresh checkout with core.autocrlf=true", () => {
     const tag = GAME.match(/<script[^>]*src="vendor\/three\.min\.js"[^>]*>/);
     expect(tag, "index.html loads vendor/three.min.js").not.toBeNull();
-    const integrity = (tag[0].match(/integrity="([^"]*)"/) || [])[1];
+    expect(tag[0], "local vendor/three.min.js tag must omit integrity so opening index.html from disk works").not.toMatch(/\bintegrity\s*=/i);
     const sri = (root) => "sha512-" + createHash("sha512").update(fs.readFileSync(path.join(root, THREE))).digest("base64");
-    expect(sri(dir), "a fresh checkout").toBe(integrity);
-    expect(sri(ROOT), "this checkout: if only this one differs, the file was checked out before .gitattributes; delete it and run git checkout -- " + THREE).toBe(integrity);
+    expect(sri(dir), "a fresh checkout").toBe(THREE_SRI);
+    expect(sri(ROOT), "this checkout: if only this one differs, the file was checked out before .gitattributes; delete it and run git checkout -- " + THREE).toBe(THREE_SRI);
   });
 });

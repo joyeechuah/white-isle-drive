@@ -3,7 +3,7 @@
 const { test, expect } = require("./support/game");
 
 test.describe("smoke", () => {
-  test("the shipping page loads three.js with its integrity hash, shows START and opens the garage @webgl", async ({ game, page }) => {
+  test("the shipping page loads three.js, shows START and opens the garage @webgl", async ({ game, page }) => {
     // record Content Security Policy violations, which the browser reports as events
     await page.addInitScript(() => {
       window.__csp = [];
