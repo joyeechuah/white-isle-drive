@@ -6779,6 +6779,7 @@ const STEPS=[
   ["Setting up events",()=>{buildEvents();buildGates();buildRadars();buildLandmarks();buildJobs()}],
   ["Filling the roads",()=>{initTraffic();buildMapImage()}],
   ["Parking your cars",()=>{parkAll(null);carLights()}],
+  ["Lighting the garage",()=>{studioEnvTex()}],
   // The first time a surface is drawn, its picture is sent to the graphics card and its program is built. Left
   // alone, that all lands on the frame the garage door opens. Done here, it is part of the loading bar instead
   ["Warming up",warmUp],
