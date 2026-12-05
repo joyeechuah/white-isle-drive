@@ -518,6 +518,51 @@ test.describe("cloud save", () => {
     expect(r).toBe(true);
   });
 
+  test("cockpitFov is a setting, not progress: two saves differing only in cockpitFov have equal clProg", async ({ game }) => {
+    await game.open();
+    const r = await game.eval(() => {
+      const a = JSON.parse(JSON.stringify(__T.save));
+      const b = JSON.parse(JSON.stringify(__T.save));
+      a.cockpitFov = 54;
+      b.cockpitFov = 80;
+      return __T.clProg(a) === __T.clProg(b);
+    });
+    expect(r).toBe(true);
+  });
+
+  test("a cloud backup without cockpitFov and a local save with cockpitFov 66 sync without a conflict prompt or restore", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await page.addInitScript(() => { window.__cloudNoReload = true; });
+    await game.open();
+    await progress(game, 345678);
+    // Existing account backup written before cockpitFov existed, with identical progress
+    await setCloud(game, `const sv=JSON.parse(JSON.stringify(__T.save));delete sv.ghost;delete sv.gen;delete sv.cockpitFov;s.docs.u1={save:JSON.stringify(sv),rev:3,at:Date.now()-60000};`);
+    expect(await game.eval(() => __T.save.cockpitFov)).toBe(66);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await expect(page.locator("#cloudPick")).toBeHidden();
+    expect(await game.eval(() => ({ pick: __T.CL.pick, applying: !!__T.CL.applying, applied: window.__cloudApplied }))).toEqual({
+      pick: null,
+      applying: false,
+      applied: undefined,
+    });
+  });
+
+  test("a cockpitFov change on this device is still backed up to the account", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    const putsBefore = (await cloud(game)).puts;
+    await game.eval(() => {
+      __T.save.cockpitFov = 72;
+      __T.persist();
+    });
+    await expect.poll(() => cloud(game).then((c) => JSON.parse(c.docs.u1.save).cockpitFov), { timeout: 10000 }).toBe(72);
+    expect((await cloud(game)).puts).toBeGreaterThan(putsBefore);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+  });
+
   test("signing out stops the backups and keeps the progress on this device; failures to sign in leave the game as it was", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();

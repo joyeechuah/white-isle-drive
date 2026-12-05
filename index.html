@@ -568,6 +568,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pSteer">STEERING: NORMAL</button>
   <button class="mbtn hide" id="pTilt">TILT STEERING: OFF</button>
   <button class="mbtn" id="pSide">DRIVE ON: LEFT</button>
+  <button class="mbtn" id="pFov">COCKPIT FOV: 66° DEFAULT</button>
+  <button class="mbtn" id="pMotion">HEAD MOTION: ON</button>
   <a class="mbtn" id="pFb" href="https://forms.gle/bPk18BbmhaGLNJtD9" target="_blank" rel="noopener">SEND FEEDBACK &#8599;</a>
 </div></div>
 
@@ -782,8 +784,10 @@ const STARTERS=["golf","mx5","mustang","rrsport","gtr"];
 const GARAGE_CAP=12;
 
 /* ================================================================ SAVE */
+const COCKPIT_FOVS=[54,62,66,72,80];
+const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° DEFAULT",72:"72° WIDE",80:"80° ULTRA-WIDE"};
 const SAVE_KEY="white-isle-drive-v1";
-const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",mods:{}};
+const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",mods:{}};
 let loadedV=0;
 try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
@@ -812,6 +816,7 @@ try{
   if(typeof save.sound!=="boolean")save.sound=true;
   if(typeof save.music!=="boolean")save.music=true;
   save.gfx=Math.round(num(save.gfx,0,0,2));save.cam=Math.round(num(save.cam,0,0,3));
+  save.cockpitFov=typeof save.cockpitFov==="number"&&COCKPIT_FOVS.includes(save.cockpitFov)?save.cockpitFov:66;
   // race difficulty: 0 EASY, 1 NORMAL, 2 HARD
   save.diff=Math.round(num(save.diff,1,0,2));
   // time trial ghosts: the record run of each, by event id: the car, the time, and every 0.1 s [x, z, heading, metres
@@ -2706,8 +2711,11 @@ const gaugeTex=new THREE.CanvasTexture(gaugeCv);
 const gaugeM=new THREE.MeshBasicMaterial({map:gaugeTex});
 const reducedMotionMQ=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
 let reducedMotionOn=!!(reducedMotionMQ&&reducedMotionMQ.matches);
+const COCKPIT_CAM={motion:true,swayX:0,yaw:0,pitch:0,vibX:0,vibY:0,prevVF:0,vibT:0};
+const cockpitMotionActive=()=>COCKPIT_CAM.motion&&!(reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches));
+function resetCockpitMotion(){COCKPIT_CAM.swayX=COCKPIT_CAM.yaw=COCKPIT_CAM.pitch=COCKPIT_CAM.vibX=COCKPIT_CAM.vibY=0;COCKPIT_CAM.prevVF=speedF()}
 if(reducedMotionMQ){
-  const onRM=e=>{reducedMotionOn=!!e.matches};
+  const onRM=e=>{reducedMotionOn=!!e.matches;if(reducedMotionOn)resetCockpitMotion();if(typeof state==="string"&&state==="PAUSE")syncPause()};
   if(typeof reducedMotionMQ.addEventListener==="function")reducedMotionMQ.addEventListener("change",onRM);
   else if(typeof reducedMotionMQ.addListener==="function")reducedMotionMQ.addListener(onRM);
 }
@@ -5794,7 +5802,7 @@ function camWant(at){
   return{pos:new V3(p.x-f.x*back,p.y+up,p.z-f.z*back),look:new V3(p.x+f.x*ah,p.y+(camMode===0?CAMV.lookY:1.4)*big,p.z+f.z*ah),fov:(camMode===0?58:60)+Math.min(13,v*.15)};
 }
 // after a teleport the car mesh only moves on the next frame, so aim from the physics position
-function snapCam(){if(!pc)return;camYaw=P.h;camBoom=null;if(camMode<2){const c=camWant(new V3(P.x,P.y,P.z));camP.copy(c.pos);camL.copy(c.look)}}
+function snapCam(){if(!pc)return;camYaw=P.h;camBoom=null;resetCockpitMotion();if(camMode<2){const c=camWant(new V3(P.x,P.y,P.z));camP.copy(c.pos);camL.copy(c.look)}}
 function updateCam(dt){
   const v=Math.abs(speedF());
   const rear=!!(keys.b||pad.rear||GP.rear);
@@ -5805,18 +5813,53 @@ function updateCam(dt){
   if(rear){
     const p=pc.G.position,fx=Math.sin(P.h),fz=Math.cos(P.h);
     const front=boomClear(p.x,p.z,-fx,-fz,5.5),x=p.x+fx*front,z=p.z+fz*front;
+    resetCockpitMotion();
     pc.inside.visible=false;pc.glass.visible=pc.shell.visible=true;
     camera.position.set(x,Math.max(p.y+3.2,camFloor(x,z,p)),z);
     camera.lookAt(p.x-fx*18,p.y+1.2,p.z-fz*18);
     camera.fov=64;camera.updateProjectionMatrix();return;
   }
   pc.inside.visible=camMode===3;pc.glass.visible=camMode!==3;pc.shell.visible=camMode!==3;
-  if(camMode>=2){
+  if(camMode===3){
     pc.G.updateMatrixWorld(true);
-    const eye=camMode===3?pc.eye.clone():new V3(0,.78,pc.front_z+.05),look=camMode===3?new V3(pc.eye.x,pc.eye.y-.08,40):new V3(0,.72,40);
+    const eye=pc.eye.clone(),look=new V3(pc.eye.x,pc.eye.y-.08,40);
+    if(cockpitMotionActive()){
+      const vF=speedF(),surf=P.onRoad?0:P.nr&&P.nr.d<P.nr.e.half+2.2?1:2,spdN=clamp(v/55,0,1);
+      // Subtle lateral G-force sway & apex look-into-turn yaw (<= ±4°)
+      const tgtSwayX=clamp(P.steer*.032*clamp(v/18,.25,1),-.035,.035);
+      const tgtYaw=clamp(-P.steer*.065*clamp(v/14,.2,1),-.0698,.0698);
+      const kLat=1-Math.exp(-dt*7.5);
+      COCKPIT_CAM.swayX+=(tgtSwayX-COCKPIT_CAM.swayX)*kLat;
+      COCKPIT_CAM.yaw+=(tgtYaw-COCKPIT_CAM.yaw)*kLat;
+      // Longitudinal braking pitch dip & acceleration squat (<= ±1.5°)
+      const aLong=dt>0?clamp((vF-COCKPIT_CAM.prevVF)/dt,-18,18):0;
+      const brkBias=kB()&&vF>2?-3.5:0;
+      const tgtPitch=clamp((aLong+brkBias)*.0017,-.0262,.018);
+      const kLong=1-Math.exp(-dt*8.5);
+      COCKPIT_CAM.pitch+=(tgtPitch-COCKPIT_CAM.pitch)*kLong;
+      COCKPIT_CAM.prevVF=vF;
+      // Speed & road-surface micro-vibration (smooth multi-sine, zero when stationary)
+      const amp=v>1?(surf===0?.0032:surf===1?.0085:.014)*spdN:0;
+      COCKPIT_CAM.vibT=(COCKPIT_CAM.vibT+dt*(11+spdN*14+surf*6))%(TAU*100);
+      COCKPIT_CAM.vibX=(Math.sin(COCKPIT_CAM.vibT*1.3)*.6+Math.sin(COCKPIT_CAM.vibT*2.9)*.4)*amp*.65;
+      COCKPIT_CAM.vibY=(Math.sin(COCKPIT_CAM.vibT*2.1)*.65+Math.cos(COCKPIT_CAM.vibT*4.3)*.35)*amp;
+      eye.x+=COCKPIT_CAM.swayX+COCKPIT_CAM.vibX;
+      eye.y+=COCKPIT_CAM.vibY+COCKPIT_CAM.pitch*.35;
+      look.x=eye.x+Math.sin(COCKPIT_CAM.yaw)*40;
+      look.y=eye.y-.08+Math.sin(COCKPIT_CAM.pitch)*40;
+    }else{
+      resetCockpitMotion();
+    }
     camera.position.copy(pc.G.localToWorld(eye));camera.lookAt(pc.G.localToWorld(look));
-    camera.fov+=((camMode===3?66:70)+Math.min(12,v*.14)-camera.fov)*(1-Math.exp(-dt*6.3));
+    camera.fov+=(save.cockpitFov+Math.min(12,v*.14)-camera.fov)*(1-Math.exp(-dt*6.3));
+  }else if(camMode===2){
+    resetCockpitMotion();
+    pc.G.updateMatrixWorld(true);
+    const eye=new V3(0,.78,pc.front_z+.05),look=new V3(0,.72,40);
+    camera.position.copy(pc.G.localToWorld(eye));camera.lookAt(pc.G.localToWorld(look));
+    camera.fov+=(70+Math.min(12,v*.14)-camera.fov)*(1-Math.exp(-dt*6.3));
   }else{
+    resetCockpitMotion();
     camYaw+=wrapA(P.h-camYaw)*(1-Math.exp(-dt*(camMode===0?4.5:3.5)));
     const c=camWant(),base=pc.G.position;
     if(!camP.equals(camPSet)){camOff.subVectors(camP,base);camLOff.subVectors(camL,base)}
@@ -6211,7 +6254,7 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 function syncPause(){$("pRepair").textContent="VEHICLE CONDITION · "+damagePct()+"%";
-  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
+  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};
@@ -6226,6 +6269,8 @@ $("pAssist").onclick=()=>{save.assist=!save.assist;syncPause();persist()};
 // which side traffic keeps to; the cars on the road move over to it straight away
 $("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
   syncPause();persist();toast("DRIVE ON THE "+(save.side==="R"?"RIGHT":"LEFT"),"Traffic keeps to the "+(save.side==="R"?"right":"left")+(ev?" · the race's grid changes from the next start":""))};
+$("pFov").onclick=()=>{const i=COCKPIT_FOVS.indexOf(save.cockpitFov);save.cockpitFov=COCKPIT_FOVS[(i+1)%COCKPIT_FOVS.length];syncPause();persist()};
+$("pMotion").onclick=()=>{COCKPIT_CAM.motion=!COCKPIT_CAM.motion;if(!COCKPIT_CAM.motion)resetCockpitMotion();syncPause()};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
 // iPhones only send tilt after the player allows it, which must be asked from a tap
 $("pTilt").onclick=()=>{
@@ -6428,7 +6473,7 @@ const CLOUD_HOSTS=["joyeechuah.github.io"];
 const FB_VER="10.12.2",CLOUD_KEY="white-isle-drive-cloud";
 // what isn't progress: settings, the car picked, a note about a contract under way. They're backed up too, but don't
 // count as a difference worth asking about. Ghost laps stay on each device (they can pass Firestore's 1 MB limit)
-const CL_PREFS=["auto","assist","sound","music","gfx","cam","todMode","tod","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn"];
+const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
 const clProg=sv=>{const o={};for(const k in sv)if(k!=="gen"&&!CL_PREFS.includes(k))o[k]=sv[k];return clHash(clCanon(o))};
