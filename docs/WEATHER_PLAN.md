@@ -1,6 +1,6 @@
 # Milestone C: Dynamic Weather — Implementation Plan
 
-> **Status:** Draft plan only — awaiting owner review and approval. No weather code has been written.
+> **Status:** Approved design decisions recorded (2026-12-08) — ready for review. Implementation (PR 1) starts only after PR #68 is merged. No weather code has been written.
 > **Baseline:** `origin/main` at `c3bbfac` (`index.html`, `vendor/three.min.js` r128, `firestore.rules`, `docs/NEXT_FEATURE_PROPOSALS.md` §2).
 > **Scope:** Coastal Mediterranean weather (**Clear**, **Overcast**, **Rain**, **Coastal Fog**), wet-road sheen, overcast/fog lighting, single-draw-call GPU rain, Web Audio rain bed, opt-in `WET GRIP`, and Photo Mode Time-of-Day & Weather scrubbers.
 
@@ -76,6 +76,7 @@ Key invariants:
 - **Cloud save (`CL_PREFS`) & `firestore.rules`:**
   - Add `"weatherMode"` and `"wetGrip"` to `CL_PREFS` (`index.html:6476`) so changing weather settings backs up cleanly without triggering false progress-conflict dialogs in `clProg()`.
   - **No changes to `firestore.rules`.** Verified in `firestore.rules:10–15`: `saves/{uid}` stores `save` as a JSON string (`< 900 KB`), `v` (`1..100`), and `summary` (`cr`, `cars`, `lvl`, `found`, `cups`, `mods`). Two small preference keys inside the JSON payload stay well within the existing schema and size limit.
+  - **Shared-origin storage hygiene (`QuotaExceededError`):** Both games hosted under `https://joyeechuah.github.io` share one browser `localStorage` quota. Although `weatherMode` and `wetGrip` add only ~35 bytes, every save write must continue to go through `saveWrite()` / `persist()` with `QuotaExceededError` handled safely (never throwing or blocking gameplay).
   - **Legacy saves:** Older saves (including `tests/fixtures/save-2026-10-27.json`) lack both keys and sanitize cleanly to `weatherMode: 0, wetGrip: false`.
 
 ---
@@ -161,9 +162,9 @@ To achieve realistic wet-road reflections with **zero extra road meshes**, **zer
      - `envMapIntensity`: `0.06 -> 0.95` (per-material, since r128 lacks `scene.environmentIntensity`);
      - `color`: `lerp` from `0xc4c2be` to `0x6c7076` (wet asphalt absorbs diffuse light and deepens in tone, boosting specular sky/lamp contrast).
    - **Night rain lamp-pool boost:** Scale `poolMat.opacity` (`index.html:1043`) by `1 + 0.35 * WTH.wet` so street-lamp light pools gleam warmly on wet roads at night at zero extra draw calls.
-5. **Mobile GPU bandwidth caution (flag for profiling):**
-   - Roads occupy ~25–45% of screen pixels. Moving `ROAD_MATS` from vertex-lit `MeshLambertMaterial` to per-fragment PBR `MeshStandardMaterial` with PMREM cubeUV sampling increases road fragment cost.
-   - On `AUTO` and `SHARP`, `PR_MAX` and `adaptRes()` bound fill rate; on `SMOOTH` (`save.gfx === 2`), `PR_MAX` is capped at `1`. During implementation, measure `MeshStandardMaterial` road cost on a mid-range phone; if `SMOOTH` needs extra headroom, keep a documented fallback option (e.g. disabling `puddle` texture fetch on `SMOOTH` or using `MeshPhongMaterial` specular sheen on `SMOOTH` only—decided before PR 1 merges).
+5. **All-tier rollout & mobile GPU profiling (Decision #2):**
+   - Roads occupy ~25–45% of screen pixels, so moving `ROAD_MATS` from vertex-lit `MeshLambertMaterial` to per-fragment PBR `MeshStandardMaterial` with PMREM cubeUV sampling increases road fragment cost.
+   - **Ship `MeshStandardMaterial` + puddle `roughnessMap` across every graphics tier (`SHARP`, `AUTO`, and `SMOOTH`)** in PR 1. Add a lighter `SMOOTH` fallback only if profiling on a real mid-range phone shows the road costs too much, and record that real-device measurement in PR 1.
 
 ---
 
@@ -199,7 +200,7 @@ All parameters blend linearly using the 4 weights `WTH.w = [clear, overcast, rai
 - **Keep `night` and `worldNight` strictly astronomical:** `worldNight` drives `cruiseSong()` (`index.html:5147` switches to `island-night-drive.mp3` when `worldNight >= 0.5`), and `stars`/`townMat` track true time of day.
 - **Separate `lampFactor` for bad-weather visibility:** Compute `lampFactor = Math.max(night, WTH.w[2] * 0.50 + WTH.w[3] * 0.40)` for `headLight.intensity`, `fillLight.intensity`, `TRAFFIC_MATS` emissive intensity, and `pc.tailM` daytime running glow so cars and oncoming traffic stay legible in daytime squalls and thick fog without switching daytime music to the night track.
 - **`CAR_ENV` invalidation (`index.html:2998`):** Extend `CAR_ENV.key` to include `skyU.cloudCov.value` and `scene.fog.color` sum (still throttled to at most once every `4 s` during slow `AUTO` transitions, and immediate when `CAR_ENV.dirty = true` on Pause or Photo Mode weather changes). This preserves `tests/cars.spec.js:124` and `:210`.
-- **Optional drifting coastal mist sprites (`NEXT_FEATURE_PROPOSALS.md` §2.2):** Linear `55–420 m` fog + sky horizon haze (`haze = 0.90`) already renders a convincing marine layer at **zero extra draw calls and zero alpha overdraw**. Low-altitude mist quads near sea level (`24–36` instanced soft quads, skipped on `SMOOTH`) are optional polish for PR 2—only worth adding if visual review of PR 1's fog feels too uniform.
+- **Drifting coastal mist sprites deferred unless needed (Decision #4):** PR 1 ships linear `55–420 m` fog + sky horizon haze (`haze = 0.90`) at **zero extra draw calls and zero alpha overdraw**. Add low-altitude drifting mist sprites in PR 2 **only** if visual review of PR 1 shows they are needed.
 
 ---
 
@@ -222,10 +223,12 @@ Verified against `audioInit()` / `audioUpd()` (`index.html:4917–4953`):
 - **When `save.wetGrip === false` (default):**
   - Weather is visual and audio only. No physics constants are altered—`stepPlayer()` (`index.html:3917–4036`) produces **bit-for-bit identical** trajectories in Clear and Rain.
   - All existing time-trial medal times (`E.gold` / `silver` / `bronze`), ghost replays (`GH`), AI rival pacing, and physics regression tests (`tests/driving.spec.js`, `tests/racing.spec.js`, `tests/ghost.spec.js`) remain 100% deterministic and unchanged.
-- **When `save.wetGrip === true` (`REALISTIC`) and `onRoad && WTH.wet > 0`:**
-  - Peak asphalt lateral grip (`aLatRoad`, `index.html:3929`): multiplied by `1 - 0.14 * WTH.wet` (`-14%` at full soak, within §2.4's `12–16%` band). Because `aC = aLatRoad * HD.csGrip` (`index.html:3939`) derives directly from `aLatRoad`, Driving Assist automatically brakes slightly earlier for wet corners rather than understeering wide.
-  - Lateral tyre damping (`index.html:3975`): multiplied by `1 - 0.14 * WTH.wet` on asphalt for progressive wet tail-out feel.
-  - Service braking (`bF`, `index.html:3964`, excluding `ev.phase === "finish"` auto-stop): multiplied by `1 - 0.12 * WTH.wet` for realistically longer wet stopping distances.
+- **When `save.wetGrip === true` (`REALISTIC`), free ride only (`!ev`), and `onRoad && WTH.wet > 0` (Decision #3):**
+  - **Races and time trials always use dry grip (`ev` active forces `wetLat = 1`, `wetBrk = 1`)**, so event times, medals, ghost laps (`GH`), and personal records stay 100% comparable regardless of weather or `save.wetGrip`.
+  - In free ride on wet asphalt:
+    - Peak asphalt lateral grip (`aLatRoad`, `index.html:3929`): multiplied by `1 - 0.14 * WTH.wet` (`-14%` at full soak, within §2.4's `12–16%` band). Because `aC = aLatRoad * HD.csGrip` (`index.html:3939`) derives directly from `aLatRoad`, Driving Assist automatically brakes slightly earlier for wet corners rather than understeering wide.
+    - Lateral tyre damping (`index.html:3975`): multiplied by `1 - 0.14 * WTH.wet` on asphalt for progressive wet tail-out feel.
+    - Service braking (`bF`, `index.html:3964`): multiplied by `1 - 0.12 * WTH.wet` for realistically longer wet stopping distances.
   - **Fog leaves grip unchanged:** Because `WTH.wet` only rises during Rain, Coastal Fog keeps dry grip (`1.0×`) and challenges braking points purely through `55–420 m` visibility.
   - **Off-road (`!onRoad`) unchanged:** Sand (`0.55`) and grass (`0.72`) already have low traction; keeping wet scaling on asphalt avoids making off-road recovery unplayable.
 
@@ -291,7 +294,7 @@ Add `tests/weather.spec.js` and extend `tests/save-system.spec.js`, `tests/cloud
 - **Save & cloud:** Round-trip persistence of `save.weatherMode` and `save.wetGrip`; `save-2026-10-27.json` migration yields `weatherMode: 0, wetGrip: false`; malformed storage values clamp cleanly (`weatherMode: 99 -> 4`, `wetGrip: "yes" -> false`); changing weather settings does not change `clProg(save)`.
 - **Physics & `WET GRIP`:**
   - With `save.wetGrip === false`, identical steering/throttle/brake sequence in Rain vs Clear produces bit-for-bit identical final `[P.x, P.z, P.h, P.vx, P.vz]`.
-  - With `save.wetGrip === true` and `WTH.wet === 1`, peak lateral cornering rate drops by `~14%` and stopping distance from `120 km/h` increases measurably; in Fog (`wet === 0`), physics remain identical to Clear.
+  - With `save.wetGrip === true` and `WTH.wet === 1` in free ride (`!ev`), peak lateral cornering rate drops by `~14%` and stopping distance from `120 km/h` increases measurably; during a race or time trial (`ev` active), dry grip is enforced identically to Clear; in Fog (`wet === 0`), physics remain identical to Clear.
 - **Audio:** `AU.rainG.gain` rises when raining in `DRIVE`, drops to `0` when `save.sound === false` or in `GARAGE`/`DEALER`/`PAUSE`/`PHOTO`, and shifts filter cutoff in Cockpit (`camMode === 3`).
 - **Photo Mode:** `WORLD` 60-frame stillness check includes `WTH` and `rainT`; Time and Weather scrubbers update lighting/fog/roads immediately without mutating `save.tod` or live `WTH`; `photoExit()` restores live `WTH`, `CAR_ENV`, fog, and road materials; 25 open/close cycles leak zero listeners, DOM nodes, or timers.
 - **Mobile & desktop layout:** Verify Pause menu (`#pause`) and Photo Mode (`#photo`) at `1280×720`, `390×844` (portrait), and `844×390` (landscape) have zero horizontal overflow, zero clipped controls, and all controls within the viewport.
@@ -309,10 +312,10 @@ Headless Playwright `@webgl` runs on SwiftShader (software CPU rendering), so fr
 
 ---
 
-## 11. Decisions Requested Before Implementation
+## 11. Owner Decisions (Approved 2026-12-08)
 
-1. **Save fields:** Approve adding `save.weatherMode` (`0..4`, default `0`) and `save.wetGrip` (`boolean`, default `false`) to `save` (`save.v` stays `3`, added to `CL_PREFS`, no `firestore.rules` change)?
-2. **Road material on `SMOOTH`:** Start with `MeshStandardMaterial` + puddle `roughnessMap` across all tiers and add a lighter `SMOOTH` fallback only if physical-phone profiling shows road fragment cost is too high, or skip `roughnessMap` on `SMOOTH` from the start?
-3. **`WET GRIP: REALISTIC` during events:** Allow opted-in `REALISTIC` wet grip to apply during races/time-trials too (it only slows the player, never confers a leaderboard advantage), or restrict it to free-ride?
-4. **Coastal Fog mist sprites:** Ship PR 1 with linear `55–420 m` fog + sky horizon haze first, and only add low-altitude drifting mist quads in PR 2 if visual review shows they are needed?
-5. **Daytime rain/fog headlights:** Enable partial car/traffic headlights and lamp emissives via `lampFactor = Math.max(night, rain * 0.50 + fog * 0.40)` while keeping `worldNight` strictly astronomical (so daytime rain keeps the daytime soundtrack)?
+1. **Save fields — approved:** Add `save.weatherMode` (`0–4`, default `0`) and `save.wetGrip` (`boolean`, default `false`). `save.v` stays `3`. Add both to `CL_PREFS`. No `firestore.rules` change. Both games on `https://joyeechuah.github.io` share one `localStorage` quota, so keep `QuotaExceededError` handled on every save write.
+2. **Road material — all tiers:** Use `MeshStandardMaterial` with the puddle `roughnessMap` on **every graphics tier** (`SHARP`, `AUTO`, `SMOOTH`). Add a lighter `SMOOTH` fallback only if profiling on a real mid-range phone shows the road costs too much, and record that measurement in PR 1.
+3. **`WET GRIP: REALISTIC` — free ride only:** Applies in free ride (`!ev`) only. Races and time trials always use dry grip so times, ghost laps, and records stay comparable.
+4. **Fog first:** PR 1 ships linear `55–420 m` fog plus horizon haze. Add drifting coastal mist sprites in PR 2 only if visual review shows they are needed.
+5. **Daytime headlights — approved:** Use `lampFactor = Math.max(night, rain * 0.50 + fog * 0.40)` for car and traffic headlights and lamp glow. Keep `worldNight` strictly astronomical so daytime rain keeps daytime music.
