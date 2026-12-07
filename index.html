@@ -3846,7 +3846,7 @@ function pollPad(){
       else if(hit(5))photoLookSet((PH.look+1)%PHOTO_LOOKS.length);
       else if(hit(14))photoSteerSet(PH.steerIdx-1,true);
       else if(hit(15))photoSteerSet(PH.steerIdx+1,true);
-      else if(hit(12)||hit(13))photoTrafficSet(!PH.traffic);
+      else if(hit(12))photoTrafficSet(!PH.traffic);
     }
   }
   // A press that opened another screen belongs only to the screen it started on.
@@ -5290,7 +5290,9 @@ const PHOTO_LOOKS=[
   {name:"COASTAL SUNSET",tod:18.08,exp:.98,tint:0xff7f8a,k:.24}];
 PHOTO_LOOKS.forEach(L=>{if(L.tint!==undefined)L.col=new THREE.Color(L.tint)});
 const PH={on:false,prev:null,look:0,yaw:0,pitch:.25,dist:7,fov:50,roll:0,steerIdx:0,steer:0,grid:false,traffic:true,stick:[0,0,0,0,0],saved:null,ptr:new Map(),pinch:null,last:null,busy:/** @type {any} */ (false),shot:null};
-const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[20,80],PH_R=[-25,25],PH_MM=[24,85],PH_SENSOR=36;
+// PH_SENSOR = 24 mm (full-frame sensor height) matches three.js's vertical camera.fov: 24-85 mm spans 53.1°-16.1° vertical
+// (and via fitZoom(), ~72.7°-23.5° along the long side on portrait phones) while keeping photoReset()'s 50° inside range (26 mm)
+const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[16,80],PH_R=[-25,25],PH_MM=[24,85],PH_SENSOR=24;
 /** @type {[string, number][]} */
 const PH_STEER=[["STRAIGHT",0],["LEFT",-1],["RIGHT",1]];
 const phMmToFov=mm=>2*Math.atan(PH_SENSOR/(2*clamp(mm,PH_MM[0],PH_MM[1])))*180/Math.PI;

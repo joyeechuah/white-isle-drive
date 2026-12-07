@@ -567,19 +567,35 @@ test.describe("enhanced photo mode (Milestone B)", () => {
     expect(await page.locator("#phCtl input[type='range']").count()).toBe(3);
     await expect(page.locator("#phZoom")).toHaveAttribute("min", "24");
     await expect(page.locator("#phZoom")).toHaveAttribute("max", "85");
-    // 24 mm wide vs 85 mm telephoto
+    // 24 mm wide (~53.1° vertical), 50 mm (~27.0° vertical), 85 mm telephoto (~16.1° vertical)
     await page.locator("#phZoom").fill("24");
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("24mm");
     const wideFov = await game.eval(() => ({ ph: __T.PH.fov, cam: __T.camera.fov }));
+    await page.locator("#phZoom").fill("50");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await expect(page.locator("#phLensVal")).toHaveText("50mm");
+    const stdFov = await game.eval(() => ({ ph: __T.PH.fov, cam: __T.camera.fov }));
     await page.locator("#phZoom").fill("85");
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("85mm");
     const teleFov = await game.eval(() => ({ ph: __T.PH.fov, cam: __T.camera.fov }));
     expect(wideFov.ph).toBeCloseTo(wideFov.cam, 4);
+    expect(stdFov.ph).toBeCloseTo(stdFov.cam, 4);
     expect(teleFov.ph).toBeCloseTo(teleFov.cam, 4);
-    expect(wideFov.ph).toBeGreaterThan(70);
-    expect(teleFov.ph).toBeLessThan(26);
+    expect(wideFov.ph).toBeCloseTo(53.13, 1);
+    expect(stdFov.ph).toBeCloseTo(26.99, 1);
+    expect(teleFov.ph).toBeCloseTo(16.07, 1);
+    // Exact round-trip across every integer focal length 24..85 mm, and photoReset() 50° maps inside range (26 mm)
+    const rt = await game.eval(() => {
+      const bad = [];
+      for (let mm = 24; mm <= 85; mm++) {
+        const got = __T.phFovToMm(__T.phMmToFov(mm));
+        if (got !== mm) bad.push([mm, got]);
+      }
+      return { bad, resetMm: __T.phFovToMm(50) };
+    });
+    expect(rt).toEqual({ bad: [], resetMm: 26 });
     // Keyboard [ widens (increases FOV), ] zooms in (decreases FOV)
     await page.keyboard.down("[");
     await game.frames(12);
@@ -654,10 +670,12 @@ test.describe("enhanced photo mode (Milestone B)", () => {
     await expect(page.locator("#phTraffic")).toHaveText("TRAFFIC: ON");
     const sOn = await snap();
     expect(sOn.vis).toEqual(s0.vis);
-    // Controller D-pad Up (12) -> OFF, D-pad Down (13) -> ON
+    // Controller D-pad Up (12) toggles OFF then ON; D-pad Down (13) leaves traffic unchanged
     await tapPadButton(game, 12);
     expect(await game.eval(() => __T.TRAFFIC.every((t) => !t.c.G.visible))).toBe(true);
     await tapPadButton(game, 13);
+    expect(await game.eval(() => __T.TRAFFIC.every((t) => !t.c.G.visible))).toBe(true);
+    await tapPadButton(game, 12);
     expect(await game.eval(() => __T.TRAFFIC.map((t) => t.c.G.visible))).toEqual(s0.vis);
   });
 
