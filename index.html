@@ -1006,7 +1006,7 @@ addEventListener("resize",()=>{
   resetResolutionSample();
   if(density!==PR_DEV){const atMax=prNow===PR_MAX;PR_DEV=density;gfxLimits();
     prNow=atMax?PR_MAX:clamp(prNow,PR_MIN,PR_MAX);renderer.setPixelRatio(prNow)}
-  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD()
+  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD();if(typeof PH!=="undefined"&&PH.on)phSync()
 });
 
 /* ================================================================ SKY + DAY/NIGHT */
@@ -5290,13 +5290,14 @@ const PHOTO_LOOKS=[
   {name:"COASTAL SUNSET",tod:18.08,exp:.98,tint:0xff7f8a,k:.24}];
 PHOTO_LOOKS.forEach(L=>{if(L.tint!==undefined)L.col=new THREE.Color(L.tint)});
 const PH={on:false,prev:null,look:0,yaw:0,pitch:.25,dist:7,fov:50,roll:0,steerIdx:0,steer:0,grid:false,traffic:true,stick:[0,0,0,0,0],saved:null,ptr:new Map(),pinch:null,last:null,busy:/** @type {any} */ (false),shot:null};
-// PH_SENSOR = 24 mm (full-frame sensor height) matches three.js's vertical camera.fov: 24-85 mm spans 53.1°-16.1° vertical
-// (and via fitZoom(), ~72.7°-23.5° along the long side on portrait phones) while keeping photoReset()'s 50° inside range (26 mm)
-const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[16,80],PH_R=[-25,25],PH_MM=[24,85],PH_SENSOR=24;
+// Map 24-85 mm against a 36 mm full-frame sensor's long side using camera.aspect and camera.zoom, so focal-length labels
+// stay accurate on both landscape displays and portrait phones (where fitZoom() widens the vertical view).
+const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[10,80],PH_R=[-25,25],PH_MM=[24,85],PH_SENSOR=36;
 /** @type {[string, number][]} */
 const PH_STEER=[["STRAIGHT",0],["LEFT",-1],["RIGHT",1]];
-const phMmToFov=mm=>2*Math.atan(PH_SENSOR/(2*clamp(mm,PH_MM[0],PH_MM[1])))*180/Math.PI;
-const phFovToMm=fov=>clamp(Math.round(PH_SENSOR/(2*Math.tan(clamp(fov,PH_F[0],PH_F[1])*Math.PI/360))),PH_MM[0],PH_MM[1]);
+const phLongFactor=()=>Math.max(camera.aspect||1,1)/(camera.zoom||1);
+const phMmToFov=mm=>2*Math.atan(PH_SENSOR/(2*clamp(mm,PH_MM[0],PH_MM[1])*phLongFactor()))*180/Math.PI;
+const phFovToMm=fov=>clamp(Math.round(PH_SENSOR/(2*phLongFactor()*Math.tan(clamp(fov,PH_F[0],PH_F[1])*Math.PI/360))),PH_MM[0],PH_MM[1]);
 const phTarget=()=>{const p=pc.G.position;return new V3(p.x,p.y+(pc.shape==="suv"?1.05:.85),p.z)};
 function phSync(){
   const mm=phFovToMm(PH.fov),r=Math.round(clamp(PH.roll,PH_R[0],PH_R[1]));
@@ -5377,7 +5378,7 @@ function photoFrame(dt){
   if(yaw||tilt||dz||dr||dm){
     PH.yaw+=yaw*1.5*dt;PH.pitch=clamp(PH.pitch+tilt*.9*dt,PH_P[0],PH_P[1]);PH.dist=clamp(PH.dist*Math.exp(dz*1.3*dt),PH_D[0],PH_D[1]);
     if(dr)PH.roll=clamp(PH.roll+dr*35*dt,PH_R[0],PH_R[1]);
-    if(dm){const mm=clamp(PH_SENSOR/(2*Math.tan(PH.fov*Math.PI/360))+dm*28*dt,PH_MM[0],PH_MM[1]);PH.fov=phMmToFov(mm)}
+    if(dm){const mm=clamp(PH_SENSOR/(2*phLongFactor()*Math.tan(PH.fov*Math.PI/360))+dm*28*dt,PH_MM[0],PH_MM[1]);PH.fov=phMmToFov(mm)}
     phSync();
   }
   const t=phTarget(),cp=Math.cos(PH.pitch);

@@ -567,35 +567,52 @@ test.describe("enhanced photo mode (Milestone B)", () => {
     expect(await page.locator("#phCtl input[type='range']").count()).toBe(3);
     await expect(page.locator("#phZoom")).toHaveAttribute("min", "24");
     await expect(page.locator("#phZoom")).toHaveAttribute("max", "85");
-    // 24 mm wide (~53.1° vertical), 50 mm (~27.0° vertical), 85 mm telephoto (~16.1° vertical)
+    // Long-side FOV against 36 mm full-frame sensor on 16:9 (1280x720): 24mm ~73.7°, 50mm ~39.6°, 85mm ~23.9°
+    const longFovDeg = () =>
+      game.eval(() => {
+        const c = __T.camera;
+        const longTan = (Math.max(c.aspect, 1) / c.zoom) * Math.tan((c.fov * Math.PI) / 360);
+        return { ph: __T.PH.fov, cam: c.fov, longDeg: (2 * Math.atan(longTan) * 180) / Math.PI };
+      });
     await page.locator("#phZoom").fill("24");
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("24mm");
-    const wideFov = await game.eval(() => ({ ph: __T.PH.fov, cam: __T.camera.fov }));
+    const wideFov = await longFovDeg();
     await page.locator("#phZoom").fill("50");
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("50mm");
-    const stdFov = await game.eval(() => ({ ph: __T.PH.fov, cam: __T.camera.fov }));
+    const stdFov = await longFovDeg();
     await page.locator("#phZoom").fill("85");
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("85mm");
-    const teleFov = await game.eval(() => ({ ph: __T.PH.fov, cam: __T.camera.fov }));
+    const teleFov = await longFovDeg();
     expect(wideFov.ph).toBeCloseTo(wideFov.cam, 4);
     expect(stdFov.ph).toBeCloseTo(stdFov.cam, 4);
     expect(teleFov.ph).toBeCloseTo(teleFov.cam, 4);
-    expect(wideFov.ph).toBeCloseTo(53.13, 1);
-    expect(stdFov.ph).toBeCloseTo(26.99, 1);
-    expect(teleFov.ph).toBeCloseTo(16.07, 1);
-    // Exact round-trip across every integer focal length 24..85 mm, and photoReset() 50° maps inside range (26 mm)
+    expect(wideFov.longDeg).toBeCloseTo(73.74, 1);
+    expect(stdFov.longDeg).toBeCloseTo(39.6, 1);
+    expect(teleFov.longDeg).toBeCloseTo(23.91, 1);
+    // Exact round-trip across every integer focal length 24..85 mm on 16:9 landscape
     const rt = await game.eval(() => {
       const bad = [];
       for (let mm = 24; mm <= 85; mm++) {
         const got = __T.phFovToMm(__T.phMmToFov(mm));
         if (got !== mm) bad.push([mm, got]);
       }
-      return { bad, resetMm: __T.phFovToMm(50) };
+      return bad;
     });
-    expect(rt).toEqual({ bad: [], resetMm: 26 });
+    expect(rt).toEqual([]);
+    // Portrait phone (390x844): long side is vertical (widened by fitZoom); 50mm still spans ~39.6° along the long side
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => game.eval(() => +__T.camera.aspect.toFixed(4))).toBe(+(390 / 844).toFixed(4));
+    await page.locator("#phZoom").fill("50");
+    await page.locator("#phZoom").dispatchEvent("input");
+    const portStd = await longFovDeg();
+    expect(portStd.longDeg).toBeCloseTo(39.6, 1);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(() => game.eval(() => +__T.camera.aspect.toFixed(4))).toBe(+(1280 / 720).toFixed(4));
+    await page.locator("#phZoom").fill("85");
+    await page.locator("#phZoom").dispatchEvent("input");
     // Keyboard [ widens (increases FOV), ] zooms in (decreases FOV)
     await page.keyboard.down("[");
     await game.frames(12);
