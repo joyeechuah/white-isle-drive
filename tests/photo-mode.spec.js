@@ -394,4 +394,491 @@ test.describe("photo mode capture (real WebGL rendering)", () => {
     await expect(page.locator("#phShot")).toBeVisible();
     test.info().annotations.push({ type: "capture", description: `${stats.w}x${stats.h}, ${Math.round(stats.bytes / 1024)} KB` });
   });
+
+  test("rule-of-thirds grid overlay never appears in the captured PNG @webgl", async ({ game, page }) => {
+    await driving(game, { render: true });
+    await game.key("v");
+    await game.waitState("PHOTO");
+    await page.locator("#phGrid").click();
+    await expect(page.locator("#phThirds")).toBeVisible();
+    // Tint #phThirds's rule-of-thirds lines bright magenta so any leak of the grid element into the PNG is unmistakable
+    const gridRect = await page.evaluate(() => {
+      const g = document.getElementById("phThirds");
+      g.style.background =
+        "linear-gradient(to right,transparent calc(33.333% - 3px),#ff00ff 33.333%,transparent calc(33.333% + 3px),transparent calc(66.667% - 3px),#ff00ff 66.667%,transparent calc(66.667% + 3px))," +
+        "linear-gradient(to bottom,transparent calc(33.333% - 3px),#ff00ff 33.333%,transparent calc(33.333% + 3px),transparent calc(66.667% - 3px),#ff00ff 66.667%,transparent calc(66.667% + 3px))";
+      const r = g.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), vis: getComputedStyle(g).visibility };
+    });
+    expect(gridRect.vis).toBe("visible");
+    expect(gridRect.w).toBeGreaterThan(200);
+    expect(gridRect.h).toBeGreaterThan(200);
+    const ok = await game.eval(() => __T.photoCapture());
+    expect(ok).toBe(true);
+    const res = await game.eval(async () => {
+      const bmp = await createImageBitmap(__T.PH.shot.blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const x = c.getContext("2d");
+      x.drawImage(bmp, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let magenta = 0, n = 0, sum = 0, sum2 = 0;
+      for (const frac of [1 / 3, 2 / 3]) {
+        const rx = Math.round(c.width * frac), ry = Math.round(c.height * frac);
+        for (let px = 0; px < c.width; px += 2) {
+          const i = (ry * c.width + px) * 4;
+          const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+          sum += l; sum2 += l * l; n++;
+          if (d[i] > 240 && d[i + 1] < 20 && d[i + 2] > 240) magenta++;
+        }
+        for (let py = 0; py < c.height; py += 2) {
+          const i = (py * c.width + rx) * 4;
+          const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+          sum += l; sum2 += l * l; n++;
+          if (d[i] > 240 && d[i + 1] < 20 && d[i + 2] > 240) magenta++;
+        }
+      }
+      return {
+        type: __T.PH.shot.blob.type,
+        magenta,
+        sd: Math.sqrt(sum2 / n - (sum / n) ** 2),
+        shotGridVis: getComputedStyle(document.getElementById("phThirds")).visibility,
+      };
+    });
+    expect(res.type).toBe("image/png");
+    expect(res.sd, "captured PNG is non-blank along thirds lines").toBeGreaterThan(5);
+    expect(res.magenta, "magenta rule-of-thirds grid pixels in captured PNG").toBe(0);
+    expect(res.shotGridVis, "grid hidden while previewing captured photo").toBe("hidden");
+  });
+});
+
+test.describe("enhanced photo mode (Milestone B)", () => {
+  async function attachFakePad(page) {
+    await page.addInitScript(() => {
+      const pad = { id: "Test pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: [] };
+      for (let i = 0; i < 17; i++) pad.buttons.push({ pressed: false, touched: false, value: 0 });
+      window.__pad = pad;
+      Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad, null, null, null] });
+    });
+  }
+
+  async function tapPadButton(game, idx) {
+    await game.eval((i) => { __pad.buttons[i].pressed = true; __pad.buttons[i].value = 1; }, idx);
+    await game.frames(3);
+    await game.eval((i) => { __pad.buttons[i].pressed = false; __pad.buttons[i].value = 0; }, idx);
+    await game.frames(3);
+  }
+
+  test("steering angle control poses front wheels Straight, Left and Right via click, keyboard and controller without mutating P", async ({ game, page }) => {
+    await attachFakePad(page);
+    await driving(game);
+    await game.key("v");
+    await game.waitState("PHOTO");
+    const steerBefore = await game.eval(() => ({ pSteer: __T.P.steer, pSteerS: __T.P.steerS }));
+    const wheelY = () => game.eval(() => __T.pc.front.map((f) => +f.rotation.y.toFixed(4)));
+    await expect(page.locator("#phSteer")).toHaveText("WHEELS: STRAIGHT");
+    // Mouse click -> LEFT
+    await page.locator("#phSteer").click();
+    await expect(page.locator("#phSteer")).toHaveText("WHEELS: LEFT");
+    const leftY = await wheelY();
+    for (const y of leftY) expect(y).toBeGreaterThan(0.4);
+    // Mouse click -> RIGHT
+    await page.locator("#phSteer").click();
+    await expect(page.locator("#phSteer")).toHaveText("WHEELS: RIGHT");
+    const rightY = await wheelY();
+    for (const y of rightY) expect(y).toBeLessThan(-0.4);
+    // Keyboard F -> STRAIGHT
+    await game.key("f");
+    await expect(page.locator("#phSteer")).toHaveText("WHEELS: STRAIGHT");
+    expect(await wheelY()).toEqual([0, 0]);
+    // Controller D-pad Right (15) -> LEFT, D-pad Left (14) -> STRAIGHT
+    await tapPadButton(game, 15);
+    await expect(page.locator("#phSteer")).toHaveText("WHEELS: LEFT");
+    for (const y of await wheelY()) expect(y).toBeGreaterThan(0.4);
+    await tapPadButton(game, 14);
+    await expect(page.locator("#phSteer")).toHaveText("WHEELS: STRAIGHT");
+    expect(await wheelY()).toEqual([0, 0]);
+    expect(await game.eval(() => ({ pSteer: __T.P.steer, pSteerS: __T.P.steerS }))).toEqual(steerBefore);
+  });
+
+  test("camera roll spans -25 to +25 degrees via slider, Q/E keys and controller right stick, and resets on R", async ({ game, page }) => {
+    await attachFakePad(page);
+    await driving(game);
+    await game.key("v");
+    await game.waitState("PHOTO");
+    await expect(page.locator("#phRoll")).toHaveAttribute("min", "-25");
+    await expect(page.locator("#phRoll")).toHaveAttribute("max", "25");
+    await expect(page.locator("#phRollVal")).toHaveText("0°");
+    const camRollState = () =>
+      game.eval(() => {
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(__T.camera.quaternion);
+        return { roll: __T.PH.roll, upY: +up.y.toFixed(4), q: __T.camera.quaternion.toArray().map((v) => +v.toFixed(4)) };
+      });
+    const level = await camRollState();
+    // Slider to +25
+    await page.locator("#phRoll").fill("25");
+    await page.locator("#phRoll").dispatchEvent("input");
+    await expect(page.locator("#phRollVal")).toHaveText("+25°");
+    const plus25 = await camRollState();
+    expect(plus25.roll).toBe(25);
+    expect(plus25.q).not.toEqual(level.q);
+    expect(plus25.upY).toBeLessThan(level.upY);
+    // Slider to -25
+    await page.locator("#phRoll").fill("-25");
+    await page.locator("#phRoll").dispatchEvent("input");
+    await expect(page.locator("#phRollVal")).toHaveText("-25°");
+    const minus25 = await camRollState();
+    expect(minus25.roll).toBe(-25);
+    expect(minus25.q).not.toEqual(plus25.q);
+    // Clamping out-of-range values
+    await game.eval(() => __T.photoRollSet(90));
+    expect(await game.eval(() => __T.PH.roll)).toBe(25);
+    // R resets roll back to 0
+    await game.key("r");
+    await game.frames(2);
+    expect(await game.eval(() => __T.PH.roll)).toBe(0);
+    await expect(page.locator("#phRollVal")).toHaveText("0°");
+    // Keyboard E tilts positive, Q tilts back
+    await page.keyboard.down("e");
+    await game.frames(10);
+    await page.keyboard.up("e");
+    const afterE = await game.eval(() => __T.PH.roll);
+    expect(afterE).toBeGreaterThan(0);
+    await page.keyboard.down("q");
+    await game.frames(20);
+    await page.keyboard.up("q");
+    expect(await game.eval(() => __T.PH.roll)).toBeLessThan(afterE);
+    // Controller right stick X tilts roll
+    await game.key("r");
+    await game.frames(2);
+    await game.eval(() => { __pad.axes[2] = 0.9; });
+    await game.frames(10);
+    await game.eval(() => { __pad.axes[2] = 0; });
+    expect(await game.eval(() => __T.PH.roll)).toBeGreaterThan(0);
+  });
+
+  test("focal length maps the single #phZoom control across 16-85 mm onto PH.fov via slider, [ ] keys and controller", async ({ game, page }) => {
+    await attachFakePad(page);
+    await driving(game);
+    await game.key("v");
+    await game.waitState("PHOTO");
+    // Single zoom control: #phZoom has range 16..85 mm (no second zoom slider)
+    expect(await page.locator("#phCtl input[type='range']").count()).toBe(3);
+    await expect(page.locator("#phZoom")).toHaveAttribute("min", "16");
+    await expect(page.locator("#phZoom")).toHaveAttribute("max", "85");
+    // Long-side FOV against 36 mm full-frame sensor on 16:9 (1280x720): 16mm ~96.7°, 24mm ~73.7°, 50mm ~39.6°, 85mm ~23.9°
+    const longFovDeg = () =>
+      game.eval(() => {
+        const c = __T.camera;
+        const longTan = (Math.max(c.aspect, 1) / c.zoom) * Math.tan((c.fov * Math.PI) / 360);
+        return { ph: __T.PH.fov, cam: c.fov, longDeg: (2 * Math.atan(longTan) * 180) / Math.PI };
+      });
+    await page.locator("#phZoom").fill("16");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await expect(page.locator("#phLensVal")).toHaveText("16mm");
+    const ultraWideFov = await longFovDeg();
+    await page.locator("#phZoom").fill("24");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await expect(page.locator("#phLensVal")).toHaveText("24mm");
+    const wideFov = await longFovDeg();
+    await page.locator("#phZoom").fill("50");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await expect(page.locator("#phLensVal")).toHaveText("50mm");
+    const stdFov = await longFovDeg();
+    await page.locator("#phZoom").fill("85");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await expect(page.locator("#phLensVal")).toHaveText("85mm");
+    const teleFov = await longFovDeg();
+    expect(ultraWideFov.ph).toBeCloseTo(ultraWideFov.cam, 4);
+    expect(wideFov.ph).toBeCloseTo(wideFov.cam, 4);
+    expect(stdFov.ph).toBeCloseTo(stdFov.cam, 4);
+    expect(teleFov.ph).toBeCloseTo(teleFov.cam, 4);
+    expect(ultraWideFov.longDeg).toBeCloseTo(96.73, 1);
+    expect(wideFov.longDeg).toBeCloseTo(73.74, 1);
+    expect(stdFov.longDeg).toBeCloseTo(39.6, 1);
+    expect(teleFov.longDeg).toBeCloseTo(23.91, 1);
+    // Exact round-trip across every integer focal length 16..85 mm on 16:9 landscape
+    const rt = await game.eval(() => {
+      const bad = [];
+      for (let mm = 16; mm <= 85; mm++) {
+        const got = __T.phFovToMm(__T.phMmToFov(mm));
+        if (got !== mm) bad.push([mm, got]);
+      }
+      return bad;
+    });
+    expect(rt).toEqual([]);
+    // Portrait phone (390x844): long side is vertical (widened by fitZoom); 50mm still spans ~39.6° along the long side
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => game.eval(() => +__T.camera.aspect.toFixed(4))).toBe(+(390 / 844).toFixed(4));
+    await page.locator("#phZoom").fill("50");
+    await page.locator("#phZoom").dispatchEvent("input");
+    const portStd = await longFovDeg();
+    expect(portStd.longDeg).toBeCloseTo(39.6, 1);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(() => game.eval(() => +__T.camera.aspect.toFixed(4))).toBe(+(1280 / 720).toFixed(4));
+    await page.locator("#phZoom").fill("85");
+    await page.locator("#phZoom").dispatchEvent("input");
+    // Keyboard [ widens (increases FOV), ] zooms in (decreases FOV)
+    await page.keyboard.down("[");
+    await game.frames(12);
+    await page.keyboard.up("[");
+    const afterWideKey = await game.eval(() => __T.PH.fov);
+    expect(afterWideKey).toBeGreaterThan(teleFov.ph);
+    await page.keyboard.down("]");
+    await game.frames(12);
+    await page.keyboard.up("]");
+    expect(await game.eval(() => __T.PH.fov)).toBeLessThan(afterWideKey);
+    // Controller right stick Y adjusts focal length
+    const beforeStick = await game.eval(() => __T.PH.fov);
+    await game.eval(() => { __pad.axes[3] = 0.9; });
+    await game.frames(10);
+    await game.eval(() => { __pad.axes[3] = 0; });
+    expect(await game.eval(() => __T.PH.fov)).toBeGreaterThan(beforeStick);
+  });
+
+  test("opening focal length matches true FOV across desktop and phone viewports, and [ / ] never move FOV the wrong way", async ({ game, page }) => {
+    await driving(game);
+    const viewports = [
+      { name: "desktop 1280x720", width: 1280, height: 720, resetMm: 22 },
+      { name: "landscape phone 844x390", width: 844, height: 390, resetMm: 18 },
+      { name: "portrait phone 390x844", width: 390, height: 844, resetMm: 26 },
+    ];
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await expect.poll(() => game.eval(() => +__T.camera.aspect.toFixed(4))).toBe(+(vp.width / vp.height).toFixed(4));
+      await game.key("v");
+      await game.waitState("PHOTO");
+      // Opening view displays the true rounded 36 mm long-side focal length (not clamped upward to 24mm)
+      const openInfo = await game.eval(() => {
+        const c = __T.camera;
+        const longFactor = Math.max(c.aspect || 1, 1) / (c.zoom || 1);
+        const trueMm = Math.round(36 / (2 * longFactor * Math.tan((__T.PH.fov * Math.PI) / 360)));
+        return { fov: __T.PH.fov, trueMm };
+      });
+      await expect(page.locator("#phLensVal"), `${vp.name} opening lens label`).toHaveText(`${openInfo.trueMm}mm`);
+      // Holding [ from the opening view (even if wider than 16mm, e.g. 58° on 844x390) never decreases PH.fov
+      await page.keyboard.down("[");
+      await game.frames(8);
+      await page.keyboard.up("[");
+      const afterOpenWide = await game.eval(() => __T.PH.fov);
+      expect(afterOpenWide, `${vp.name} holding [ from opening view never narrows FOV`).toBeGreaterThanOrEqual(openInfo.fov);
+      // Reset camera (50° vertical) shows its exact true focal length and widens cleanly with [ / narrows with ]
+      await game.key("r");
+      await game.frames(2);
+      const resetFov = await game.eval(() => __T.PH.fov);
+      expect(resetFov).toBe(50);
+      await expect(page.locator("#phLensVal"), `${vp.name} reset lens label`).toHaveText(`${vp.resetMm}mm`);
+      await page.keyboard.down("[");
+      await game.frames(8);
+      await page.keyboard.up("[");
+      const afterResetWide = await game.eval(() => __T.PH.fov);
+      expect(afterResetWide, `${vp.name} holding [ widens from 50°`).toBeGreaterThan(resetFov);
+      await page.keyboard.down("]");
+      await game.frames(8);
+      await page.keyboard.up("]");
+      const afterResetTele = await game.eval(() => __T.PH.fov);
+      expect(afterResetTele, `${vp.name} holding ] narrows FOV`).toBeLessThan(afterResetWide);
+      // Holding ] at the 85mm stop never increases PH.fov
+      await page.locator("#phZoom").fill("85");
+      await page.locator("#phZoom").dispatchEvent("input");
+      const at85 = await game.eval(() => __T.PH.fov);
+      await page.keyboard.down("]");
+      await game.frames(8);
+      await page.keyboard.up("]");
+      expect(await game.eval(() => __T.PH.fov), `${vp.name} holding ] at 85mm never widens FOV`).toBeLessThanOrEqual(at85);
+      await game.key("v");
+      await game.waitState("DRIVE");
+    }
+  });
+
+  test("rule-of-thirds grid toggles a DOM overlay via click, G key and controller Y without adding render passes", async ({ game, page }) => {
+    await attachFakePad(page);
+    await driving(game);
+    await game.key("v");
+    await game.waitState("PHOTO");
+    await expect(page.locator("#phThirds")).toBeHidden();
+    await expect(page.locator("#phGrid")).toHaveText("GRID: OFF");
+    await expect(page.locator("#phGrid")).toHaveAttribute("aria-pressed", "false");
+    const callsBefore = await game.eval(() => __T.renderer.info.render.calls);
+    await page.locator("#phGrid").click();
+    await expect(page.locator("#phThirds")).toBeVisible();
+    await expect(page.locator("#phGrid")).toHaveText("GRID: ON");
+    await expect(page.locator("#phGrid")).toHaveAttribute("aria-pressed", "true");
+    await game.frames(2);
+    expect(await game.eval(() => __T.renderer.info.render.calls)).toBe(callsBefore);
+    // Keyboard G toggles off
+    await game.key("g");
+    await expect(page.locator("#phThirds")).toBeHidden();
+    await expect(page.locator("#phGrid")).toHaveAttribute("aria-pressed", "false");
+    // Controller Y (button 3) toggles on
+    await tapPadButton(game, 3);
+    await expect(page.locator("#phThirds")).toBeVisible();
+    await expect(page.locator("#phGrid")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("traffic toggle hides and restores traffic cleanly via click, T key and controller without GPU or scene leaks", async ({ game, page }) => {
+    await attachFakePad(page);
+    await driving(game);
+    // Set mixed traffic visibility and enter Photo Mode atomically so updateTraffic doesn't spawn between them
+    await game.eval(() => {
+      __T.TRAFFIC.forEach((t, i) => { t.c.G.visible = i < 3; });
+      __T.photoEnter();
+    });
+    await game.waitState("PHOTO");
+    const snap = () =>
+      game.eval(() => ({
+        vis: __T.TRAFFIC.map((t) => t.c.G.visible),
+        children: __T.scene.children.length,
+        mem: { ...__T.renderer.info.memory },
+      }));
+    const s0 = await snap();
+    expect(s0.vis.filter(Boolean).length).toBe(3);
+    await expect(page.locator("#phTraffic")).toHaveText("TRAFFIC: ON");
+    // Click -> OFF
+    await page.locator("#phTraffic").click();
+    await expect(page.locator("#phTraffic")).toHaveText("TRAFFIC: OFF");
+    await expect(page.locator("#phTraffic")).toHaveAttribute("aria-pressed", "false");
+    const sOff = await snap();
+    expect(sOff.vis.every((v) => v === false)).toBe(true);
+    expect(sOff.children).toBe(s0.children);
+    expect(sOff.mem).toEqual(s0.mem);
+    // Keyboard T -> ON (restores exact 3 visible cars, keeps others hidden)
+    await game.key("t");
+    await expect(page.locator("#phTraffic")).toHaveText("TRAFFIC: ON");
+    const sOn = await snap();
+    expect(sOn.vis).toEqual(s0.vis);
+    // Controller D-pad Up (12) toggles OFF then ON; D-pad Down (13) leaves traffic unchanged
+    await tapPadButton(game, 12);
+    expect(await game.eval(() => __T.TRAFFIC.every((t) => !t.c.G.visible))).toBe(true);
+    await tapPadButton(game, 13);
+    expect(await game.eval(() => __T.TRAFFIC.every((t) => !t.c.G.visible))).toBe(true);
+    await tapPadButton(game, 12);
+    expect(await game.eval(() => __T.TRAFFIC.map((t) => t.c.G.visible))).toEqual(s0.vis);
+  });
+
+  test("exiting photo mode restores wheels, traffic, camera roll/FOV/up and P physics without changing saved data", async ({ game, page }) => {
+    await driving(game);
+    // Steer left briefly so front wheels and steering wheel have non-zero live angles, and set mixed traffic visibility
+    await game.steps(25, { w: true, a: true });
+    const before = await game.eval(() => {
+      __T.TRAFFIC.forEach((t, i) => { t.c.G.visible = i % 2 === 0; });
+      const snap = {
+        saveRaw: localStorage.getItem(__T.SAVE_KEY),
+        frontY: __T.pc.front.map((f) => f.rotation.y),
+        steerZ: __T.pc.steerWheel.rotation.z,
+        traffic: __T.TRAFFIC.map((t) => t.c.G.visible),
+        camPos: __T.camera.position.toArray(),
+        camQ: __T.camera.quaternion.toArray(),
+        camUp: __T.camera.up.toArray(),
+        camFov: __T.camera.fov,
+        p: { x: __T.P.x, z: __T.P.z, h: __T.P.h, vx: __T.P.vx, vz: __T.P.vz, steer: __T.P.steer, steerS: __T.P.steerS },
+      };
+      __T.photoEnter();
+      return snap;
+    });
+    expect(Math.abs(before.frontY[0])).toBeGreaterThan(0.05);
+    await game.waitState("PHOTO");
+    // Exercise every new control via real UI interactions
+    await page.locator("#phSteer").click();
+    await page.locator("#phSteer").click(); // RIGHT (opposite of left turn)
+    await page.locator("#phRoll").fill("20");
+    await page.locator("#phRoll").dispatchEvent("input");
+    await page.locator("#phZoom").fill("85");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await page.locator("#phGrid").click();
+    await page.locator("#phTraffic").click();
+    await game.key("2"); // GOLDEN HOUR
+    await game.frames(2);
+    // Exit and capture state immediately (before the next driving animation frame advances steering return)
+    const after = await game.eval(() => {
+      __T.photoExit();
+      return {
+        state: __T.state,
+        hudVisible: !document.getElementById("hud").classList.contains("hide"),
+        saveRaw: localStorage.getItem(__T.SAVE_KEY),
+        frontY: __T.pc.front.map((f) => f.rotation.y),
+        steerZ: __T.pc.steerWheel.rotation.z,
+        traffic: __T.TRAFFIC.map((t) => t.c.G.visible),
+        camPos: __T.camera.position.toArray(),
+        camQ: __T.camera.quaternion.toArray(),
+        camUp: __T.camera.up.toArray(),
+        camFov: __T.camera.fov,
+        p: { x: __T.P.x, z: __T.P.z, h: __T.P.h, vx: __T.P.vx, vz: __T.P.vz, steer: __T.P.steer, steerS: __T.P.steerS },
+        roll: __T.PH.roll,
+        gridHidden: document.getElementById("phThirds").classList.contains("hide"),
+      };
+    });
+    expect(after.state).toBe("DRIVE");
+    expect(after.hudVisible).toBe(true);
+    expect(after.frontY).toEqual(before.frontY);
+    expect(after.steerZ).toBe(before.steerZ);
+    expect(after.traffic).toEqual(before.traffic);
+    expect(after.camPos).toEqual(before.camPos);
+    expect(after.camQ).toEqual(before.camQ);
+    expect(after.camUp).toEqual(before.camUp);
+    expect(after.camFov).toBe(before.camFov);
+    expect(after.p).toEqual(before.p);
+    expect(after.roll).toBe(0);
+    expect(after.gridHidden).toBe(true);
+    expect(after.saveRaw).toBe(before.saveRaw);
+  });
+
+  for (const [label, vw, vh] of [
+    ["small portrait phone 320x568", 320, 568],
+    ["portrait phone 390x844", 390, 844],
+    ["small landscape phone 800x360", 800, 360],
+    ["landscape phone 844x390", 844, 390],
+    ["desktop 1280x720", 1280, 720],
+  ]) {
+    test(`layout (${label}): fits viewport with zero overlap and >= 44px touch targets`, async ({ game, page }) => {
+      await page.setViewportSize({ width: vw, height: vh });
+      await driving(game);
+      await game.key("v");
+      await game.waitState("PHOTO");
+      await game.frames(2);
+      const report = await page.evaluate(() => {
+        const W = window.innerWidth, H = window.innerHeight;
+        const rectOf = (el) => {
+          const r = el.getBoundingClientRect();
+          return { id: el.id || el.textContent.trim(), l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
+        };
+        const top = rectOf(document.getElementById("phTop"));
+        const low = rectOf(document.getElementById("phLow"));
+        const controls = [
+          document.getElementById("phExit"),
+          ...document.querySelectorAll("#phLooks .chip"),
+          ...document.querySelectorAll("#phOpts .chip"),
+          ...document.querySelectorAll("#phCtl .phs"),
+          document.getElementById("phReset"),
+          document.getElementById("phSnap"),
+        ].map(rectOf);
+        const outOfBounds = controls.filter((c) => c.l < -1 || c.t < -1 || c.r > W + 1 || c.b > H + 1);
+        const tooSmall = controls.filter((c) => c.w < 43.5 || c.h < 43.5);
+        const overlaps = [];
+        for (let i = 0; i < controls.length; i++) {
+          for (let j = i + 1; j < controls.length; j++) {
+            const a = controls[i], b = controls[j];
+            const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+            const oy = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+            if (ox > 1 && oy > 1) overlaps.push([a.id, b.id, +ox.toFixed(1), +oy.toFixed(1)]);
+          }
+        }
+        return {
+          vw: W,
+          vh: H,
+          topBottomGap: +(low.t - top.b).toFixed(1),
+          outOfBounds,
+          tooSmall,
+          overlaps,
+          scrollOverflowX: document.documentElement.scrollWidth - W,
+        };
+      });
+      expect(report.scrollOverflowX, "horizontal page overflow").toBeLessThanOrEqual(0);
+      expect(report.outOfBounds, "controls outside viewport").toEqual([]);
+      expect(report.tooSmall, "touch targets under 44px").toEqual([]);
+      expect(report.overlaps, "overlapping controls").toEqual([]);
+      expect(report.topBottomGap, "clear viewport between #phTop and #phLow").toBeGreaterThan(80);
+    });
+  }
 });

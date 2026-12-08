@@ -373,20 +373,29 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #photo{position:fixed;inset:0;z-index:58;pointer-events:none}
 #phPad{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:grab}
 #phPad:active{cursor:grabbing}
+#phThirds{position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(to right,transparent calc(33.333% - .5px),rgba(255,255,255,.38) 33.333%,transparent calc(33.333% + .5px),transparent calc(66.667% - .5px),rgba(255,255,255,.38) 66.667%,transparent calc(66.667% + .5px)),
+  linear-gradient(to bottom,transparent calc(33.333% - .5px),rgba(255,255,255,.38) 33.333%,transparent calc(33.333% + .5px),transparent calc(66.667% - .5px),rgba(255,255,255,.38) 66.667%,transparent calc(66.667% + .5px));
+  filter:drop-shadow(0 0 1px rgba(0,0,0,.65))}
 #phTop{position:absolute;top:calc(14px + var(--st));left:calc(16px + var(--sl));right:calc(16px + var(--sr));display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #phTop .k{font-size:11px;letter-spacing:.45em;font-weight:800;text-shadow:0 1px 4px #000}
-#phHint{font-size:11px;color:rgba(255,255,255,.8);margin-top:4px;max-width:520px;line-height:1.4;text-shadow:0 1px 4px #000}
-#phExit{pointer-events:auto;padding:10px 18px;background:var(--panel)}
-#phLow{position:absolute;left:0;right:0;bottom:0;padding:12px max(16px,var(--sr)) calc(14px + var(--sb)) max(16px,var(--sl));display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
-#phLooks{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:auto}
-#phLooks .chip.on{background:#fff;color:#0b0c0e;border-color:#fff}
-#phCtl{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 18px;pointer-events:auto}
-.phs{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.2em;font-weight:700;background:var(--panel);padding:6px 12px;border-radius:999px}
-.phs input{width:120px;accent-color:var(--acc)}
-#phCtl .btn{padding:12px 22px}
+#phHint{font-size:11px;color:rgba(255,255,255,.8);margin-top:4px;max-width:560px;line-height:1.4;text-shadow:0 1px 4px #000}
+#phExit{pointer-events:auto;min-height:44px;min-width:44px;padding:10px 18px;background:var(--panel)}
+#phLow{position:absolute;left:0;right:0;bottom:0;padding:10px max(12px,var(--sr)) calc(12px + var(--sb)) max(12px,var(--sl));display:flex;flex-direction:column;align-items:center;gap:8px;background:linear-gradient(transparent,rgba(0,0,0,.62))}
+#phBar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 12px;max-width:100%;pointer-events:auto}
+#phLooks,#phOpts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:auto}
+#phLooks .chip,#phOpts .chip{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px}
+#phLooks .chip.on,#phOpts .chip.on{background:#fff;color:#0b0c0e;border-color:#fff}
+#phCtl{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;max-width:100%;pointer-events:auto}
+.phs{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:10px;letter-spacing:.14em;font-weight:700;background:var(--panel);border:1px solid var(--line);padding:0 12px;border-radius:999px;white-space:nowrap}
+.phs b{font-family:var(--f-num);font-size:13px;letter-spacing:.04em;color:var(--acc);min-width:34px;text-align:right}
+.phs input{width:104px;min-height:36px;accent-color:var(--acc);cursor:pointer}
+.phs input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#phCtl .acts{display:flex;gap:8px;align-items:center}
+#phCtl .btn{min-height:44px;min-width:44px;padding:10px 18px}
 #phMsg{position:absolute;z-index:3;top:calc(84px + var(--st));left:50%;transform:translateX(-50%);background:var(--panel2);border-left:3px solid #fff;padding:8px 14px;font-size:12px;max-width:min(420px,calc(100% - 32px))}
 #phMsg.bad{border-color:var(--bad)}
-#photo.shot #phTop,#photo.shot #phLow{visibility:hidden}
+#photo.shot #phTop,#photo.shot #phLow,#photo.shot #phThirds{visibility:hidden}
 /* island passport */
 #passport{z-index:62}
 .pzc{width:min(520px,100%);max-height:calc(100% - 8px);display:flex;flex-direction:column}
@@ -438,8 +447,37 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #phShot .btn{padding:12px 22px;text-decoration:none}
 #phTip{font-size:11px;color:var(--mute);text-align:center}
 body.touch #phExit kbd{display:none}
-@media (max-height:520px){#phHint{display:none}#phLow{gap:6px;padding-top:6px}.phs input{width:96px}#phCtl .btn{padding:10px 16px}}
-@media (max-width:560px){.phs input{width:90px}#phTop .k{letter-spacing:.3em}}
+@media (max-height:520px){
+  #phTop{top:calc(8px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr))}
+  #phHint{display:none}
+  #phLow{gap:5px;padding:6px max(8px,var(--sr)) calc(6px + var(--sb)) max(8px,var(--sl))}
+  #phBar{gap:4px 8px}
+  #phLooks,#phOpts{gap:4px}
+  #phLooks .chip,#phOpts .chip{padding:0 8px;font-size:9.5px;letter-spacing:.08em}
+  #phCtl{gap:4px 6px}
+  .phs{padding:0 8px;gap:5px;font-size:9.5px;letter-spacing:.08em}
+  .phs b{min-width:28px;font-size:12px}
+  .phs input{width:64px}
+  #phCtl .btn{padding:8px 12px;font-size:11px}
+}
+@media (max-width:560px){
+  #phTop{top:calc(8px + var(--st));left:calc(8px + var(--sl));right:calc(8px + var(--sr))}
+  #phTop .k{letter-spacing:.26em}
+  #phHint{display:none}
+  #phLow{gap:5px;padding:6px max(6px,var(--sr)) calc(8px + var(--sb)) max(6px,var(--sl))}
+  #phBar{flex-direction:column;gap:5px;width:100%}
+  #phLooks{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  #phOpts{width:100%;display:grid;grid-template-columns:1.35fr .8fr .95fr;gap:4px}
+  #phLooks .chip,#phOpts .chip{width:100%;padding:0 4px;font-size:9.5px;letter-spacing:.04em}
+  #phCtl{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .phs{width:100%;justify-content:space-between;padding:0 8px;gap:4px;font-size:9px;letter-spacing:.05em;border-radius:10px}
+  .phs b{min-width:26px;font-size:11.5px}
+  .phs input{width:54px;min-width:0;flex:1}
+  #phRollWrap{grid-column:1 / -1}
+  #phRollWrap input{width:auto}
+  #phCtl .acts{grid-column:1 / -1;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  #phCtl .btn{width:100%;padding:8px;font-size:11px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media (forced-colors:active){button,.mbtn,.chip,.pill{border:1px solid ButtonText}button:focus-visible,a.mbtn:focus-visible{outline:2px solid Highlight}}
 </style>
@@ -675,15 +713,24 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 
 <div id="photo" class="hide">
   <div id="phPad"></div>
+  <div id="phThirds" class="hide" aria-hidden="true"></div>
   <div id="phTop">
-    <div><div class="k">PHOTO MODE</div><div id="phHint">Drag or use the arrow keys to move around the car. Scroll or press + and &minus; to move closer. Enter takes the picture, Esc closes.</div></div>
+    <div><div class="k">PHOTO MODE</div><div id="phHint">Drag or arrows orbit &middot; scroll/+&minus; distance &middot; [ ] lens &middot; Q/E roll &middot; F wheels &middot; G grid &middot; T traffic &middot; Enter capture, Esc closes.</div></div>
     <button class="btn ghost" id="phExit">EXIT <kbd>V</kbd></button>
   </div>
   <div id="phLow">
-    <div id="phLooks" role="group" aria-label="Look"></div>
+    <div id="phBar">
+      <div id="phLooks" role="group" aria-label="Look"></div>
+      <div id="phOpts" role="group" aria-label="Scene options">
+        <button class="chip" id="phSteer" aria-label="Front wheel steering angle">WHEELS: STRAIGHT</button>
+        <button class="chip" id="phGrid" aria-pressed="false">GRID: OFF</button>
+        <button class="chip on" id="phTraffic" aria-pressed="true">TRAFFIC: ON</button>
+      </div>
+    </div>
     <div id="phCtl">
-      <label class="phs"><span>ZOOM</span><input type="range" id="phZoom" min="0" max="60" step="1" aria-label="Zoom"></label>
-      <label class="phs"><span>DISTANCE</span><input type="range" id="phDist" min="30" max="160" step="1" aria-label="Distance from the car"></label>
+      <label class="phs" for="phZoom"><span>LENS</span><b id="phLensVal">22mm</b><input type="range" id="phZoom" min="16" max="85" step="1" value="22" aria-label="Focal length (mm)"></label>
+      <label class="phs" for="phDist"><span>DIST</span><input type="range" id="phDist" min="30" max="160" step="1" aria-label="Distance from the car"></label>
+      <label class="phs" id="phRollWrap" for="phRoll"><span>ROLL</span><b id="phRollVal">0&deg;</b><input type="range" id="phRoll" min="-25" max="25" step="1" value="0" aria-label="Camera roll (degrees)"></label>
       <div class="acts"><button class="btn ghost" id="phReset">RESET CAMERA</button><button class="btn gold" id="phSnap">CAPTURE</button></div>
     </div>
   </div>
@@ -959,7 +1006,7 @@ addEventListener("resize",()=>{
   resetResolutionSample();
   if(density!==PR_DEV){const atMax=prNow===PR_MAX;PR_DEV=density;gfxLimits();
     prNow=atMax?PR_MAX:clamp(prNow,PR_MIN,PR_MAX);renderer.setPixelRatio(prNow)}
-  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD()
+  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD();if(typeof PH!=="undefined"&&PH.on)phSync()
 });
 
 /* ================================================================ SKY + DAY/NIGHT */
@@ -3771,14 +3818,14 @@ const GP={on:false,index:null,steer:0,gas:0,brake:0,hb:false,rear:false,prev:[]}
 const PAUSE_SUBS=[["repair",()=>closeRepair()],["passport",()=>passportClose()],["jobs",()=>jobsClose()],["cups",()=>cupsClose()]];
 function pollPad(){
   let g=null;try{const l=navigator.getGamepads?navigator.getGamepads():[];for(const x of l)if(x&&x.connected){g=x;break}}catch(e){}
-  if(!g){if(GP.on)GP.prev=[];GP.on=false;GP.index=null;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=false;GO.stick[0]=GO.stick[1]=0;return}
+  if(!g){if(GP.on)GP.prev=[];GP.on=false;GP.index=null;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=false;GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0);return}
   const ax=g.axes[0]||0,b=i=>g.buttons[i]||{pressed:false,value:0},v=i=>{const q=b(i);return typeof q.value==="number"&&q.value>0?q.value:q.pressed?1:0};
   GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.hb=b(0).pressed;GP.rear=b(4).pressed;
   // buttons pressed since the last frame
   const now=g.buttons.map(q=>!!(q&&q.pressed)),was=g.index===GP.index?GP.prev:[],hit=i=>now[i]&&!was[i];GP.index=g.index;GP.prev=now;
   // the cloud save's screens sit over the garage or the pause menu: B closes them, and nothing behind them reacts
   // a stopped tab, or the cloud save's screens open: the garage view's stick stops too (it kept turning behind them)
-  if(tabIdle||clOverlayOpen())GO.stick[0]=GO.stick[1]=0;
+  if(tabIdle||clOverlayOpen()){GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0)}
   if(tabIdle)return;
   if(clOverlayOpen()){if(hit(1))clEscape();return}
   const inputState=state;
@@ -3787,13 +3834,30 @@ function pollPad(){
   else if(state==="PAUSE"){if(hit(9)||hit(1)){const sub=PAUSE_SUBS.find(([id])=>!$(id).classList.contains("hide"));if(sub)sub[1]();else pauseOff()}}
   else if(state==="LOAD"){if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
   else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}}
-  // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back
-  else if(state==="PHOTO"){if(hit(1)){if(!$("phShot").classList.contains("hide"))photoShotClose();else photoExit()}}
+  // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back. Other buttons work when preview is closed
+  else if(state==="PHOTO"){
+    const shotOpen=!$("phShot").classList.contains("hide");
+    if(hit(1)){if(shotOpen)photoShotClose();else photoExit()}
+    else if(!shotOpen){
+      if(hit(0))photoCapture();
+      else if(hit(2))photoReset();
+      else if(hit(3))photoGridSet(!PH.grid);
+      else if(hit(4))photoLookSet((PH.look+PHOTO_LOOKS.length-1)%PHOTO_LOOKS.length);
+      else if(hit(5))photoLookSet((PH.look+1)%PHOTO_LOOKS.length);
+      else if(hit(14))photoSteerSet(PH.steerIdx-1,true);
+      else if(hit(15))photoSteerSet(PH.steerIdx+1,true);
+      else if(hit(12))photoTrafficSet(!PH.traffic);
+    }
+  }
   // A press that opened another screen belongs only to the screen it started on.
-  if(state!==inputState){GO.stick[0]=GO.stick[1]=0;return}
-  // the right stick turns the garage view; it's read here and applied by time in garageCam (per frame, it turned four
-  // times as fast at 120 fps as at 30)
-  {const dz=a=>Math.abs(a)<.2?0:Math.sign(a)*(Math.abs(a)-.2)/.8;GO.stick[0]=state==="GARAGE"?dz(g.axes[2]||0):0;GO.stick[1]=state==="GARAGE"?dz(g.axes[3]||0):0}
+  if(state!==inputState){GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0);return}
+  // the right stick turns the garage view; sticks & triggers move the photo camera smoothly by time in photoFrame
+  {const dz=a=>Math.abs(a)<.2?0:Math.sign(a)*(Math.abs(a)-.2)/.8;
+    GO.stick[0]=state==="GARAGE"?dz(g.axes[2]||0):0;GO.stick[1]=state==="GARAGE"?dz(g.axes[3]||0):0;
+    const phLive=state==="PHOTO"&&$("phShot").classList.contains("hide");
+    PH.stick[0]=phLive?dz(g.axes[0]||0):0;PH.stick[1]=phLive?dz(g.axes[1]||0):0;
+    PH.stick[2]=phLive?dz(g.axes[2]||0):0;PH.stick[3]=phLive?dz(g.axes[3]||0):0;
+    PH.stick[4]=phLive?((GP.brake>.05?GP.brake:0)-(GP.gas>.05?GP.gas:0)):0}
   if(state==="GARAGE"&&cuOpen()){if(hit(1))custClose(false);else if(hit(0))custClose(true)}
   else if(state==="GARAGE"){if(hit(0))goDrive();else if(hit(14))$("gprev").onclick();else if(hit(15))$("gnext").onclick()}
   // in the dealership A buys the car shown (or drives it, if it's yours), X takes it for a test drive
@@ -5225,10 +5289,24 @@ const PHOTO_LOOKS=[
   {name:"NIGHT DRIVE",tod:22.6,exp:1.1,tint:0x4a6aaa,k:.18},
   {name:"COASTAL SUNSET",tod:18.08,exp:.98,tint:0xff7f8a,k:.24}];
 PHOTO_LOOKS.forEach(L=>{if(L.tint!==undefined)L.col=new THREE.Color(L.tint)});
-const PH={on:false,prev:null,look:0,yaw:0,pitch:.25,dist:7,fov:50,saved:null,ptr:new Map(),pinch:null,last:null,busy:/** @type {any} */ (false),shot:null};
-const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[20,80];
+const PH={on:false,prev:null,look:0,yaw:0,pitch:.25,dist:7,fov:50,roll:0,steerIdx:0,steer:0,grid:false,traffic:true,stick:[0,0,0,0,0],saved:null,ptr:new Map(),pinch:null,last:null,busy:/** @type {any} */ (false),shot:null};
+// Map 16-85 mm against a 36 mm full-frame sensor's long side using camera.aspect and camera.zoom, so focal-length labels
+// stay accurate on both landscape displays and portrait phones (where fitZoom() widens the vertical view).
+const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[6,97],PH_R=[-25,25],PH_MM=[16,85],PH_SENSOR=36;
+/** @type {[string, number][]} */
+const PH_STEER=[["STRAIGHT",0],["LEFT",-1],["RIGHT",1]];
+const phLongFactor=()=>Math.max(camera.aspect||1,1)/(camera.zoom||1);
+const phFovToMmRaw=fov=>PH_SENSOR/(2*phLongFactor()*Math.tan(clamp(fov,PH_F[0],PH_F[1])*Math.PI/360));
+const phMmToFovRaw=mm=>2*Math.atan(PH_SENSOR/(2*mm*phLongFactor()))*180/Math.PI;
+const phMmToFov=mm=>phMmToFovRaw(clamp(mm,PH_MM[0],PH_MM[1]));
+const phFovToMm=fov=>clamp(Math.round(phFovToMmRaw(fov)),PH_MM[0],PH_MM[1]);
 const phTarget=()=>{const p=pc.G.position;return new V3(p.x,p.y+(pc.shape==="suv"?1.05:.85),p.z)};
-function phSync(){$("phZoom").value=String(Math.round(PH_F[1]-PH.fov));$("phDist").value=String(Math.round(PH.dist*10))}
+function phSync(){
+  const rawMm=Math.round(phFovToMmRaw(PH.fov)),r=Math.round(clamp(PH.roll,PH_R[0],PH_R[1]));
+  $("phZoom").value=String(phFovToMm(PH.fov));$("phLensVal").textContent=rawMm+"mm";
+  $("phDist").value=String(Math.round(PH.dist*10));
+  $("phRoll").value=String(r);$("phRollVal").textContent=(r>0?"+":"")+r+"°";
+}
 let phMsgT=0;
 function phMsg(t,kind){const m=$("phMsg");m.textContent=t;m.className=kind||"";clearTimeout(phMsgT);phMsgT=setTimeout(()=>m.classList.add("hide"),3600)}
 function photoLookSet(i){
@@ -5237,12 +5315,30 @@ function photoLookSet(i){
   // lit at once, so a picture taken straight after choosing a look already has it
   if(PH.on){applyDayNight();updateLampLights();photoFrame(0)}
 }
-function photoReset(){if(!pc)return;PH.yaw=P.h+Math.PI*.82;PH.pitch=.22;PH.dist=7.2*(pc.shape==="suv"?1.15:1);PH.fov=50;phSync()}
+function photoRollSet(deg){PH.roll=clamp(+deg||0,PH_R[0],PH_R[1]);phSync();if(PH.on)photoFrame(0)}
+function photoSteerSet(i,apply){
+  PH.steerIdx=((i|0)%PH_STEER.length+PH_STEER.length)%PH_STEER.length;
+  const[label,dir]=PH_STEER[PH.steerIdx];PH.steer=dir;
+  if(apply!==false&&pc){const ang=-dir*.52;pc.front.forEach(f=>{f.rotation.y=ang});pc.steerWheel.rotation.z=dir*1.4}
+  const b=$("phSteer");if(b){b.textContent="WHEELS: "+label;b.classList.toggle("on",dir!==0)}
+}
+function photoGridSet(on){
+  PH.grid=!!on;show("phThirds",PH.grid);
+  const b=$("phGrid");if(b){b.textContent="GRID: "+(PH.grid?"ON":"OFF");b.classList.toggle("on",PH.grid);b.setAttribute("aria-pressed",String(PH.grid))}
+}
+function photoTrafficSet(on){
+  PH.traffic=!!on;
+  if(PH.saved&&PH.saved.traffic){TRAFFIC.forEach((t,i)=>{if(t.c&&t.c.G)t.c.G.visible=PH.traffic?PH.saved.traffic[i]:false})}
+  const b=$("phTraffic");if(b){b.textContent="TRAFFIC: "+(PH.traffic?"ON":"OFF");b.classList.toggle("on",PH.traffic);b.setAttribute("aria-pressed",String(PH.traffic))}
+}
+function photoReset(){if(!pc)return;PH.yaw=P.h+Math.PI*.82;PH.pitch=.22;PH.dist=7.2*(pc.shape==="suv"?1.15:1);PH.fov=50;PH.roll=0;phSync();if(PH.on)photoFrame(0)}
 function photoEnter(){
   if(PH.on||!pc||(state!=="DRIVE"&&state!=="PAUSE"))return false;
   PH.prev=state;
-  PH.saved={pos:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,
+  PH.saved={pos:camera.position.clone(),q:camera.quaternion.clone(),up:camera.up.clone(),fov:camera.fov,
     inside:pc.inside.visible,glass:pc.glass.visible,shell:pc.shell.visible,
+    frontY:pc.front.map(f=>f.rotation.y),steerZ:pc.steerWheel.rotation.z,
+    traffic:TRAFFIC.map(t=>!!(t.c&&t.c.G&&t.c.G.visible)),
     head:headLight?headLight.intensity:0,fill:fillLight?fillLight.intensity:0,tail:pc.tailM.color.clone()};
   clearInput();
   if(PH.prev==="PAUSE")show("pause",false);else audioOn(false);
@@ -5251,34 +5347,53 @@ function photoEnter(){
   // start from where the camera is, so nothing jumps
   const t=phTarget(),d=camera.position.clone().sub(t),L=d.length()||1;
   PH.dist=clamp(L,PH_D[0],PH_D[1]);PH.yaw=Math.atan2(d.x,d.z);PH.pitch=clamp(Math.asin(clamp(d.y/L,-1,1)),PH_P[0],PH_P[1]);
-  PH.fov=clamp(camera.fov,PH_F[0],PH_F[1]);PH.ptr.clear();PH.pinch=null;PH.last=null;
-  PH.on=true;photoLookSet(0);phSync();photoFrame(0);
+  PH.fov=clamp(camera.fov,PH_F[0],PH_F[1]);PH.roll=0;PH.stick.fill(0);PH.ptr.clear();PH.pinch=null;PH.last=null;
+  PH.on=true;photoSteerSet(0,false);photoGridSet(false);photoTrafficSet(true);photoLookSet(0);phSync();photoFrame(0);
   return true;
 }
 function photoExit(){
   CAR_ENV.dirty=true;
   if(!PH.on)return;
-  photoShotClose();PH.on=false;PH.busy=false;PH.ptr.clear();PH.pinch=null;photoLook=null;
+  photoShotClose();PH.on=false;PH.busy=false;PH.roll=0;PH.stick.fill(0);PH.ptr.clear();PH.pinch=null;photoLook=null;
+  photoGridSet(false);
   show("photo",false);
   const S=PH.saved;
   // the zoom follows the screen's shape, which may have changed while photo mode was open (a phone turned round)
-  camera.position.copy(S.pos);camera.quaternion.copy(S.q);camera.fov=S.fov;fitZoom();camera.updateProjectionMatrix();
+  camera.up.copy(S.up);camera.position.copy(S.pos);camera.quaternion.copy(S.q);camera.fov=S.fov;fitZoom();camera.updateProjectionMatrix();
   pc.inside.visible=S.inside;pc.glass.visible=S.glass;pc.shell.visible=S.shell;
+  pc.front.forEach((f,i)=>{f.rotation.y=S.frontY[i]});pc.steerWheel.rotation.z=S.steerZ;
+  TRAFFIC.forEach((t,i)=>{if(t.c&&t.c.G)t.c.G.visible=S.traffic[i]});
   if(headLight){headLight.intensity=S.head;fillLight.intensity=S.fill}pc.tailM.color.copy(S.tail);   // copied, not set from hex: setHex converts from sRGB again, so each trip darkened it
   applyDayNight();updateLampLights();
   clearInput();hudOn(true);
   if(PH.prev==="PAUSE"){setState("PAUSE");show("pause",true)}else{setState("DRIVE");audioOn(true)}
 }
-// once a frame while open: keys orbit the camera, which stays above the ground and within reach of the car
+// once a frame while open: keys and controller orbit/roll/zoom the camera, which stays above the ground and within reach of the car
 function photoFrame(dt){
   if(!PH.on||!pc)return;
   if(!$("phShot").classList.contains("hide"))dt=0;
-  const yaw=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),tilt=(keys.arrowup||keys.w?1:0)-(keys.arrowdown||keys.s?1:0),dz=(keys["-"]||keys._?1:0)-(keys["+"]||keys["="]?1:0);
-  if(yaw||tilt||dz){PH.yaw+=yaw*1.5*dt;PH.pitch=clamp(PH.pitch+tilt*.9*dt,PH_P[0],PH_P[1]);PH.dist=clamp(PH.dist*Math.exp(dz*1.3*dt),PH_D[0],PH_D[1]);phSync()}
+  const yaw=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0)+PH.stick[0];
+  const tilt=(keys.arrowup||keys.w?1:0)-(keys.arrowdown||keys.s?1:0)-PH.stick[1];
+  const dz=(keys["-"]||keys._?1:0)-(keys["+"]||keys["="]?1:0)+PH.stick[4];
+  const dr=(keys.e?1:0)-(keys.q?1:0)+PH.stick[2];
+  const dm=(keys["]"]?1:0)-(keys["["]?1:0)-PH.stick[3];
+  if(yaw||tilt||dz||dr||dm){
+    PH.yaw+=yaw*1.5*dt;PH.pitch=clamp(PH.pitch+tilt*.9*dt,PH_P[0],PH_P[1]);PH.dist=clamp(PH.dist*Math.exp(dz*1.3*dt),PH_D[0],PH_D[1]);
+    if(dr)PH.roll=clamp(PH.roll+dr*35*dt,PH_R[0],PH_R[1]);
+    if(dm){
+      const cur=phFovToMmRaw(PH.fov),raw=cur+dm*28*dt;
+      // Clamp only in the direction of travel so zooming out never narrows the view and zooming in never widens it
+      const mm=dm<0?Math.max(Math.min(cur,PH_MM[0]),raw):Math.min(Math.max(cur,PH_MM[1]),raw);
+      if(mm!==cur)PH.fov=clamp(phMmToFovRaw(mm),PH_F[0],PH_F[1]);
+    }
+    phSync();
+  }
   const t=phTarget(),cp=Math.cos(PH.pitch);
   const x=t.x+Math.sin(PH.yaw)*cp*PH.dist,z=t.z+Math.cos(PH.yaw)*cp*PH.dist;
   const y=Math.max(t.y+Math.sin(PH.pitch)*PH.dist,Math.max(meshH(x,z),surfH(x,z))+.35);
-  camera.position.set(x,y,z);camera.lookAt(t);camera.fov=PH.fov;camera.updateProjectionMatrix();
+  camera.up.set(0,1,0);camera.position.set(x,y,z);camera.lookAt(t);
+  if(PH.roll)camera.rotateZ(PH.roll*Math.PI/180);
+  camera.fov=PH.fov;camera.updateProjectionMatrix();
   // lights that normally follow the drive: on for a night look, as they would be
   if(headLight){headLight.intensity=night*4.6;fillLight.intensity=night*.9}pc.tailM.color.setHex(night>.3?0xd01800:0x9a0e00);
 }
@@ -5296,8 +5411,12 @@ const phUp=e=>{if(!PH.ptr.has(e.pointerId))return;PH.ptr.delete(e.pointerId);
   if(PH.ptr.size===1){const[[id,r]]=[...PH.ptr.entries()];PH.last={id,x:r.x,y:r.y}}else if(!PH.ptr.size)PH.last=null};
 ["pointerup","pointercancel","lostpointercapture"].forEach(type=>phPad.addEventListener(type,phUp));
 phPad.addEventListener("wheel",e=>{if(!PH.on)return;e.preventDefault();PH.dist=clamp(PH.dist*Math.exp(e.deltaY*.0011),PH_D[0],PH_D[1]);phSync()},{passive:false});
-$("phZoom").addEventListener("input",e=>{PH.fov=clamp(PH_F[1]-(+e.target.value),PH_F[0],PH_F[1])});
-$("phDist").addEventListener("input",e=>{PH.dist=clamp(+e.target.value/10,PH_D[0],PH_D[1])});
+$("phZoom").addEventListener("input",e=>{const mm=clamp(+e.target.value,PH_MM[0],PH_MM[1]);PH.fov=phMmToFov(mm);$("phLensVal").textContent=Math.round(mm)+"mm";if(PH.on)photoFrame(0)});
+$("phDist").addEventListener("input",e=>{PH.dist=clamp(+e.target.value/10,PH_D[0],PH_D[1]);if(PH.on)photoFrame(0)});
+$("phRoll").addEventListener("input",e=>{photoRollSet(+e.target.value)});
+$("phSteer").onclick=()=>photoSteerSet(PH.steerIdx+1,true);
+$("phGrid").onclick=()=>photoGridSet(!PH.grid);
+$("phTraffic").onclick=()=>photoTrafficSet(!PH.traffic);
 PHOTO_LOOKS.forEach((L,i)=>{const b=document.createElement("button");b.className="chip";b.textContent=L.name;b.setAttribute("aria-pressed","false");b.onclick=()=>photoLookSet(i);$("phLooks").appendChild(b)});
 $("phReset").onclick=photoReset;$("phExit").onclick=photoExit;$("phSnap").onclick=()=>photoCapture();
 $("chPhoto").onclick=photoEnter;
@@ -6379,7 +6498,9 @@ addEventListener("keydown",e=>{
   else if(state==="PAUSE"){if(k==="escape"||k==="p")pauseOff();else if(k==="v")photoEnter()}
   else if(state==="PHOTO"){
     if(!$("phShot").classList.contains("hide")){if(k==="escape")photoShotClose()}
-    else if(k==="escape"||k==="v")photoExit();else if(k==="enter")photoCapture();else if(k==="r")photoReset();else if(k>="1"&&k<="4"&&k.length===1)photoLookSet(+k-1)}
+    else if(k==="escape"||k==="v")photoExit();else if(k==="enter")photoCapture();else if(k==="r")photoReset();
+    else if(k==="g")photoGridSet(!PH.grid);else if(k==="t")photoTrafficSet(!PH.traffic);else if(k==="f")photoSteerSet(PH.steerIdx+1,true);
+    else if(k>="1"&&k<="4"&&k.length===1)photoLookSet(+k-1)}
   // (Escape closes an open MAP KEY first, on a narrow screen)
   else if(state==="MAP"){if(k==="escape"&&mapKey.offsetWidth&&mapKey.getAttribute("aria-expanded")==="true"){mapKey.click();mapKey.focus()}else if(k==="escape"||k==="m")closeMap();else if(k==="+"||k==="=")$("mapIn").onclick();else if(k==="-")$("mapOut").onclick()}
   else if(state==="GARAGE"){if(k==="arrowleft"||k==="a")$("gprev").onclick();else if(k==="arrowright"||k==="d")$("gnext").onclick();else if(k==="enter")goDrive()}
