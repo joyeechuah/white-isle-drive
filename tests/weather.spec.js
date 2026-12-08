@@ -479,21 +479,35 @@ test.describe("dynamic weather (Milestone C PR 1)", () => {
     await game.open({ render: true });
     await game.driveOut();
     await game.park();
+    // Pause traffic/world motion (where #pWeather lives) and wait >= 7 frames so updateVegetation()'s
+    // 6-frame visibility sweep finishes uploading parked-location tiles before snapshotting baseline GPU counts.
+    await game.key("Escape");
+    await game.waitState("PAUSE");
     await game.eval(() => {
       __T.save.todMode = 2;
       __T.save.tod = 13;
       __T.applyDayNight();
     });
-    await game.frames(4);
+    await game.frames(8);
 
     const snapshot = () =>
       game.eval(() => {
         let lights = 0;
-        __T.scene.traverse((o) => { if (o.isLight) lights++; });
+        const geos = new Set();
+        const scan = (root) => {
+          if (!root) return;
+          root.traverse((o) => {
+            if (o.isLight) lights++;
+            if (o.geometry) geos.add(o.geometry.uuid);
+          });
+        };
+        scan(__T.scene);
+        scan(__T.CAR_ENV.scene);
         const m = __T.renderer.info.memory;
         return {
           programs: __T.renderer.info.programs.length,
           lights,
+          sceneGeos: geos.size,
           geometries: m.geometries,
           textures: m.textures,
           calls: __T.renderer.info.render.calls,
@@ -516,6 +530,7 @@ test.describe("dynamic weather (Milestone C PR 1)", () => {
     const after = await snapshot();
     expect(after.programs, "shader programs compiled during weather cycling").toBe(before.programs);
     expect(after.lights, "scene light count during weather cycling").toBe(before.lights);
+    expect(after.sceneGeos, "scene & env-map geometry count during weather cycling").toBe(before.sceneGeos);
     expect(after.geometries, "GPU geometry count during weather cycling").toBe(before.geometries);
     expect(after.textures, "GPU texture count during weather cycling").toBe(before.textures);
     expect(after.calls, "draw calls stay within budget").toBeLessThan(600);
