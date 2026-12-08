@@ -1,6 +1,6 @@
 # Milestone D: Instant Replay — Implementation Plan
 
-> **Status:** Draft plan — awaiting owner review and approval before implementation. No replay code has been written.
+> **Status:** Approved design decisions recorded (2026-12-09) — ready for review. Implementation (Replay PR 1) starts only after PR #72 is merged. No replay code has been written.
 > **Baseline:** `origin/main` at `27b6dc3` (`index.html`, `vendor/three.min.js` r128, `docs/NEXT_FEATURE_PROPOSALS.md` §3.3, `docs/WEATHER_PLAN.md`, and Weather PR 1 `#69`).
 > **Scope:** Zero-allocation 45-second typed ring-buffer recorder (player, traffic, race rivals, weather & time of day), Instant Replay playback director with scrubbing and speed controls, Automatic TV Trackside camera, Replay-to-Photo-Mode handoff, and exact world-state restoration on exit.
 
@@ -26,7 +26,7 @@ Before committing to implementation choices, each proposal point was verified di
 
 - **Rate & duration:** `20 Hz` (`RPL_DT = 0.05 s`) over a rolling `45 s` window = **`RPL_CAP = 900` samples**.
 - **Accumulation:** During `state === "DRIVE"` (free ride, races, time trials, contracts, test drives), `replayRecord(dt)` accumulates `dt` and writes one sample whenever `acc >= 0.05` (clamping `acc` after stalls so tab-throttle spikes never burst multiple identical samples).
-- **Automatic pause:** Recording pauses automatically (preserving existing samples) in `PAUSE`, `MAP`, `PHOTO`, `INTRO`, `RESULT`, `FADE`, and `REPLAY`. Leaving the road to `GARAGE` or `DEALER` (or switching cars via `attachCar()` / `fastTravel()` / `resetToRoad()` / `startEvent()`) inserts a clean segment break or resets the ring buffer so replay never interpolates across a teleport or car swap.
+- **Automatic pause & clean reset:** Recording pauses automatically (preserving existing samples) in `PAUSE`, `MAP`, `PHOTO`, `INTRO`, `RESULT`, `FADE`, and `REPLAY`. Leaving the road to `GARAGE` or `DEALER`, switching cars (`attachCar()`), teleporting (`fastTravel()` / `resetToRoad()`), or starting an event (`startEvent()`) **resets the ring buffer** (`head = 0, len = 0`) so replay never interpolates across a teleport or car swap.
 
 ### 2.2 Buffer Layout (Pre-Allocated Once, Zero Per-Frame GC)
 
@@ -154,7 +154,7 @@ Entering Instant Replay (`replayEnter(fromState)`) captures a complete, isolated
    - Save each `TRAFFIC[i]`'s visual state (`visible`, `G.position`, `G.rotation`, wheel `rotation.x`) and restore it verbatim on `replayExit()`.
 3. **Weather & Time of Day (`WTH`, `save.tod`, `skyClock`):**
    - Save `save.tod`, `skyClock`, `fishT`, and a deep copy of `WTH` (`cur, next, t, dur, hold, w: WTH.w.slice(), wet, rainT`).
-   - Note: `replayFrame()` never calls `persist()` and never mutates `save.weatherMode`, `save.wetGrip`, or `save.todMode`.
+   - **Saves held during replay:** `persist()` is held (no-op / returns early) while `state === "REPLAY"`, so neither `replayFrame()` nor any timer-driven callback can write transient replay state (`save.tod` or otherwise) to `localStorage` or trigger a cloud sync while a replay is open. `save.weatherMode`, `save.wetGrip`, and `save.todMode` are never mutated.
 4. **Restoration on `replayExit()`:**
    - Restore `P`, `pc`, `TRAFFIC` visual states, `WTH`, `save.tod`, `skyClock`, `fishT`, and camera transform/FOV from `RPL.saved`.
    - Set `CAR_ENV.dirty = true`, call `applyWeather()`, `applyDayNight()`, `updateLampLights()`, `placeCarMesh(0)`, and `fitZoom(); camera.updateProjectionMatrix()`.
@@ -172,7 +172,7 @@ Because Milestone C Weather PR 1 (`#69`) lands before Milestone D:
   - Scrubbing forward to dry sunshine restores bright skies and matte roads—without touching the live `WTH` or `save.tod` saved in `RPL.saved`.
 - **Throttled sky reflections (`CAR_ENV`):** `updateCarEnv(false)` keeps its existing `4 s` throttle during continuous replay scrubbing so dragging the timeline on a phone never triggers per-frame PMREM rebuild stalls; entering/exiting replay sets `CAR_ENV.dirty = true` once.
 - **Audio & music during replay:**
-  - Engine/tyre/rain Web Audio beds can either stay softly muted (`audioOn(false)`, cleanest initial version with zero pitch glitches at `0.25×` / reverse scrub) or drive `audioUpd()` gently at `1×` only (open decision #2 below).
+  - **Audio & music during replay (Decision #2):** Music only during replays in PR 1 (gently ducked at `0.6×`). Engine, tyre, and rain SFX stay silent (`audioOn(false)`) to avoid pitch artefacts at `0.25×` slow-mo and while scrubbing; optional `1×` SFX can come later.
   - `worldNight` stays on the pre-replay astronomical value (same rule as `photoLook` at `index.html:1038`) so scrubbing across dusk never abruptly restarts or swaps the driving soundtrack.
 - **Compatibility with Weather PR 2:** When PR 2 adds GPU rain particles (`rainMesh`), `WTH.rainT` advances by `playDt` during replay playback (frozen when paused) and hides cleanly indoors (`!STUDIO_ENV.on`).
 
@@ -231,10 +231,8 @@ Because Milestone C Weather PR 1 (`#69`) lands before Milestone D:
 
 ---
 
-## 10. Open Decisions for Owner Review
+## 10. Owner Decisions (Approved 2026-12-09)
 
-Before implementation begins, please confirm or adjust:
-
-1. **Post-race `WATCH REPLAY` rival retention:** Keep `ev.ai` meshes alive (hidden) while `#result` is open and dispose them when leaving `#result` (so `WATCH REPLAY` shows the race rivals at zero extra build cost), or replay player + traffic only? *(Recommended: keep `ev.ai` until `#result` closes.)*
-2. **Replay audio:** Silence engine/tyre/rain SFX during replay (keeping background music gently ducked at `0.6×`) to avoid pitch artefacts at `0.25×` slow-mo and while scrubbing, or play engine/rain SFX at `1×` speed only? *(Recommended: music only during replay in PR 1; optional `1×` SFX later.)*
-3. **Save data:** Keep Replay strictly session-only (zero new save fields, zero `localStorage` or cloud-save footprint)? *(Recommended: yes, session-only.)*
+1. **Post-race `WATCH REPLAY` rival retention — keep `ev.ai`:** Keep the race rivals (`ev.ai`, hidden) alive while `#result` is open and dispose them when the results card closes, so `WATCH REPLAY` shows the race rivals cleanly.
+2. **Replay audio — music only in PR 1:** Play ducked background music only during replays in PR 1. Engine, tyre, and rain SFX stay silent; optional `1×` SFX can be added later.
+3. **Save data — session-only:** Replays remain strictly in-session with zero new save fields, zero `localStorage` writes (`persist()` held while `state === "REPLAY"`), and zero cloud-save footprint.
