@@ -728,7 +728,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
       </div>
     </div>
     <div id="phCtl">
-      <label class="phs" for="phZoom"><span>LENS</span><b id="phLensVal">39mm</b><input type="range" id="phZoom" min="24" max="85" step="1" value="39" aria-label="Focal length (mm)"></label>
+      <label class="phs" for="phZoom"><span>LENS</span><b id="phLensVal">22mm</b><input type="range" id="phZoom" min="16" max="85" step="1" value="22" aria-label="Focal length (mm)"></label>
       <label class="phs" for="phDist"><span>DIST</span><input type="range" id="phDist" min="30" max="160" step="1" aria-label="Distance from the car"></label>
       <label class="phs" id="phRollWrap" for="phRoll"><span>ROLL</span><b id="phRollVal">0&deg;</b><input type="range" id="phRoll" min="-25" max="25" step="1" value="0" aria-label="Camera roll (degrees)"></label>
       <div class="acts"><button class="btn ghost" id="phReset">RESET CAMERA</button><button class="btn gold" id="phSnap">CAPTURE</button></div>
@@ -5290,18 +5290,20 @@ const PHOTO_LOOKS=[
   {name:"COASTAL SUNSET",tod:18.08,exp:.98,tint:0xff7f8a,k:.24}];
 PHOTO_LOOKS.forEach(L=>{if(L.tint!==undefined)L.col=new THREE.Color(L.tint)});
 const PH={on:false,prev:null,look:0,yaw:0,pitch:.25,dist:7,fov:50,roll:0,steerIdx:0,steer:0,grid:false,traffic:true,stick:[0,0,0,0,0],saved:null,ptr:new Map(),pinch:null,last:null,busy:/** @type {any} */ (false),shot:null};
-// Map 24-85 mm against a 36 mm full-frame sensor's long side using camera.aspect and camera.zoom, so focal-length labels
+// Map 16-85 mm against a 36 mm full-frame sensor's long side using camera.aspect and camera.zoom, so focal-length labels
 // stay accurate on both landscape displays and portrait phones (where fitZoom() widens the vertical view).
-const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[10,80],PH_R=[-25,25],PH_MM=[24,85],PH_SENSOR=36;
+const PH_D=[3,16],PH_P=[.03,1.3],PH_F=[6,97],PH_R=[-25,25],PH_MM=[16,85],PH_SENSOR=36;
 /** @type {[string, number][]} */
 const PH_STEER=[["STRAIGHT",0],["LEFT",-1],["RIGHT",1]];
 const phLongFactor=()=>Math.max(camera.aspect||1,1)/(camera.zoom||1);
-const phMmToFov=mm=>2*Math.atan(PH_SENSOR/(2*clamp(mm,PH_MM[0],PH_MM[1])*phLongFactor()))*180/Math.PI;
-const phFovToMm=fov=>clamp(Math.round(PH_SENSOR/(2*phLongFactor()*Math.tan(clamp(fov,PH_F[0],PH_F[1])*Math.PI/360))),PH_MM[0],PH_MM[1]);
+const phFovToMmRaw=fov=>PH_SENSOR/(2*phLongFactor()*Math.tan(clamp(fov,PH_F[0],PH_F[1])*Math.PI/360));
+const phMmToFovRaw=mm=>2*Math.atan(PH_SENSOR/(2*mm*phLongFactor()))*180/Math.PI;
+const phMmToFov=mm=>phMmToFovRaw(clamp(mm,PH_MM[0],PH_MM[1]));
+const phFovToMm=fov=>clamp(Math.round(phFovToMmRaw(fov)),PH_MM[0],PH_MM[1]);
 const phTarget=()=>{const p=pc.G.position;return new V3(p.x,p.y+(pc.shape==="suv"?1.05:.85),p.z)};
 function phSync(){
-  const mm=phFovToMm(PH.fov),r=Math.round(clamp(PH.roll,PH_R[0],PH_R[1]));
-  $("phZoom").value=String(mm);$("phLensVal").textContent=mm+"mm";
+  const rawMm=Math.round(phFovToMmRaw(PH.fov)),r=Math.round(clamp(PH.roll,PH_R[0],PH_R[1]));
+  $("phZoom").value=String(phFovToMm(PH.fov));$("phLensVal").textContent=rawMm+"mm";
   $("phDist").value=String(Math.round(PH.dist*10));
   $("phRoll").value=String(r);$("phRollVal").textContent=(r>0?"+":"")+r+"°";
 }
@@ -5378,7 +5380,12 @@ function photoFrame(dt){
   if(yaw||tilt||dz||dr||dm){
     PH.yaw+=yaw*1.5*dt;PH.pitch=clamp(PH.pitch+tilt*.9*dt,PH_P[0],PH_P[1]);PH.dist=clamp(PH.dist*Math.exp(dz*1.3*dt),PH_D[0],PH_D[1]);
     if(dr)PH.roll=clamp(PH.roll+dr*35*dt,PH_R[0],PH_R[1]);
-    if(dm){const mm=clamp(PH_SENSOR/(2*phLongFactor()*Math.tan(PH.fov*Math.PI/360))+dm*28*dt,PH_MM[0],PH_MM[1]);PH.fov=phMmToFov(mm)}
+    if(dm){
+      const cur=phFovToMmRaw(PH.fov),raw=cur+dm*28*dt;
+      // Clamp only in the direction of travel so zooming out never narrows the view and zooming in never widens it
+      const mm=dm<0?Math.max(Math.min(cur,PH_MM[0]),raw):Math.min(Math.max(cur,PH_MM[1]),raw);
+      if(mm!==cur)PH.fov=clamp(phMmToFovRaw(mm),PH_F[0],PH_F[1]);
+    }
     phSync();
   }
   const t=phTarget(),cp=Math.cos(PH.pitch);

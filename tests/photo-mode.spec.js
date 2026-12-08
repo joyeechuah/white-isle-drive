@@ -558,22 +558,26 @@ test.describe("enhanced photo mode (Milestone B)", () => {
     expect(await game.eval(() => __T.PH.roll)).toBeGreaterThan(0);
   });
 
-  test("focal length maps the single #phZoom control across 24-85 mm onto PH.fov via slider, [ ] keys and controller", async ({ game, page }) => {
+  test("focal length maps the single #phZoom control across 16-85 mm onto PH.fov via slider, [ ] keys and controller", async ({ game, page }) => {
     await attachFakePad(page);
     await driving(game);
     await game.key("v");
     await game.waitState("PHOTO");
-    // Single zoom control: #phZoom has range 24..85 mm (no second zoom slider)
+    // Single zoom control: #phZoom has range 16..85 mm (no second zoom slider)
     expect(await page.locator("#phCtl input[type='range']").count()).toBe(3);
-    await expect(page.locator("#phZoom")).toHaveAttribute("min", "24");
+    await expect(page.locator("#phZoom")).toHaveAttribute("min", "16");
     await expect(page.locator("#phZoom")).toHaveAttribute("max", "85");
-    // Long-side FOV against 36 mm full-frame sensor on 16:9 (1280x720): 24mm ~73.7°, 50mm ~39.6°, 85mm ~23.9°
+    // Long-side FOV against 36 mm full-frame sensor on 16:9 (1280x720): 16mm ~96.7°, 24mm ~73.7°, 50mm ~39.6°, 85mm ~23.9°
     const longFovDeg = () =>
       game.eval(() => {
         const c = __T.camera;
         const longTan = (Math.max(c.aspect, 1) / c.zoom) * Math.tan((c.fov * Math.PI) / 360);
         return { ph: __T.PH.fov, cam: c.fov, longDeg: (2 * Math.atan(longTan) * 180) / Math.PI };
       });
+    await page.locator("#phZoom").fill("16");
+    await page.locator("#phZoom").dispatchEvent("input");
+    await expect(page.locator("#phLensVal")).toHaveText("16mm");
+    const ultraWideFov = await longFovDeg();
     await page.locator("#phZoom").fill("24");
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("24mm");
@@ -586,16 +590,18 @@ test.describe("enhanced photo mode (Milestone B)", () => {
     await page.locator("#phZoom").dispatchEvent("input");
     await expect(page.locator("#phLensVal")).toHaveText("85mm");
     const teleFov = await longFovDeg();
+    expect(ultraWideFov.ph).toBeCloseTo(ultraWideFov.cam, 4);
     expect(wideFov.ph).toBeCloseTo(wideFov.cam, 4);
     expect(stdFov.ph).toBeCloseTo(stdFov.cam, 4);
     expect(teleFov.ph).toBeCloseTo(teleFov.cam, 4);
+    expect(ultraWideFov.longDeg).toBeCloseTo(96.73, 1);
     expect(wideFov.longDeg).toBeCloseTo(73.74, 1);
     expect(stdFov.longDeg).toBeCloseTo(39.6, 1);
     expect(teleFov.longDeg).toBeCloseTo(23.91, 1);
-    // Exact round-trip across every integer focal length 24..85 mm on 16:9 landscape
+    // Exact round-trip across every integer focal length 16..85 mm on 16:9 landscape
     const rt = await game.eval(() => {
       const bad = [];
-      for (let mm = 24; mm <= 85; mm++) {
+      for (let mm = 16; mm <= 85; mm++) {
         const got = __T.phFovToMm(__T.phMmToFov(mm));
         if (got !== mm) bad.push([mm, got]);
       }
@@ -629,6 +635,61 @@ test.describe("enhanced photo mode (Milestone B)", () => {
     await game.frames(10);
     await game.eval(() => { __pad.axes[3] = 0; });
     expect(await game.eval(() => __T.PH.fov)).toBeGreaterThan(beforeStick);
+  });
+
+  test("opening focal length matches true FOV across desktop and phone viewports, and [ / ] never move FOV the wrong way", async ({ game, page }) => {
+    await driving(game);
+    const viewports = [
+      { name: "desktop 1280x720", width: 1280, height: 720, resetMm: 22 },
+      { name: "landscape phone 844x390", width: 844, height: 390, resetMm: 18 },
+      { name: "portrait phone 390x844", width: 390, height: 844, resetMm: 26 },
+    ];
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await expect.poll(() => game.eval(() => +__T.camera.aspect.toFixed(4))).toBe(+(vp.width / vp.height).toFixed(4));
+      await game.key("v");
+      await game.waitState("PHOTO");
+      // Opening view displays the true rounded 36 mm long-side focal length (not clamped upward to 24mm)
+      const openInfo = await game.eval(() => {
+        const c = __T.camera;
+        const longFactor = Math.max(c.aspect || 1, 1) / (c.zoom || 1);
+        const trueMm = Math.round(36 / (2 * longFactor * Math.tan((__T.PH.fov * Math.PI) / 360)));
+        return { fov: __T.PH.fov, trueMm };
+      });
+      await expect(page.locator("#phLensVal"), `${vp.name} opening lens label`).toHaveText(`${openInfo.trueMm}mm`);
+      // Holding [ from the opening view (even if wider than 16mm, e.g. 58° on 844x390) never decreases PH.fov
+      await page.keyboard.down("[");
+      await game.frames(8);
+      await page.keyboard.up("[");
+      const afterOpenWide = await game.eval(() => __T.PH.fov);
+      expect(afterOpenWide, `${vp.name} holding [ from opening view never narrows FOV`).toBeGreaterThanOrEqual(openInfo.fov);
+      // Reset camera (50° vertical) shows its exact true focal length and widens cleanly with [ / narrows with ]
+      await game.key("r");
+      await game.frames(2);
+      const resetFov = await game.eval(() => __T.PH.fov);
+      expect(resetFov).toBe(50);
+      await expect(page.locator("#phLensVal"), `${vp.name} reset lens label`).toHaveText(`${vp.resetMm}mm`);
+      await page.keyboard.down("[");
+      await game.frames(8);
+      await page.keyboard.up("[");
+      const afterResetWide = await game.eval(() => __T.PH.fov);
+      expect(afterResetWide, `${vp.name} holding [ widens from 50°`).toBeGreaterThan(resetFov);
+      await page.keyboard.down("]");
+      await game.frames(8);
+      await page.keyboard.up("]");
+      const afterResetTele = await game.eval(() => __T.PH.fov);
+      expect(afterResetTele, `${vp.name} holding ] narrows FOV`).toBeLessThan(afterResetWide);
+      // Holding ] at the 85mm stop never increases PH.fov
+      await page.locator("#phZoom").fill("85");
+      await page.locator("#phZoom").dispatchEvent("input");
+      const at85 = await game.eval(() => __T.PH.fov);
+      await page.keyboard.down("]");
+      await game.frames(8);
+      await page.keyboard.up("]");
+      expect(await game.eval(() => __T.PH.fov), `${vp.name} holding ] at 85mm never widens FOV`).toBeLessThanOrEqual(at85);
+      await game.key("v");
+      await game.waitState("DRIVE");
+    }
   });
 
   test("rule-of-thirds grid toggles a DOM overlay via click, G key and controller Y without adding render passes", async ({ game, page }) => {
