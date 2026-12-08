@@ -27,6 +27,8 @@ test.describe("save system", () => {
       s.jobs.parcel = 2;
       s.jobs.runs[T.JOBS[0].id] = 2;
       s.todMode = 4;
+      s.weatherMode = 3;
+      s.wetGrip = true;
       s.assist = false;
       s.music = false;
       s.gfx = 2;
@@ -48,13 +50,15 @@ test.describe("save system", () => {
     expect(s.paint).toEqual(old.paint);
     expect({ assist: s.assist, sound: s.sound, todMode: s.todMode }).toEqual({ assist: old.assist, sound: old.sound, todMode: old.todMode });
     // what the release didn't have yet starts empty or at its default
-    expect({ found: s.found, passBonus: s.passBonus, music: s.music, gfx: s.gfx, auto: s.auto, jobActive: s.jobActive }).toEqual({
+    expect({ found: s.found, passBonus: s.passBonus, music: s.music, gfx: s.gfx, auto: s.auto, jobActive: s.jobActive, weatherMode: s.weatherMode, wetGrip: s.wetGrip }).toEqual({
       found: {},
       passBonus: false,
       music: true,
       gfx: 0,
       auto: false,
       jobActive: null,
+      weatherMode: 0,
+      wetGrip: false,
     });
     expect(s.jobs).toEqual({ parcel: 0, courier: 0, tour: 0, failed: 0, abandoned: 0, earned: 0, runs: {} });
     // the garage shows the car that was chosen in that release
@@ -90,6 +94,8 @@ test.describe("save system", () => {
       cam: 7.4,
       todMode: 99,
       tod: 1e9,
+      weatherMode: 99,
+      wetGrip: "yes",
       found: { a: 1, b: 0, c: "1", d: true },
       passBonus: "true",
       jobs: { parcel: -4, courier: 2.6, tour: "x", runs: { a: 1, b: -1, c: 1.5 } },
@@ -112,6 +118,8 @@ test.describe("save system", () => {
     expect(s.gfx).toBeGreaterThanOrEqual(0);
     expect(s.gfx).toBeLessThanOrEqual(2);
     expect(s.todMode).toBe(4);
+    expect(s.weatherMode).toBe(4);
+    expect(s.wetGrip).toBe(false);
     expect(s.cam).toBe(3);
     expect(s.tod).toBeLessThan(24);
     expect(s.found).toEqual({ a: 1, d: 1 });
