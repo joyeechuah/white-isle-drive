@@ -58,6 +58,31 @@ test.describe("map on a computer", () => {
     await game.waitState("MAP");
   });
 
+  test("openMap initializes map projection synchronously before the first animation frame", async ({ game }) => {
+    // Reopen from DRIVE synchronously in one eval (zero animation frames between openMap and reading MV/mapToWorld).
+    // Before the fix, MV kept its initial { s: 1, ox: 0, oy: 0 } until the next frame's drawMap(), causing clicks
+    // or ROAD_PIXEL lookups right after opening the map to target the wrong world coordinates.
+    await game.key("m");
+    await game.waitState("DRIVE");
+    const check = await game.eval(() => {
+      const MV = __T.MV;
+      // Simulate the cold pre-first-draw MV state
+      MV.s = 1; MV.ox = 0; MV.oy = 0;
+      __T.openMap();
+      const side = innerWidth > 700 ? 250 : 0;
+      const expectedOx = side + (innerWidth - side) / 2;
+      const expectedOy = innerHeight / 2;
+      const expectedS = Math.min((innerWidth - side) / (1350 * 1.7), innerHeight / (1350 * 1.7));
+      return {
+        s: MV.s, ox: MV.ox, oy: MV.oy,
+        expectedS, expectedOx, expectedOy,
+      };
+    });
+    expect(check.s).toBeCloseTo(check.expectedS, 6);
+    expect(check.ox).toBeCloseTo(check.expectedOx, 6);
+    expect(check.oy).toBeCloseTo(check.expectedOy, 6);
+  });
+
   test("a click on a road sets a waypoint and the GPS plans a route to it", async ({ game, page }) => {
     const p = await game.eval(ROAD_PIXEL);
     expect(p).not.toBeNull();

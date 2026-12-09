@@ -1010,7 +1010,7 @@ addEventListener("resize",()=>{
   resetResolutionSample();
   if(density!==PR_DEV){const atMax=prNow===PR_MAX;PR_DEV=density;gfxLimits();
     prNow=atMax?PR_MAX:clamp(prNow,PR_MIN,PR_MAX);renderer.setPixelRatio(prNow)}
-  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD();if(typeof PH!=="undefined"&&PH.on)phSync()
+  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD();if(typeof PH!=="undefined"&&PH.on)phSync();if(state==="MAP"){syncMapView();if(mapImg)drawMap()}
 });
 
 /* ================================================================ SKY + DAY/NIGHT */
@@ -5012,8 +5012,9 @@ function drawMini(){
 const mapc=$("mapc"),mpx=mapc.getContext("2d");
 const MV={z:1,cx:0,cz:0,s:1,ox:0,oy:0};
 function mapBase(){const w=innerWidth,h=innerHeight,side=w>700?250:0;return{w,h,side,s0:Math.min((w-side)/(MAPX*1.7),h/(MAPX*1.7)),ox:side+(w-side)/2,oy:h/2}}
+function syncMapView(){const b=mapBase();MV.s=b.s0*MV.z;MV.ox=b.ox;MV.oy=b.oy;return b}
 function mapToWorld(sx,sy){return{x:(sx-MV.ox)/MV.s+MV.cx,z:(sy-MV.oy)/MV.s+MV.cz}}
-function mapZoomAt(f,sx,sy){const before=mapToWorld(sx,sy);MV.z=clamp(MV.z*f,1,10);const b=mapBase();MV.s=b.s0*MV.z;const after=mapToWorld(sx,sy);MV.cx+=before.x-after.x;MV.cz+=before.z-after.z;clampMap()}
+function mapZoomAt(f,sx,sy){const before=mapToWorld(sx,sy);MV.z=clamp(MV.z*f,1,10);syncMapView();const after=mapToWorld(sx,sy);MV.cx+=before.x-after.x;MV.cz+=before.z-after.z;clampMap()}
 function clampMap(){const lim=MAPX*.95;MV.cx=clamp(MV.cx,-lim,lim);MV.cz=clamp(MV.cz,-lim,lim)}
 function mapMarkers(){
   const hm=gW(0,-8);
@@ -5026,9 +5027,9 @@ function mapMarkers(){
   return list;
 }
 function drawMap(){
-  const d=Math.min(devicePixelRatio,2),b=mapBase();
+  const d=Math.min(devicePixelRatio,2),b=syncMapView();
   if(mapc.width!==Math.round(b.w*d)||mapc.height!==Math.round(b.h*d)){mapc.width=Math.round(b.w*d);mapc.height=Math.round(b.h*d)}
-  MV.s=b.s0*MV.z;MV.ox=b.ox;MV.oy=b.oy;const s=MV.s;
+  const s=MV.s;
   const c=mpx;c.setTransform(d,0,0,d,0,0);c.fillStyle="#163450";c.fillRect(0,0,b.w,b.h);
   c.save();c.translate(MV.ox,MV.oy);c.scale(s,s);c.translate(-MV.cx,-MV.cz);
   c.imageSmoothingEnabled=true;c.drawImage(mapImg,-MAPX,-MAPX,MAPX*2,MAPX*2);
@@ -6522,7 +6523,7 @@ $("pSnd").onclick=()=>{save.sound=!save.sound;if(save.sound)audioInit();syncPaus
 $("pMus").onclick=$("gMus").onclick=()=>{save.music=!save.music;if(!save.music)titleUntil=0;audioInit();musicInit();syncPause();persist()};
 const mapKey=$("mapKey");
 mapKey.onclick=()=>{mapKey.setAttribute("aria-expanded",String(mapKey.getAttribute("aria-expanded")!=="true"));show("mapPop",false)};
-function openMap(){if(state!=="DRIVE")return;mapKey.setAttribute("aria-expanded","false");setState("MAP");clearInput();audioOn(false);hudOn(false);show("map",true);show("mapPop",false);MV.z=1;MV.cx=0;MV.cz=0}
+function openMap(){if(state!=="DRIVE")return;mapKey.setAttribute("aria-expanded","false");setState("MAP");clearInput();audioOn(false);hudOn(false);show("map",true);show("mapPop",false);MV.z=1;MV.cx=0;MV.cz=0;syncMapView();if(mapImg)drawMap()}
 function closeMap(){if(state!=="MAP")return;
   // A release after reopening belongs to the old visit and must not set a waypoint.
   for(const id of mptr.keys()){if(mapc.hasPointerCapture(id))mapc.releasePointerCapture(id)}
