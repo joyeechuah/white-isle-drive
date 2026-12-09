@@ -446,7 +446,35 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #phShot .acts{justify-content:center}
 #phShot .btn{padding:12px 22px;text-decoration:none}
 #phTip{font-size:11px;color:var(--mute);text-align:center}
-body.touch #phExit kbd{display:none}
+body.touch #phExit kbd,body.touch #rpExit kbd{display:none}
+/* instant replay: minimal top badge + single compact bottom bar in landscape/desktop, >=44px touch targets */
+#replay{position:fixed;inset:0;z-index:57;pointer-events:none}
+#rpPad{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:grab}
+#rpPad:active{cursor:grabbing}
+#rpTop{position:absolute;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));display:flex;justify-content:space-between;align-items:center;gap:10px}
+#rpTop .k{font-size:11px;letter-spacing:.35em;font-weight:800;text-shadow:0 1px 4px #000}
+#rpMeta{font-size:11px;color:rgba(255,255,255,.82);letter-spacing:.16em;margin-top:2px;text-shadow:0 1px 4px #000}
+#rpExit{pointer-events:auto;min-height:44px;min-width:44px;padding:10px 16px;background:var(--panel)}
+#rpLow{position:absolute;left:0;right:0;bottom:0;padding:8px max(12px,var(--sr)) calc(10px + var(--sb)) max(12px,var(--sl));display:flex;justify-content:center;background:linear-gradient(transparent,rgba(0,0,0,.68))}
+#rpBar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;width:min(860px,100%);pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:6px 10px;backdrop-filter:blur(8px)}
+#rpBar .chip{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;flex:none;white-space:nowrap}
+#rpPlay.on{background:var(--acc);color:#140e02;border-color:var(--acc)}
+#rpScrubWrap{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+#rpScrub{flex:1;min-width:80px;min-height:44px;accent-color:var(--acc);cursor:pointer}
+#rpScrub:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#rpTime{font-family:var(--f-num);font-size:13px;letter-spacing:.04em;color:#f5f7fa;white-space:nowrap;min-width:88px;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:560px){
+  #rpBar{flex-wrap:wrap;gap:6px;padding:6px 8px}
+  #rpScrubWrap{flex:1 0 100%;order:-1}
+  #rpBar .chip{flex:1;min-width:44px;padding:0 6px;font-size:10px;letter-spacing:.08em}
+}
+@media (max-height:520px){
+  #rpTop{top:calc(6px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr))}
+  #rpLow{padding:4px max(8px,var(--sr)) calc(6px + var(--sb)) max(8px,var(--sl))}
+  #rpBar{flex-wrap:nowrap;gap:6px;padding:4px 8px}
+  #rpBar .chip{padding:0 10px;font-size:10px;letter-spacing:.1em}
+  #rpTime{min-width:78px;font-size:12px}
+}
 @media (max-height:520px){
   #phTop{top:calc(8px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr))}
   #phHint{display:none}
@@ -589,6 +617,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn pri" id="pRes">RESUME</button>
   <button class="mbtn" id="pMap">MAP &amp; GPS</button>
   <button class="mbtn" id="pPhoto">PHOTO MODE</button>
+  <button class="mbtn" id="pReplay">INSTANT REPLAY</button>
   <button class="mbtn" id="pPass">ISLAND PASSPORT</button>
   <button class="mbtn" id="pJobs">CONTRACTS</button>
   <button class="mbtn" id="pCups">CHAMPIONSHIPS</button>
@@ -710,7 +739,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <div id="result" class="ov hide"><div class="card">
   <h3 id="rType">RESULT</h3><h2 id="rTitle"></h2>
   <div id="rRows"></div>
-  <div class="acts"><button class="btn gold hide" id="rNext">NEXT ROUND</button><button class="btn" id="rOk">CONTINUE</button></div>
+  <div class="acts"><button class="btn ghost hide" id="rReplay">WATCH REPLAY</button><button class="btn gold hide" id="rNext">NEXT ROUND</button><button class="btn" id="rOk">CONTINUE</button></div>
 </div></div>
 
 <div id="photo" class="hide">
@@ -741,6 +770,26 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <img id="phImg" alt="Your photo">
     <div class="acts"><a class="btn gold" id="phDl" download>DOWNLOAD PNG</a><button class="btn ghost hide" id="phShare">SHARE</button><button class="btn ghost" id="phBack">BACK</button></div>
     <div id="phTip">If nothing downloads, right-click or press and hold the picture to save it.</div>
+  </div>
+</div>
+
+<div id="replay" class="hide" role="region" aria-label="Instant Replay">
+  <div id="rpPad"></div>
+  <div id="rpTop">
+    <div><div class="k">INSTANT REPLAY</div><div id="rpMeta">HELICOPTER &middot; 1&times;</div></div>
+    <button class="btn ghost" id="rpExit">EXIT <kbd>Esc</kbd></button>
+  </div>
+  <div id="rpLow">
+    <div id="rpBar">
+      <button class="chip on" id="rpPlay" aria-label="Play or pause replay">PAUSE</button>
+      <div id="rpScrubWrap">
+        <input type="range" id="rpScrub" min="0" max="1000" step="1" value="0" aria-label="Replay timeline">
+        <span id="rpTime">0:00.0 / 0:00.0</span>
+      </div>
+      <button class="chip" id="rpSpd" aria-label="Playback speed">1&times;</button>
+      <button class="chip" id="rpCam" aria-label="Replay camera">HELICOPTER</button>
+      <button class="chip" id="rpPhoto" aria-label="Open Photo Mode">PHOTO</button>
+    </div>
   </div>
 </div>
 
@@ -916,7 +965,7 @@ function saveWrite(snapshot=save,restoring=false){
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
-function persist(){if(tabIdle)return;if(CL){if(CL.applying)return;clChanged()}const r=saveWrite(save,false);SAVE.ok=r>0;
+function persist(){if(tabIdle||state==="REPLAY"||(typeof RPL!=="undefined"&&RPL.on))return;if(CL){if(CL.applying)return;clChanged()}const r=saveWrite(save,false);SAVE.ok=r>0;
   if(r===1&&!SAVE.liteWarned&&typeof toast==="function"){SAVE.liteWarned=true;toast("GHOST LAPS OMITTED","Browser storage is tight; progress saved without ghost laps","info")}
   if(r===0&&!saveWarned&&typeof toast==="function"){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}}
 const paintOf=id=>save.paint[id]!==undefined?save.paint[id]:carById(id).body;
@@ -1122,7 +1171,7 @@ function updateWeather(dt){
   if(rw>.01)WTH.rainT+=dt;
 }
 function applyWeather(){
-  weatherBlendWeights();
+  if(!(typeof RPL!=="undefined"&&RPL.on))weatherBlendWeights();
   const wet=clamp(WTH.wet,0,1);
   ROAD_WET_U.value=wet;
   const r=lerp(.94,.28,wet),ei=lerp(.06,.95,wet);
@@ -1150,7 +1199,7 @@ function applyDayNight(){
   hemi.intensity=lerp(a.hi,b.hi,t)*(w0+w1*1.12+w2*.95+w3*1.08);mixKey("hs",a,b,t,hemi.color);mixKey("hg",a,b,t,hemi.groundColor);
   mixKey("fog",a,b,t,scene.fog.color);
   night=smooth(.04,-.12,e);
-  if(!photoLook)worldNight=night; // Camera filters affect the photograph only; weather never alters astronomical worldNight.
+  if(!photoLook&&!(typeof RPL!=="undefined"&&RPL.on))worldNight=night; // Camera filters and replay scrubbing never alter astronomical worldNight.
   lampFactor=Math.max(night,w2*.50+w3*.40);
   scene.fog.near=lerp(w0*260+w1*180+w2*110+w3*55,w0*140+w1*115+w2*80+w3*45,night);
   scene.fog.far=lerp(w0*1700+w1*1150+w2*780+w3*420,w0*900+w1*700+w2*500+w3*320,night);
@@ -3944,6 +3993,9 @@ function pollPad(){
   else if(state==="LOAD"){if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
   else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}}
   // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back. Other buttons work when preview is closed
+  else if(state==="REPLAY"){
+    if(hit(1))replayExit();else if(hit(0))replayTogglePlay();else if(hit(3))replayCamNext(1);else if(hit(2))photoEnter();
+    else if(hit(4))replaySpeedNext(-1);else if(hit(5))replaySpeedNext(1)}
   else if(state==="PHOTO"){
     const shotOpen=!$("phShot").classList.contains("hide");
     if(hit(1)){if(shotOpen)photoShotClose();else photoExit()}
@@ -4304,7 +4356,8 @@ const TCOLS=[0xe8e8e6,0xbfc3c8,0x2d2f33,0x7a1f1f,0x2b4a7a,0xd9cfb8,0x5d6b4a,0xa0
 function initTraffic(){
   TEDGES=EDGES.filter(e=>e.type!=="drive"&&e.len>24);let c=0;TEDGE_CUM=TEDGES.map(e=>c+=e.len);
   const n=isTouch?22:34;
-  for(let i=0;i<n;i++){const c=buildTrafficCar(TCOLS[i%TCOLS.length],i%3===0?"hatch":"sedan");c.G.visible=false;scene.add(c.G);TRAFFIC.push({c,e:null,lost:true,dir:1,s:0,lane:0,off:0,offCur:0,base:0,v:0,stopT:0,hitT:0,waitT:0,passT:0,pa:null,wx:1e6,wz:1e6,yaw:0})}
+  for(let i=0;i<n;i++){const c=buildTrafficCar(TCOLS[i%TCOLS.length],i%3===0?"hatch":"sedan");c.G.visible=false;scene.add(c.G);TRAFFIC.push({c,e:null,lost:true,dir:1,s:0,lane:0,off:0,offCur:0,base:0,v:0,stopT:0,hitT:0,waitT:0,passT:0,pa:null,wx:1e6,wz:1e6,yaw:0,rplGen:0})}
+  replayAlloc();
 }
 function pickEdge(){const r=Math.random()*TEDGE_CUM[TEDGE_CUM.length-1];let i=0;while(TEDGE_CUM[i]<r)i++;return TEDGES[i]}
 function setLane(t){const ln=RT[t.e.type].lanes;t.lane=Math.min(t.lane,ln.length-1);t.off=ln[t.lane]*SIDE();t.offCur=t.off;t.passT=0;t.waitT=0;t.base=RT[t.e.type].spd*(.85+Math.random()*.3)}
@@ -4328,7 +4381,7 @@ function spawnTraffic(t,dmin,dmax,avoidView){
     let dir=Math.random()<.5?1:-1;if(oncoming(e,dir)){dir=-dir;if(oncoming(e,dir))continue}
     // never on top of another car
     if(TRAFFIC.some(o=>o!==t&&o.e&&Math.abs(o.wx-p.x)<14&&Math.abs(o.wz-p.z)<14))continue;
-    t.e=e;t.lost=false;t.s=s;t.dir=dir;t.lane=Math.floor(Math.random()*2);setLane(t);t.v=t.base;t.stopT=0;t.pa=null;
+    t.e=e;t.lost=false;t.s=s;t.dir=dir;t.lane=Math.floor(Math.random()*2);setLane(t);t.v=t.base;t.stopT=0;t.pa=null;t.rplGen=((t.rplGen||0)%255)+1;
     t.damage=t.damageT=0;showDamageSmoke(t.c,0);
     // where it stands now and which way it faces, so a car placed next in the same frame sees it, and nothing reads
     // its old heading at its new place
@@ -4613,6 +4666,7 @@ const medalOf=(t,G)=>hund(t)<=hund(G.gold)?0:hund(t)<=hund(G.silver)?1:hund(t)<=
 // the ghost of the record standing now: one kept from a record since beaten (or replaced from the cloud) isn't raced
 function ghostFor(E){const g=save.ghost&&save.ghost[E.id],r=save.rec[E.id];return g&&(!(r>0)||Math.abs(g.t-r)<.005)?g:null}
 function startEvent(E,cup){
+  clearResRivals();replayReset();
   locked=true;
   P.damage=P.damageT=0;repairWarnLevel=0;
   const R=E.route,me=curCar(),idx=CARS.indexOf(me);
@@ -4783,12 +4837,17 @@ function finishEvent(tx){
   ev.phase="finish";ev.fin={t,pos,title,rows,T:0,next:cupRows&&cupRows.next};locked=true;
   $("count").textContent="FINISH";$("count").classList.remove("hide");beep(990);
 }
+/** @type {any[]} */
+let resRivals=[];
+function clearResRivals(){resRivals.forEach(m=>{if(m&&m.G)m.G.visible=false});resRivals.length=0}
 function showResult(){
   const f=ev.fin;
   $("rType").textContent=ev.E.name.toUpperCase();$("rTitle").textContent=f.title;
   $("rRows").innerHTML=f.rows.map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+  // Keep race rival models alive (hidden) until the results card closes so WATCH REPLAY displays them.
+  resRivals=ev&&ev.ai?ev.ai.map(a=>a.m):[];
   // in a championship with a round to go, NEXT ROUND opens it
-  resNext=f.next||null;show("rNext",!!resNext);
+  resNext=f.next||null;show("rNext",!!resNext);show("rReplay",replayBounds().dur>=1);
   endEvent();P.vx=P.vz=0;P.r=0;autoHold=true;setState("RESULT");audioOn(false);$("result").classList.remove("hide");
 }
 let resNext=null;
@@ -5336,6 +5395,7 @@ function musicWant(){
   const cruise=cruiseSong();
   if(state==="EXIT")return [cruise,.8];
   const road=ev?"race":cruise;
+  if(state==="REPLAY")return [road,.6];
   if(state==="PAUSE"||state==="MAP"||state==="INTRO"||state==="RESULT")return [road,.5];
   return [road,1];
 }
@@ -5446,19 +5506,21 @@ function photoGridSet(on){
 function photoTrafficSet(on){
   PH.traffic=!!on;
   if(PH.saved&&PH.saved.traffic){TRAFFIC.forEach((t,i)=>{if(t.c&&t.c.G)t.c.G.visible=PH.traffic?PH.saved.traffic[i]:false})}
+  if(PH.saved&&PH.saved.rivals){RPL.rivals.forEach((m,i)=>{if(m&&m.G)m.G.visible=PH.traffic?PH.saved.rivals[i]:false})}
   const b=$("phTraffic");if(b){b.textContent="TRAFFIC: "+(PH.traffic?"ON":"OFF");b.classList.toggle("on",PH.traffic);b.setAttribute("aria-pressed",String(PH.traffic))}
 }
-function photoReset(){if(!pc)return;PH.yaw=P.h+Math.PI*.82;PH.pitch=.22;PH.dist=7.2*(pc.shape==="suv"?1.15:1);PH.fov=50;PH.roll=0;phSync();if(PH.on)photoFrame(0)}
+function photoReset(){if(!pc)return;const h=RPL.on?RPL.curSample.h:P.h;PH.yaw=h+Math.PI*.82;PH.pitch=.22;PH.dist=7.2*(pc.shape==="suv"?1.15:1);PH.fov=50;PH.roll=0;phSync();if(PH.on)photoFrame(0)}
 function photoEnter(){
-  if(PH.on||!pc||(state!=="DRIVE"&&state!=="PAUSE"))return false;
+  if(PH.on||!pc||(state!=="DRIVE"&&state!=="PAUSE"&&state!=="REPLAY"))return false;
   PH.prev=state;
   PH.saved={pos:camera.position.clone(),q:camera.quaternion.clone(),up:camera.up.clone(),fov:camera.fov,
     inside:pc.inside.visible,glass:pc.glass.visible,shell:pc.shell.visible,
     frontY:pc.front.map(f=>f.rotation.y),steerZ:pc.steerWheel.rotation.z,
     traffic:TRAFFIC.map(t=>!!(t.c&&t.c.G&&t.c.G.visible)),
+    rivals:RPL.rivals.map(m=>!!(m&&m.G&&m.G.visible)),
     head:headLight?headLight.intensity:0,fill:fillLight?fillLight.intensity:0,tail:pc.tailM.color.clone()};
   clearInput();
-  if(PH.prev==="PAUSE")show("pause",false);else audioOn(false);
+  if(PH.prev==="PAUSE")show("pause",false);else if(PH.prev==="REPLAY"){RPL.playing=false;show("replay",false)}else audioOn(false);
   setState("PHOTO");hudOn(false);show("photo",true);show("phShot",false);$("phMsg").classList.add("hide");
   pc.inside.visible=false;pc.glass.visible=true;pc.shell.visible=true;
   // start from where the camera is, so nothing jumps
@@ -5480,9 +5542,15 @@ function photoExit(){
   pc.inside.visible=S.inside;pc.glass.visible=S.glass;pc.shell.visible=S.shell;
   pc.front.forEach((f,i)=>{f.rotation.y=S.frontY[i]});pc.steerWheel.rotation.z=S.steerZ;
   TRAFFIC.forEach((t,i)=>{if(t.c&&t.c.G)t.c.G.visible=S.traffic[i]});
+  if(S.rivals)RPL.rivals.forEach((m,i)=>{if(m&&m.G)m.G.visible=S.rivals[i]});
   if(headLight){headLight.intensity=S.head;fillLight.intensity=S.fill}pc.tailM.color.copy(S.tail);   // copied, not set from hex: setHex converts from sRGB again, so each trip darkened it
   applyDayNight();updateLampLights();
-  clearInput();hudOn(true);
+  clearInput();
+  if(PH.prev==="REPLAY"){
+    setState("REPLAY");replayApplyAt(RPL.playT,0);replaySyncUI();show("replay",true);
+    return;
+  }
+  hudOn(true);
   if(PH.prev==="PAUSE"){setState("PAUSE");show("pause",true)}else{setState("DRIVE");audioOn(true)}
 }
 // once a frame while open: keys and controller orbit/roll/zoom the camera, which stays above the ground and within reach of the car
@@ -5576,6 +5644,319 @@ $("phDl").addEventListener("click",e=>{const s=PH.shot;if(!s||!phSaver)return;e.
     phMsg(c==="rate_limited"?"A save is already waiting for your answer.":"Couldn't save the photo here. Right-click or press and hold the picture to save it.","bad")})});
 $("phShare").onclick=()=>{const s=PH.shot;if(!s)return;
   navigator.share({files:[new File([s.blob],s.name,{type:"image/png"})],title:"White Isle Drive"}).catch(err=>{if(!err||err.name!=="AbortError")phMsg("Couldn't share: "+((err&&err.message)||"not allowed here")+". Use DOWNLOAD PNG instead.","bad")})};
+
+/* ================================================================ INSTANT REPLAY (Milestone D, PR 1)
+   Pre-allocated 45 s @ 20 Hz typed-array ring buffer (player, traffic with presence/spawn-gen byte,
+   race rivals, weather & time of day), playback director UI, Replay <-> Photo Mode handoff, and
+   exact world-state restoration on exit. Session-only (zero save fields; persist() held in REPLAY). */
+const RPL_HZ=20,RPL_DT=1/RPL_HZ,RPL_CAP=900,RPL_P_STRIDE=14,RPL_E_STRIDE=6,RPL_A_STRIDE=5,RPL_MAX_AI=3;
+const RPL_SPEEDS=[.25,.5,1,2];
+const RPL_CAMS=["HELICOPTER","LOW WHEEL","HOOD","FREE ORBIT"];
+const RPL={
+  on:false,prev:null,playing:true,speedIdx:2,camIdx:0,playT:0,
+  cap:RPL_CAP,head:0,len:0,acc:0,clock:0,trN:0,
+  t:/** @type {Float64Array|null} */ (null),
+  p:/** @type {Float32Array|null} */ (null),
+  env:/** @type {Float32Array|null} */ (null),
+  tr:/** @type {Float32Array|null} */ (null),
+  trGen:/** @type {Uint8Array|null} */ (null),
+  ai:/** @type {Float32Array|null} */ (null),
+  aiGen:/** @type {Uint8Array|null} */ (null),
+  saved:/** @type {any} */ (null),
+  rivals:/** @type {any[]} */ ([]),
+  orbitYaw:.6,orbitPitch:.26,orbitDist:7.5,ptr:new Map(),pinch:null,last:null,
+  curSample:{x:0,y:0,z:0,vx:0,vz:0,h:0,pitch:0,roll:0,steer:0,vF:0,brake:0,gear:0,slip:0,damage:0}
+};
+const rplV1=new V3(),rplV2=new V3(),rplCamPos=new V3(),rplCamLook=new V3();
+function replayAlloc(){
+  if(RPL.t)return;
+  const N=Math.max(1,TRAFFIC.length);
+  RPL.trN=N;
+  RPL.t=new Float64Array(RPL_CAP);
+  RPL.p=new Float32Array(RPL_CAP*RPL_P_STRIDE);
+  RPL.env=new Float32Array(RPL_CAP*RPL_E_STRIDE);
+  RPL.tr=new Float32Array(RPL_CAP*N*RPL_A_STRIDE);
+  RPL.trGen=new Uint8Array(RPL_CAP*N);
+  RPL.ai=new Float32Array(RPL_CAP*RPL_MAX_AI*RPL_A_STRIDE);
+  RPL.aiGen=new Uint8Array(RPL_CAP*RPL_MAX_AI);
+}
+function replayReset(){RPL.head=0;RPL.len=0;RPL.acc=0;RPL.clock=0}
+function replayBounds(){
+  if(RPL.len<2||!RPL.t)return{first:0,last:0,t0:0,t1:0,dur:0};
+  const first=(RPL.head-RPL.len+RPL.cap)%RPL.cap,last=(RPL.head-1+RPL.cap)%RPL.cap;
+  const t0=RPL.t[first],t1=RPL.t[last];
+  return{first,last,t0,t1,dur:Math.max(0,t1-t0)};
+}
+function replayWriteSample(){
+  if(!RPL.t||!pc)return;
+  const idx=RPL.head,N=RPL.trN;
+  RPL.t[idx]=RPL.clock;
+  const fx=Math.sin(P.h),fz=Math.cos(P.h),vF=P.vx*fx+P.vz*fz,vS=P.vx*-fz+P.vz*fx;
+  const kph=Math.abs(vF)*3.6,gi=gearInfo(kph,curCar().top,vF<-.5);
+  const gear=gi.g==="R"?-1:gi.n,brake=(kB()||P.aBrk)&&vF>.5?1:0;
+  const slip=Math.abs(vS)+(kB()&&vF>12?4:0)+(kH()&&Math.abs(vF)>8?5:0);
+  const po=idx*RPL_P_STRIDE,pp=RPL.p;
+  pp[po]=pc.G.position.x;pp[po+1]=pc.G.position.y;pp[po+2]=pc.G.position.z;
+  pp[po+3]=P.vx;pp[po+4]=P.vz;pp[po+5]=P.h;pp[po+6]=P.pitch;pp[po+7]=P.roll;
+  pp[po+8]=P.steer;pp[po+9]=vF;pp[po+10]=brake;pp[po+11]=gear;pp[po+12]=slip;pp[po+13]=P.damage||0;
+  const eo=idx*RPL_E_STRIDE,pe=RPL.env;
+  pe[eo]=save.tod;pe[eo+1]=WTH.w[0];pe[eo+2]=WTH.w[1];pe[eo+3]=WTH.w[2];pe[eo+4]=WTH.w[3];pe[eo+5]=WTH.wet;
+  const trBase=idx*N,tr=RPL.tr,tg=RPL.trGen;
+  for(let k=0;k<N;k++){
+    const t=TRAFFIC[k],gOff=trBase+k;
+    if(!t||!t.e||!t.c||!t.c.G||!t.c.G.visible){tg[gOff]=0;continue}
+    tg[gOff]=t.rplGen||1;
+    const o=gOff*RPL_A_STRIDE,gp=t.c.G.position;
+    tr[o]=gp.x;tr[o+1]=gp.y;tr[o+2]=gp.z;tr[o+3]=t.yaw;tr[o+4]=t.v;
+  }
+  const aiBase=idx*RPL_MAX_AI,ai=RPL.ai,ag=RPL.aiGen;
+  for(let k=0;k<RPL_MAX_AI;k++){
+    const a=ev&&ev.ai&&ev.ai[k],gOff=aiBase+k;
+    if(!a||!a.m||!a.m.G||!a.m.G.visible){ag[gOff]=0;continue}
+    ag[gOff]=1;
+    const o=gOff*RPL_A_STRIDE,gp=a.m.G.position;
+    ai[o]=gp.x;ai[o+1]=gp.y;ai[o+2]=gp.z;ai[o+3]=a.yaw;ai[o+4]=a.v;
+  }
+  RPL.head=(idx+1)%RPL.cap;
+  if(RPL.len<RPL.cap)RPL.len++;
+}
+function replayRecord(dt){
+  if(state!=="DRIVE"||!RPL.t||!pc||!(dt>0))return;
+  if(RPL.len===0){RPL.acc=0;replayWriteSample();return}
+  RPL.acc=Math.min(RPL.acc+dt,RPL_DT*2);
+  while(RPL.acc>=RPL_DT){RPL.acc-=RPL_DT;RPL.clock+=RPL_DT;replayWriteSample()}
+}
+function replayIdxAt(T){
+  const b=replayBounds();
+  if(RPL.len<2)return{i0:b.first,i1:b.first,u:0,dtSeg:0};
+  const ct=clamp(T,b.t0,b.t1);
+  let lo=0,hi=RPL.len-1;
+  while(hi-lo>1){
+    const mid=(lo+hi)>>1,mi=(b.first+mid)%RPL.cap;
+    if(RPL.t[mi]<=ct)lo=mid;else hi=mid;
+  }
+  const i0=(b.first+lo)%RPL.cap,i1=(b.first+hi)%RPL.cap;
+  const t0=RPL.t[i0],t1=RPL.t[i1],dtSeg=Math.max(0,t1-t0);
+  const u=dtSeg>1e-6?clamp((ct-t0)/dtSeg,0,1):0;
+  return{i0,i1,u,dtSeg};
+}
+function replayApplyActors(list,buf,gen,strideN,i0,i1,u,playDt,isTraffic){
+  for(let k=0;k<strideN;k++){
+    const item=list[k];if(!item)continue;
+    const m=isTraffic?item.c:item;if(!m||!m.G)continue;
+    const g0=gen[i0*strideN+k],g1=gen[i1*strideN+k];
+    if(g0===0&&g1===0){m.G.visible=false;continue}
+    let x,y,z,yaw,v;
+    if(g0!==g1){
+      // Never interpolate across a despawn or respawn teleport discontinuity
+      const use0=u<.5;
+      if((use0?g0:g1)===0){m.G.visible=false;continue}
+      const o=((use0?i0:i1)*strideN+k)*RPL_A_STRIDE;
+      x=buf[o];y=buf[o+1];z=buf[o+2];yaw=buf[o+3];v=buf[o+4];
+    }else{
+      const o0=(i0*strideN+k)*RPL_A_STRIDE,o1=(i1*strideN+k)*RPL_A_STRIDE;
+      x=lerp(buf[o0],buf[o1],u);y=lerp(buf[o0+1],buf[o1+1],u);z=lerp(buf[o0+2],buf[o1+2],u);
+      yaw=buf[o0+3]+wrapA(buf[o1+3]-buf[o0+3])*u;v=lerp(buf[o0+4],buf[o1+4],u);
+    }
+    const sx=Math.sin(yaw),sz=Math.cos(yaw);
+    const yF=surfH(x+sx*1.3,z+sz*1.3),yB=surfH(x-sx*1.3,z-sz*1.3);
+    m.G.visible=true;
+    m.G.position.set(x,Math.max(y,(yF+yB)/2+YO),z);
+    m.G.rotation.set(-Math.atan(clamp((yF-yB)/2.6,-.25,.25)),yaw,0,"YXZ");
+    if(playDt&&m.wheels)for(const w of m.wheels)w.rotation.x=(w.rotation.x+v*playDt/.36)%TAU;
+  }
+}
+function replayApplyAt(T,playDt){
+  if(!RPL.t||!pc||RPL.len<2)return;
+  const{i0,i1,u,dtSeg}=replayIdxAt(T);
+  const pp=RPL.p,o0=i0*RPL_P_STRIDE,o1=i1*RPL_P_STRIDE;
+  // Cubic Hermite interpolation for player (x, z) using stored velocities (vx, vz)
+  const u2=u*u,u3=u2*u,h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;
+  const x=h00*pp[o0]+h10*pp[o0+3]*dtSeg+h01*pp[o1]+h11*pp[o1+3]*dtSeg;
+  const z=h00*pp[o0+2]+h10*pp[o0+4]*dtSeg+h01*pp[o1+2]+h11*pp[o1+4]*dtSeg;
+  const y=Math.max(lerp(pp[o0+1],pp[o1+1],u),surfH(x,z)+rideH(pc));
+  const vx=lerp(pp[o0+3],pp[o1+3],u),vz=lerp(pp[o0+4],pp[o1+4],u);
+  const h=pp[o0+5]+wrapA(pp[o1+5]-pp[o0+5])*u;
+  const pitch=lerp(pp[o0+6],pp[o1+6],u),roll=lerp(pp[o0+7],pp[o1+7],u);
+  const steer=lerp(pp[o0+8],pp[o1+8],u),vF=lerp(pp[o0+9],pp[o1+9],u);
+  const brake=lerp(pp[o0+10],pp[o1+10],u),gear=pp[o0+11]; // gear snapped to sample, never blended
+  const slip=lerp(pp[o0+12],pp[o1+12],u),damage=lerp(pp[o0+13],pp[o1+13],u);
+  const cs=RPL.curSample;
+  cs.x=x;cs.y=y;cs.z=z;cs.vx=vx;cs.vz=vz;cs.h=h;cs.pitch=pitch;cs.roll=roll;
+  cs.steer=steer;cs.vF=vF;cs.brake=brake;cs.gear=gear;cs.slip=slip;cs.damage=damage;
+  // Weather & Time of Day playback (without mutating worldNight or triggering persist)
+  const pe=RPL.env,eo0=i0*RPL_E_STRIDE,eo1=i1*RPL_E_STRIDE;
+  let td=pe[eo1]-pe[eo0];if(td>12)td-=24;else if(td<-12)td+=24;
+  save.tod=((pe[eo0]+td*u)%24+24)%24;
+  let ws=0;for(let k=0;k<4;k++){WTH.w[k]=lerp(pe[eo0+1+k],pe[eo1+1+k],u);ws+=WTH.w[k]}
+  if(ws>0)for(let k=0;k<4;k++)WTH.w[k]/=ws;
+  WTH.wet=clamp(lerp(pe[eo0+5],pe[eo1+5],u),0,1);
+  applyWeather();applyDayNight();updateLampLights();
+  // Pose player car mesh, steering, wheel spin & lighting
+  pc.inside.visible=false;pc.glass.visible=true;pc.shell.visible=true;
+  pc.G.position.set(x,y,z);pc.G.rotation.set(pitch,h,roll,"YXZ");pc.G.updateMatrixWorld(true);
+  const dAng=-steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));
+  pc.front.forEach(f=>{f.rotation.y=dAng});pc.steerWheel.rotation.z=steer*1.65;
+  const om=Math.abs(vF)/pc.wr;if(om>21)pc.blurOn=true;else if(om<15)pc.blurOn=false;
+  const bl=!!pc.blurOn;
+  pc.wheels.forEach(w=>{
+    if(playDt)w.rotation.x=(w.rotation.x+vF*playDt/pc.wr)%TAU;
+    if(w.userData.blur&&w.userData.blur.visible!==bl){w.userData.blur.visible=bl;w.userData.spokes.forEach(s=>s.visible=!bl)}
+  });
+  showDamageSmoke(pc,damage,Math.abs(playDt));
+  pc.tailM.color.setHex(brake>.3?0xff3018:lampFactor>.3?0xd01800:0x9a0e00);
+  if(headLight){headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9}
+  // Pose recorded traffic & race rivals
+  replayApplyActors(TRAFFIC,RPL.tr,RPL.trGen,RPL.trN,i0,i1,u,playDt,true);
+  if(RPL.rivals.length)replayApplyActors(RPL.rivals,RPL.ai,RPL.aiGen,RPL_MAX_AI,i0,i1,u,playDt,false);
+  replayCamApply(Math.abs(playDt));
+}
+function replayCamApply(dt){
+  const cs=RPL.curSample,fx=Math.sin(cs.h),fz=Math.cos(cs.h),rx=fz,rz=-fx;
+  const k=dt>0?1-Math.exp(-dt*7):1;
+  camera.up.set(0,1,0);
+  if(RPL.camIdx===0){
+    // HELICOPTER
+    const tx=cs.x-fx*18+rx*11,tz=cs.z-fz*18+rz*11;
+    const ty=Math.max(cs.y+15,camFloor(tx,tz,pc.G.position)+4);
+    rplV1.set(tx,ty,tz);rplV2.set(cs.x+fx*4,cs.y+1,cs.z+fz*4);
+    if(k===1){rplCamPos.copy(rplV1);rplCamLook.copy(rplV2)}else{rplCamPos.lerp(rplV1,k);rplCamLook.lerp(rplV2,k)}
+    camera.position.copy(rplCamPos);camera.lookAt(rplCamLook);camera.fov=48;
+  }else if(RPL.camIdx===1){
+    // LOW WHEEL
+    const tx=cs.x+rx*2.3+fx*2.9,tz=cs.z+rz*2.3+fz*2.9;
+    const ty=Math.max(cs.y+.48,Math.max(meshH(tx,tz),surfH(tx,tz))+.35);
+    camera.position.set(tx,ty,tz);camera.lookAt(cs.x+rx*.3,cs.y+.65,cs.z+rz*.3);camera.fov=52;
+  }else if(RPL.camIdx===2){
+    // HOOD
+    rplV1.set(0,1.08,pc.front_z*.22);rplV2.set(0,.95,40);
+    pc.G.localToWorld(rplV1);pc.G.localToWorld(rplV2);
+    camera.position.copy(rplV1);camera.lookAt(rplV2);camera.fov=64;
+  }else{
+    // FREE ORBIT
+    const cp=Math.cos(RPL.orbitPitch),ox=cs.x+Math.sin(RPL.orbitYaw)*cp*RPL.orbitDist,oz=cs.z+Math.cos(RPL.orbitYaw)*cp*RPL.orbitDist;
+    const oy=Math.max(cs.y+.9+Math.sin(RPL.orbitPitch)*RPL.orbitDist,Math.max(meshH(ox,oz),surfH(ox,oz))+.4);
+    camera.position.set(ox,oy,oz);camera.lookAt(cs.x,cs.y+.9,cs.z);camera.fov=52;
+  }
+  camera.updateProjectionMatrix();
+}
+function fmtRpl(s){const a=Math.max(0,s),m=Math.floor(a/60),r=a-m*60;return m+":"+(r<10?"0":"")+r.toFixed(1)}
+function replaySyncUI(){
+  const b=replayBounds(),rel=clamp(RPL.playT-b.t0,0,b.dur);
+  const spd=RPL_SPEEDS[RPL.speedIdx],cam=RPL_CAMS[RPL.camIdx];
+  $("rpPlay").textContent=RPL.playing?"PAUSE":"PLAY";
+  $("rpPlay").classList.toggle("on",RPL.playing);
+  $("rpSpd").textContent=spd+"×";
+  $("rpCam").textContent=cam;
+  $("rpMeta").textContent=cam+" · "+spd+"×";
+  $("rpScrub").value=String(b.dur>0?Math.round(rel/b.dur*1000):0);
+  $("rpTime").textContent=fmtRpl(rel)+" / "+fmtRpl(b.dur);
+}
+function replayTogglePlay(){if(!RPL.on)return;RPL.playing=!RPL.playing;if(RPL.playing){const b=replayBounds();if(RPL.playT>=b.t1-.01)RPL.playT=b.t0}replaySyncUI()}
+function replaySpeedNext(dir=1){if(!RPL.on)return;RPL.speedIdx=(RPL.speedIdx+dir+RPL_SPEEDS.length)%RPL_SPEEDS.length;replaySyncUI()}
+function replayCamNext(dir=1){if(!RPL.on)return;RPL.camIdx=(RPL.camIdx+dir+RPL_CAMS.length)%RPL_CAMS.length;replayCamApply(0);replaySyncUI()}
+function replaySeek(frac){
+  if(!RPL.on)return;
+  const b=replayBounds(),nextT=b.t0+clamp(frac,0,1)*b.dur,delta=nextT-RPL.playT;
+  RPL.playT=nextT;replayApplyAt(RPL.playT,delta);replaySyncUI();
+}
+function replayEnter(fromState){
+  if(RPL.on||!pc)return false;
+  const b=replayBounds();if(RPL.len<2||b.dur<=0)return false;
+  RPL.prev=fromState||state;
+  RPL.rivals=ev&&ev.ai&&ev.ai.length?ev.ai.map(a=>a.m):resRivals.slice();
+  RPL.saved={
+    P:Object.assign({},P),
+    pc:{inside:pc.inside.visible,glass:pc.glass.visible,shell:pc.shell.visible,
+      pos:pc.G.position.clone(),rot:pc.G.rotation.clone(),
+      frontY:pc.front.map(f=>f.rotation.y),steerZ:pc.steerWheel.rotation.z,
+      wheelX:pc.wheels.map(w=>w.rotation.x),blurOn:!!pc.blurOn,
+      head:headLight?headLight.intensity:0,fill:fillLight?fillLight.intensity:0,tail:pc.tailM.color.clone()},
+    traffic:TRAFFIC.map(t=>({vis:!!(t.c&&t.c.G&&t.c.G.visible),pos:t.c&&t.c.G?t.c.G.position.clone():null,
+      rot:t.c&&t.c.G?t.c.G.rotation.clone():null,wheelX:t.c&&t.c.wheels?t.c.wheels.map(w=>w.rotation.x):null})),
+    rivals:RPL.rivals.map(m=>({vis:!!(m&&m.G&&m.G.visible),pos:m&&m.G?m.G.position.clone():null,
+      rot:m&&m.G?m.G.rotation.clone():null,wheelX:m&&m.wheels?m.wheels.map(w=>w.rotation.x):null})),
+    wth:{cur:WTH.cur,next:WTH.next,t:WTH.t,dur:WTH.dur,hold:WTH.hold,w:WTH.w.slice(),wet:WTH.wet,rainT:WTH.rainT},
+    tod:save.tod,skyClock,fishT,worldNight,
+    cam:{camMode,camYaw,camP:camP.clone(),camL:camL.clone(),camOff:camOff.clone(),camLOff:camLOff.clone(),camPSet:camPSet.clone(),
+      camBoom,lookingBehind,pos:camera.position.clone(),q:camera.quaternion.clone(),up:camera.up.clone(),fov:camera.fov}
+  };
+  clearInput();show("pause",false);show("result",false);hudOn(false);audioOn(false);
+  RPL.on=true;RPL.playing=true;RPL.speedIdx=2;RPL.camIdx=0;RPL.playT=b.t0;
+  RPL.orbitYaw=P.h+Math.PI*.75;RPL.orbitPitch=.26;RPL.orbitDist=7.5;RPL.ptr.clear();RPL.pinch=null;RPL.last=null;
+  setState("REPLAY");show("replay",true);CAR_ENV.dirty=true;
+  replayApplyAt(RPL.playT,0);replaySyncUI();
+  return true;
+}
+function replayExit(){
+  if(!RPL.on)return;
+  if(PH.on)photoExit();
+  RPL.on=false;RPL.playing=false;RPL.ptr.clear();RPL.pinch=null;RPL.last=null;
+  show("replay",false);
+  const S=RPL.saved;RPL.saved=null;
+  if(S){
+    Object.assign(P,S.P);
+    pc.inside.visible=S.pc.inside;pc.glass.visible=S.pc.glass;pc.shell.visible=S.pc.shell;
+    pc.G.position.copy(S.pc.pos);pc.G.rotation.copy(S.pc.rot);
+    pc.front.forEach((f,i)=>{f.rotation.y=S.pc.frontY[i]});pc.steerWheel.rotation.z=S.pc.steerZ;
+    pc.blurOn=S.pc.blurOn;
+    pc.wheels.forEach((w,i)=>{w.rotation.x=S.pc.wheelX[i];if(w.userData.blur){w.userData.blur.visible=S.pc.blurOn;w.userData.spokes.forEach(s=>s.visible=!S.pc.blurOn)}});
+    if(headLight){headLight.intensity=S.pc.head;fillLight.intensity=S.pc.fill}pc.tailM.color.copy(S.pc.tail);
+    showDamageSmoke(pc,P.damage||0,0);
+    TRAFFIC.forEach((t,i)=>{const q=S.traffic[i];if(!q||!t.c||!t.c.G)return;t.c.G.visible=q.vis;if(q.pos)t.c.G.position.copy(q.pos);if(q.rot)t.c.G.rotation.copy(q.rot);if(q.wheelX&&t.c.wheels)t.c.wheels.forEach((w,j)=>{w.rotation.x=q.wheelX[j]})});
+    RPL.rivals.forEach((m,i)=>{const q=S.rivals[i];if(!q||!m||!m.G)return;m.G.visible=q.vis;if(q.pos)m.G.position.copy(q.pos);if(q.rot)m.G.rotation.copy(q.rot);if(q.wheelX&&m.wheels)m.wheels.forEach((w,j)=>{w.rotation.x=q.wheelX[j]})});
+    WTH.cur=S.wth.cur;WTH.next=S.wth.next;WTH.t=S.wth.t;WTH.dur=S.wth.dur;WTH.hold=S.wth.hold;
+    for(let k=0;k<4;k++)WTH.w[k]=S.wth.w[k];
+    WTH.wet=S.wth.wet;WTH.rainT=S.wth.rainT;
+    save.tod=S.tod;skyClock=S.skyClock;fishT=S.fishT;worldNight=S.worldNight;
+    camMode=S.cam.camMode;camYaw=S.cam.camYaw;camP.copy(S.cam.camP);camL.copy(S.cam.camL);
+    camOff.copy(S.cam.camOff);camLOff.copy(S.cam.camLOff);camPSet.copy(S.cam.camPSet);
+    camBoom=S.cam.camBoom;lookingBehind=S.cam.lookingBehind;
+    camera.up.copy(S.cam.up);camera.position.copy(S.cam.pos);camera.quaternion.copy(S.cam.q);camera.fov=S.cam.fov;
+    fitZoom();camera.updateProjectionMatrix();
+  }
+  RPL.rivals=[];
+  CAR_ENV.dirty=true;applyWeather();applyDayNight();updateLampLights();
+  clearInput();hudOn(true);
+  if(RPL.prev==="PAUSE"){setState("PAUSE");syncPause();show("pause",true)}
+  else if(RPL.prev==="RESULT"){setState("RESULT");show("result",true)}
+  else{setState("DRIVE");audioOn(true)}
+}
+function replayFrame(dt){
+  if(!RPL.on||!pc)return;
+  const b=replayBounds();
+  let playDt=0;
+  if(RPL.playing&&b.dur>0){
+    playDt=dt*RPL_SPEEDS[RPL.speedIdx];
+    RPL.playT+=playDt;
+    if(RPL.playT>=b.t1){RPL.playT=b.t1;RPL.playing=false}
+  }
+  replayApplyAt(RPL.playT,playDt);
+  replaySyncUI();
+}
+// Replay FREE ORBIT pointer controls (attached once on #rpPad, zero listener churn)
+const rpPad=$("rpPad");
+function rpPinchStart(){const it=[...RPL.ptr.entries()];if(it.length<2){RPL.pinch=null;return}const[[ia,a],[ib,b]]=it;RPL.pinch={ia,ib,d:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),dist:RPL.orbitDist}}
+rpPad.addEventListener("pointerdown",e=>{if(!RPL.on||e.button!==0)return;try{rpPad.setPointerCapture(e.pointerId)}catch(_){}RPL.ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(RPL.ptr.size===1)RPL.last={id:e.pointerId,x:e.clientX,y:e.clientY};else if(!RPL.pinch)rpPinchStart()});
+rpPad.addEventListener("pointermove",e=>{if(!RPL.on||!RPL.ptr.has(e.pointerId))return;RPL.ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(RPL.camIdx!==3)return;
+  if(RPL.pinch){const a=RPL.ptr.get(RPL.pinch.ia),b=RPL.ptr.get(RPL.pinch.ib);if(a&&b){RPL.orbitDist=clamp(RPL.pinch.dist*RPL.pinch.d/Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),PH_D[0],PH_D[1]);replayCamApply(0)}return}
+  if(RPL.last&&RPL.last.id===e.pointerId){const dx=e.clientX-RPL.last.x,dy=e.clientY-RPL.last.y;RPL.last.x=e.clientX;RPL.last.y=e.clientY;
+    RPL.orbitYaw-=dx*.0065;RPL.orbitPitch=clamp(RPL.orbitPitch+dy*.0055,PH_P[0],PH_P[1]);replayCamApply(0)}});
+const rpUp=e=>{if(!RPL.ptr.has(e.pointerId))return;RPL.ptr.delete(e.pointerId);
+  if(RPL.pinch&&(e.pointerId===RPL.pinch.ia||e.pointerId===RPL.pinch.ib))rpPinchStart();
+  if(RPL.ptr.size===1){const[[id,r]]=[...RPL.ptr.entries()];RPL.last={id,x:r.x,y:r.y}}else if(!RPL.ptr.size)RPL.last=null};
+["pointerup","pointercancel","lostpointercapture"].forEach(type=>rpPad.addEventListener(type,rpUp));
+rpPad.addEventListener("wheel",e=>{if(!RPL.on||RPL.camIdx!==3)return;e.preventDefault();RPL.orbitDist=clamp(RPL.orbitDist*Math.exp(e.deltaY*.0011),PH_D[0],PH_D[1]);replayCamApply(0)},{passive:false});
+$("rpPlay").onclick=replayTogglePlay;
+$("rpSpd").onclick=()=>replaySpeedNext(1);
+$("rpCam").onclick=()=>replayCamNext(1);
+$("rpPhoto").onclick=()=>photoEnter();
+$("rpExit").onclick=replayExit;
+$("rpScrub").addEventListener("input",e=>{RPL.playing=false;replaySeek((+e.target.value||0)/1000)});
+$("pReplay").onclick=()=>{if(state==="PAUSE")replayEnter("PAUSE")};
+$("rReplay").onclick=()=>{if(state==="RESULT")replayEnter("RESULT")};
 
 /* ================================================================ ISLAND PASSPORT
    Landmarks to find by driving to them. Each one is a point on a real road, picked when the island is built
@@ -5908,7 +6289,7 @@ function carLights(){
   scene.add(headLight);scene.add(headLight.target);scene.add(fillLight);
 }
 function attachCar(id,temp){
-  if(id!==curId){if(pc)showDamageSmoke(pc,0);P.damage=P.damageT=0;repairWarnLevel=0}
+  if(id!==curId){replayReset();if(pc)showDamageSmoke(pc,0);P.damage=P.damageT=0;repairWarnLevel=0}
   curId=id;if(!temp)save.cur=id;
   pc=getCar(id);pc.G.visible=true;
   carLights();
@@ -5987,7 +6368,7 @@ function fadeThen(ms,fn){
   setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden)pauseOn()}},ms);
 }
 function resetToRoad(fade){
-  const go=()=>{const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);snapCam()};
+  const go=()=>{replayReset();const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);snapCam()};
   if(!fade){go();return}
   fadeThen(420,go);
 }
@@ -6266,6 +6647,7 @@ $("cuSpin").onclick=()=>goSpin(!GO.spin);
 $("cuMin").onclick=()=>{const m=$("cust").classList.toggle("mini");$("cuMin").innerHTML=m?"&#9652;":"&#9662;";$("cuMin").setAttribute("aria-pressed",String(m));$("cuMin").setAttribute("aria-label",m?"Make the panel bigger":"Make the panel smaller")};$("cuApply").onclick=()=>custClose(true);$("cuCancel").onclick=()=>custClose(false);
 function goGarage(fromFade){
   const doIt=()=>{
+    clearResRivals();replayReset();
     endEvent();if(testDrive)finishTestDrive(false);
     P.damage=P.damageT=0;repairWarnLevel=0;if(pc)showDamageSmoke(pc,0);
     // going home ends a contract; the garage hides the HUD, so the message waits for the next drive
@@ -6310,7 +6692,7 @@ function exitSeq(dt){
     const h=pc.G.rotation.y,v=exitLen*1.65/dur;
     Object.assign(P,{x:p.x,z:p.z,h,vx:Math.sin(h)*v,vz:Math.cos(h)*v,vy:0,r:0,steer:0,steerS:0,air:false,pitch,roll:0});
     P.ty=surfH(p.x,p.z);P.y=P.ty;camYaw=h;
-    setState("DRIVE");hudOn(true);updateMoney();
+    setState("DRIVE");hudOn(true);updateMoney();replayReset();
     $("keys").style.opacity=1;setTimeout(()=>$("keys").style.opacity=0,10000);
     for(const t of TRAFFIC)spawnTraffic(t,60,600,false);
     toast("FREE RIDE",isTouch?"Ibiza is yours. Tap MAP to plan a route.":"Ibiza is yours. Press M for the map.");
@@ -6321,6 +6703,7 @@ function exitSeq(dt){
 /* ================================================================ DEALERSHIP */
 let dSel=0,dAng=0,dPaint=0,dPitch=0,dZoom=1,dDragId=null,dDragX=0,dDragY=0,dIdle=0;
 function openDealer(selId){
+  clearResRivals();replayReset();
   setState("DEALER");hudOn(false);show("dealer",true);audioOn(false);
   dPitch=0;dZoom=1;dDragId=null;dIdle=0;
   dSel=selId?CARS.findIndex(c=>c.id===selId):CARS.findIndex(c=>!save.owned.includes(c.id));if(dSel<0)dSel=0;
@@ -6490,6 +6873,7 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 function syncPause(){$("pRepair").textContent="VEHICLE CONDITION · "+damagePct()+"%";
+  const rp=$("pReplay"),rOk=replayBounds().dur>=1;if(rp){rp.disabled=!rOk;rp.textContent=rOk?"INSTANT REPLAY":"INSTANT REPLAY (DRIVE FIRST)"}
   $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
@@ -6545,8 +6929,8 @@ rearButton.addEventListener("keydown",rearButtonKey);rearButton.addEventListener
 // each acts once: a second click or key press while the first is under way does nothing
 $("iGo").onclick=()=>{if(state!=="INTRO")return;show("intro",false);const c=introCup;fadeThen(420,()=>{startEvent(introE,c);audioOn(true)})};
 $("iNo").onclick=()=>{if(state!=="INTRO")return;show("intro",false);setState("DRIVE");audioOn(true)};
-$("rOk").onclick=()=>{if(state!=="RESULT")return;show("result",false);setState("DRIVE");audioOn(true)};
-$("rNext").onclick=()=>{if(state!=="RESULT"||!resNext)return;const n=resNext;resNext=null;show("result",false);setState("DRIVE");cupStart(n.cls)};
+$("rOk").onclick=()=>{if(state!=="RESULT")return;clearResRivals();show("result",false);setState("DRIVE");audioOn(true)};
+$("rNext").onclick=()=>{if(state!=="RESULT"||!resNext)return;clearResRivals();const n=resNext;resNext=null;show("result",false);setState("DRIVE");cupStart(n.cls)};
 $("drive").onclick=goDrive;$("gprev").onclick=()=>gPick((gSel-1+save.owned.length)%save.owned.length);$("gnext").onclick=()=>gPick((gSel+1)%save.owned.length);
 
 /* ---------- input wiring ---------- */
@@ -6615,6 +6999,9 @@ addEventListener("keydown",e=>{
   else if(!$("jobs").classList.contains("hide")){if(k==="escape")jobsClose()}
   else if(!$("cups").classList.contains("hide")){if(k==="escape")cupsClose()}
   else if(state==="PAUSE"){if(k==="escape"||k==="p")pauseOff();else if(k==="v")photoEnter()}
+  else if(state==="REPLAY"){
+    if(k==="escape")replayExit();else if(k===" ")replayTogglePlay();else if(k==="c")replayCamNext(1);else if(k==="v")photoEnter();
+    else if(k==="["||k===",")replaySpeedNext(-1);else if(k==="]"||k===".")replaySpeedNext(1)}
   else if(state==="PHOTO"){
     if(!$("phShot").classList.contains("hide")){if(k==="escape")photoShotClose()}
     else if(k==="escape"||k==="v")photoExit();else if(k==="enter")photoCapture();else if(k==="r")photoReset();
@@ -6978,7 +7365,7 @@ function driveUpdate(dt){
   if(state!=="DRIVE")return;
   if(testDrive){testDrive.t-=dt;if(testDrive.t<=0){testDrive.t=1e9;toast("TEST DRIVE OVER","Taking the car back to the dealer");endTestDrive()}}
   updateStreak(dt);updateRadars(dt);updatePassport();jobTick(dt);if(state!=="DRIVE")return;updateGPS(dt);updatePrompt();
-  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);updateCam(dt);updateHUD(dt);drawMini();
+  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);updateCam(dt);updateHUD(dt);drawMini();replayRecord(dt);
   // every visit to the sea gets the same 0.6 s: the count starts again at the reset and whenever the car is out
   // of the water (it used to be left at -1 after a reset, so every later visit took 1.6 s). Nothing moves during
   // the fade, so the reset can't fire twice
@@ -7045,6 +7432,7 @@ function frame(ts){
   else if(state==="DRIVE")driveUpdate(dt);
   else if(state==="DEALER")dealerCam(dt);
   else if(state==="MAP")drawMap();
+  else if(state==="REPLAY")replayFrame(dt);
   else if(state==="PHOTO")photoFrame(dt);
   syncRenderView();
   if(state!=="MAP")renderer.render(scene,camera);
