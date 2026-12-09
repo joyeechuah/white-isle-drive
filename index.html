@@ -199,6 +199,9 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
    but pinching out); menus and lists that scroll still scroll */
 .card,#pzList,#jbList,#cpList,#mapSide,#cuList{touch-action:pan-y}#dList{touch-action:pan-x pan-y}
 #zoomed{position:fixed;left:0;top:0;z-index:99;transform-origin:0 0;background:#e2483d;color:#fff;font:inherit;font-weight:700;font-size:13px;letter-spacing:.06em;padding:12px 16px;border:0;border-radius:0 0 8px 0;cursor:pointer}
+#perf{position:fixed;left:50%;transform:translateX(-50%);top:36%;z-index:99;pointer-events:none;background:rgba(0,0,0,.76);color:#fff;font:600 10px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:4px 8px;border-radius:4px;white-space:pre;text-align:left;max-width:calc(100vw - 24px)}
+@media (max-width:560px){#perf{top:46%}}
+@media (max-height:520px){#perf{top:132px}}
 /* a zoomed-in page lets the browser's own pinch (and two-finger drag) through everywhere, so pinching out works: with
    it switched off, as it is the rest of the time, an iPad that had zoomed in couldn't be pinched back */
 html.zoomed,html.zoomed body,html.zoomed *{touch-action:manipulation!important}
@@ -7425,6 +7428,36 @@ function adaptRes(dt){
   }
   if(next!==prNow){prNow=next;renderer.setPixelRatio(next);renderer.setSize(W,H,false)}
 }
+// Measurement panel, shown only with ?perf in the address. Zero DOM nodes and zero per-frame allocations when off.
+const PERF={on:/[?&]perf\b/.test(location.search),el:null,t0:0,n:0,sim:0,ren:0,start:performance.now(),
+  cap:1200,head:0,len:0,ts:/** @type {Float64Array|null} */ (null),ms:/** @type {Float32Array|null} */ (null),buf:/** @type {Float32Array|null} */ (null),last:null};
+function perfInit(){
+  if(!PERF.on||PERF.el)return;
+  PERF.ts=new Float64Array(PERF.cap);PERF.ms=new Float32Array(PERF.cap);PERF.buf=new Float32Array(PERF.cap);
+  const d=document.createElement("div");d.id="perf";d.setAttribute("aria-live","off");
+  d.textContent="perf: measuring…";document.body.appendChild(d);PERF.el=d;PERF.t0=performance.now();
+}
+function perfStart(){return PERF.on?performance.now():0}
+function perfEnd(t0,tR,raw){
+  if(!PERF.on)return;
+  if(!PERF.el)perfInit();
+  const now=performance.now(),ms=raw*1000;
+  PERF.ts[PERF.head]=now;PERF.ms[PERF.head]=ms;
+  PERF.head=(PERF.head+1)%PERF.cap;if(PERF.len<PERF.cap)PERF.len++;
+  PERF.n++;PERF.sim+=tR-t0;PERF.ren+=now-tR;
+  if(now-PERF.t0<1000)return;
+  const span=(now-PERF.t0)/1000,fps=PERF.n/span,cut=now-10000;
+  let cnt=0;
+  for(let i=0;i<PERF.len;i++){const idx=(PERF.head-1-i+PERF.cap)%PERF.cap;if(PERF.ts[idx]<cut)break;PERF.buf[cnt++]=PERF.ms[idx]}
+  const view=PERF.buf.subarray(0,cnt);view.sort();
+  const q=f=>cnt?view[Math.min(cnt-1,Math.floor(f*cnt))]:0;
+  const p50=q(.5),p95=q(.95),p99=q(.99),ri=renderer.info,cv=renderer.domElement,tier=GFX[save.gfx]||"AUTO",mins=((now-PERF.start)/60000).toFixed(1);
+  PERF.last={fps,p50,p95,p99,calls:ri.render.calls,tris:ri.render.triangles,pr:prNow,tier};
+  PERF.el.textContent=fps.toFixed(0)+" fps  p50 "+p50.toFixed(0)+" p95 "+p95.toFixed(0)+" p99 "+p99.toFixed(0)+" ms (10s)\n"+
+    "draws "+ri.render.calls+"  tris "+(ri.render.triangles/1000).toFixed(1)+"k  dpr "+prNow.toFixed(2)+"/"+PR_DEV.toFixed(2)+"  "+tier+"\n"+
+    "cpu sim "+(PERF.sim/PERF.n).toFixed(1)+"  ren "+(PERF.ren/PERF.n).toFixed(1)+" ms  "+cv.width+"x"+cv.height+"  "+mins+"m";
+  PERF.n=PERF.sim=PERF.ren=0;PERF.t0=now;
+}
 // An immediate Photo Mode capture needs the same sky and shadow placement as a frame from the main loop.
 function syncRenderView(){
   sky.position.copy(camera.position);stars.position.copy(camera.position);
@@ -7435,7 +7468,7 @@ function frame(ts){
   requestAnimationFrame(frame);
   if(tabIdle){prevTs=ts;return}
   pollPad();
-  const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;adaptRes(raw);
+  const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;adaptRes(raw);const pt0=perfStart();
   // automatic time: an hour every 30 s by day, and the night passes about twice as fast
   if(save.todMode===0&&(state==="DRIVE"||state==="GARAGE"||state==="EXIT"))save.tod=(save.tod+dt/30*(1+1.4*night))%24;
   // photo mode stops the scenery's clocks too (sea, foam, boats, grass, fish, clouds); they carry on from the same
@@ -7458,7 +7491,9 @@ function frame(ts){
   else if(state==="REPLAY")replayFrame(dt);
   else if(state==="PHOTO")photoFrame(dt);
   syncRenderView();
+  const ptR=perfStart();
   if(state!=="MAP")renderer.render(scene,camera);
+  perfEnd(pt0,ptR,raw);
 }
 
 /* ================================================================ BOOT (built in steps so the loader can update) */
