@@ -596,6 +596,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pHome">GO HOME</button>
   <button class="mbtn" id="pRepair">VEHICLE CONDITION</button>
   <button class="mbtn" id="pTime">TIME OF DAY: AUTO</button>
+  <button class="mbtn" id="pWeather">WEATHER: AUTO</button>
+  <button class="mbtn" id="pWetGrip">WET GRIP: COSMETIC</button>
   <button class="mbtn" id="pAssist">DRIVING ASSIST: ON</button>
   <button class="mbtn" id="pAuto">AUTO GAS: OFF</button>
   <button class="mbtn" id="pSnd">SOUND FX: ON</button>
@@ -834,7 +836,7 @@ const GARAGE_CAP=12;
 const COCKPIT_FOVS=[54,62,66,72,80];
 const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° DEFAULT",72:"72° WIDE",80:"80° ULTRA-WIDE"};
 const SAVE_KEY="white-isle-drive-v1";
-const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",mods:{}};
+const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",mods:{}};
 let loadedV=0;
 try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
@@ -854,6 +856,8 @@ try{
   save.gen=Number.isSafeInteger(save.gen)&&save.gen>0?save.gen:0;
   save.cr=num(save.cr,120000,0,1e12);save.xp=num(save.xp,0,0,1e12);
   save.todMode=Math.round(num(save.todMode,0,0,4));save.tod=num(save.tod,16.6,0,23.99);
+  save.weatherMode=Math.round(num(save.weatherMode,0,0,4));
+  if(typeof save.wetGrip!=="boolean")save.wetGrip=false;
   save.paint=dict(save.paint,c=>Number.isInteger(c)&&c>=0&&c<=0xffffff);
   save.rec=dict(save.rec,t=>typeof t==="number"&&t>0&&Number.isFinite(t));
   save.radar=dict(save.radar,v=>typeof v==="number"&&v>0&&Number.isFinite(v));
@@ -1022,19 +1026,21 @@ function cloudTex(){
 }
 const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},bot:{value:new THREE.Color(0x163e55)},
   sunDir:{value:new V3(0,1,0)},sunCol:{value:new THREE.Color()},sunVis:{value:1},
-  cloudT:{value:null},cT:{value:0},cLit:{value:new THREE.Color()},cShade:{value:new THREE.Color()}};
+  cloudT:{value:null},cT:{value:0},cLit:{value:new THREE.Color()},cShade:{value:new THREE.Color()},
+  cloudCov:{value:0},haze:{value:0},fogCol:{value:new THREE.Color(0xcfe0ea)}};
 // hash2 is needed before the terrain section defines the noise helpers
 function hash2(x,z){const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s)}
 skyU.cloudT.value=cloudTex();
 const sky=new THREE.Mesh(new THREE.SphereGeometry(3800,32,16),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:"varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-  fragmentShader:"uniform vec3 top,hor,bot,sunCol,sunDir,cLit,cShade;uniform float sunVis,cT;uniform sampler2D cloudT;varying vec3 vD;"+
+  fragmentShader:"uniform vec3 top,hor,bot,sunCol,sunDir,cLit,cShade,fogCol;uniform float sunVis,cT,cloudCov,haze;uniform sampler2D cloudT;varying vec3 vD;"+
   "void main(){vec3 d=normalize(vD);float y=d.y;vec3 c=y>0.?mix(hor,top,pow(smoothstep(0.,.5,y),.75)):mix(hor,bot,smoothstep(0.,.06,-y));"+
   "float s=max(dot(d,normalize(sunDir)),0.);c+=sunCol*(pow(s,1400.)*5.+pow(s,90.)*.3+pow(s,7.)*.16)*sunVis;"+
   // clouds: a flat layer seen in perspective, drifting slowly, lit on the sun side and fading into the haze
   "if(y>0.){vec2 p=d.xz/(y+.09)*.16+vec2(cT*.0025,cT*.0011);float n=texture2D(cloudT,p).r*.65+texture2D(cloudT,p*2.7+.31).r*.35;"+
-  "float cov=smoothstep(.5,.78,n)*smoothstep(.0,.16,y);float th=smoothstep(.5,.95,n);"+
+  "float cov=smoothstep(max(.04,.5-cloudCov*.42),max(.18,.78-cloudCov*.42),n)*smoothstep(.0,.16,y);float th=smoothstep(.5,.95,n);"+
   "vec3 cc=mix(cLit,cShade,th*.75)+sunCol*pow(s,6.)*.5*sunVis;c=mix(c,cc,cov*.92);}"+
+  "c=mix(c,fogCol,haze*(1.-smoothstep(.0,.35,max(y,0.))));"+
   "gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}"}));
 sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
 
@@ -1060,9 +1066,69 @@ const SKYK=[
  {e:.28, top:0x2c6cc0,hor:0xb9d2e4,sun:0xfff0d0,lc:0xfff1da,li:3.2,hi:.62,hs:0xc4d8ee,hg:0x5e4f38,fog:0xbcd2e2,sea:0xffffff,cl:0xffffff,cs:0xaab4c2},
  {e:1,   top:0x1f5fb6,hor:0xaac8e0,sun:0xfff6e0,lc:0xfff8ee,li:3.4,hi:.62,hs:0xc4d8ee,hg:0x5e4f38,fog:0xb4cde0,sea:0xffffff,cl:0xffffff,cs:0xa9b3c1}];
 SKYK.forEach(k=>{for(const f of ["top","hor","sun","lc","hs","hg","fog","sea","cl","cs"])k[f]=new THREE.Color(k[f])});
-const SUN=new V3(),MOON=new V3();let night=0,worldNight=0;
+const SUN=new V3(),MOON=new V3();let night=0,worldNight=0,lampFactor=0;
 function mixKey(f,a,b,t,out){return out.copy(a[f]).lerp(b[f],t)}
 let water=null,lampMat=null,townMat=null,poolMat=null;
+// dynamic weather: Clear, Overcast, Rain, Coastal Fog; AUTO starts settled in Clear for deterministic boot
+const WEATHERS=["AUTO","CLEAR","OVERCAST","RAIN","FOG"];
+const WTH_PROB=[.45,.25,.15,.15];
+const WTH={cur:0,next:0,t:1,dur:60,hold:120,w:[1,0,0,0],wet:0,rainT:0};
+/** @type {any[]} */
+const ROAD_MATS=[];
+const ROAD_WET_U={value:0};
+const WTH_COL={
+  overSky:new THREE.Color(0x7c8a98),overFog:new THREE.Color(0xa6b2be),overCl:new THREE.Color(0xb8c2cc),overCs:new THREE.Color(0x6e7884),
+  rainTop:new THREE.Color(0x3a495c),rainHor:new THREE.Color(0x637384),rainFog:new THREE.Color(0x6d7d8e),rainCl:new THREE.Color(0x748292),rainCs:new THREE.Color(0x3b4654),rainSea:new THREE.Color(0x364a5e),
+  fogTop:new THREE.Color(0x9ab0be),fogHor:new THREE.Color(0xc4d4de),fogFog:new THREE.Color(0xc2d2dc),fogCl:new THREE.Color(0xd2dde4),fogCs:new THREE.Color(0x98a8b4),fogSea:new THREE.Color(0x88a2ae),
+  nightTint:new THREE.Color(0x16223c),dryRoad:new THREE.Color(0xc4c2be),wetRoad:new THREE.Color(0x6c7076),tmp:new THREE.Color()
+};
+function weatherPickNext(cur){
+  let tot=0;for(let i=0;i<4;i++)if(i!==cur)tot+=WTH_PROB[i];
+  let r=Math.random()*tot;
+  for(let i=0;i<4;i++){if(i===cur)continue;r-=WTH_PROB[i];if(r<=0)return i}
+  return cur===0?1:0;
+}
+function weatherBlendWeights(){
+  const s=smooth(0,1,WTH.t);
+  WTH.w[0]=WTH.w[1]=WTH.w[2]=WTH.w[3]=0;
+  WTH.w[WTH.cur]+=1-s;WTH.w[WTH.next]+=s;
+}
+function weatherSet(mode,bootSnap){
+  if(mode>=1&&mode<=4){
+    const st=mode-1;WTH.cur=st;WTH.next=st;WTH.t=1;WTH.dur=0;WTH.hold=120;WTH.wet=st===2?1:0;
+  }else if(bootSnap){
+    WTH.cur=0;WTH.next=0;WTH.t=1;WTH.dur=60;WTH.hold=120;WTH.wet=0;
+  }else{
+    WTH.hold=90+Math.random()*60;WTH.dur=45+Math.random()*45;
+  }
+  weatherBlendWeights();
+}
+weatherSet(save.weatherMode,true);
+function updateWeather(dt){
+  if(state!=="DRIVE"||!(dt>0))return;
+  if(save.weatherMode===0){
+    if(WTH.t<1){
+      WTH.t=Math.min(1,WTH.t+dt/Math.max(1,WTH.dur));
+      if(WTH.t>=1){WTH.cur=WTH.next;WTH.hold=90+Math.random()*60}
+    }else{
+      WTH.hold-=dt;
+      if(WTH.hold<=0){WTH.next=weatherPickNext(WTH.cur);WTH.t=0;WTH.dur=45+Math.random()*45}
+    }
+  }
+  weatherBlendWeights();
+  const rw=WTH.w[2];
+  if(rw>.2)WTH.wet=Math.min(1,WTH.wet+dt/20*smooth(.2,.85,rw));
+  else WTH.wet=Math.max(0,WTH.wet-dt*lerp(1/45,1/75,clamp(WTH.w[1]+WTH.w[3],0,1)));
+  if(rw>.01)WTH.rainT+=dt;
+}
+function applyWeather(){
+  weatherBlendWeights();
+  const wet=clamp(WTH.wet,0,1);
+  ROAD_WET_U.value=wet;
+  const r=lerp(.94,.28,wet),ei=lerp(.06,.95,wet);
+  WTH_COL.tmp.copy(WTH_COL.dryRoad).lerp(WTH_COL.wetRoad,wet);
+  for(const m of ROAD_MATS){m.roughness=r;m.envMapIntensity=ei;m.color.copy(WTH_COL.tmp)}
+}
 // a photo-mode look: lights the scene as at its own hour, with a little exposure and colour of its own, without
 // changing save.tod. Everything below is worked out afresh every frame, so the island's own light is back the
 // moment the look is cleared
@@ -1075,26 +1141,47 @@ function applyDayNight(){
   const e=SUN.y;
   let i=0;while(i<SKYK.length-2&&e>SKYK[i+1].e)i++;
   const a=SKYK[i],b=SKYK[i+1],t=clamp((e-a.e)/(b.e-a.e),0,1);
+  const w0=WTH.w[0],w1=WTH.w[1],w2=WTH.w[2],w3=WTH.w[3];
   mixKey("top",a,b,t,skyU.top.value);mixKey("hor",a,b,t,skyU.hor.value);mixKey("sun",a,b,t,skyU.sunCol.value);
-  skyU.sunDir.value.copy(SUN);skyU.sunVis.value=smooth(-.12,.02,e);
+  skyU.sunDir.value.copy(SUN);skyU.sunVis.value=smooth(-.12,.02,e)*(w0+w1*.25+w2*.08+w3*.30);
+  skyU.cloudCov.value=w1*.38+w2*.62+w3*.28;skyU.haze.value=w1*.25+w2*.55+w3*.90;
   mixKey("cl",a,b,t,skyU.cLit.value);mixKey("cs",a,b,t,skyU.cShade.value);skyU.cT.value=skyClock;
-  mixKey("lc",a,b,t,sun.color);sun.intensity=lerp(a.li,b.li,t);
-  hemi.intensity=lerp(a.hi,b.hi,t);mixKey("hs",a,b,t,hemi.color);mixKey("hg",a,b,t,hemi.groundColor);
+  mixKey("lc",a,b,t,sun.color);sun.intensity=lerp(a.li,b.li,t)*(w0+w1*.55+w2*.28+w3*.60);
+  hemi.intensity=lerp(a.hi,b.hi,t)*(w0+w1*1.12+w2*.95+w3*1.08);mixKey("hs",a,b,t,hemi.color);mixKey("hg",a,b,t,hemi.groundColor);
   mixKey("fog",a,b,t,scene.fog.color);
   night=smooth(.04,-.12,e);
-  if(!photoLook)worldNight=night; // Camera filters affect the photograph only.
-  scene.fog.near=lerp(260,140,night);scene.fog.far=lerp(1700,900,night);
+  if(!photoLook)worldNight=night; // Camera filters affect the photograph only; weather never alters astronomical worldNight.
+  lampFactor=Math.max(night,w2*.50+w3*.40);
+  scene.fog.near=lerp(w0*260+w1*180+w2*110+w3*55,w0*140+w1*115+w2*80+w3*45,night);
+  scene.fog.far=lerp(w0*1700+w1*1150+w2*780+w3*420,w0*900+w1*700+w2*500+w3*320,night);
   if(water)mixKey("sea",a,b,t,water.material.color);
-  stars.material.opacity=night*.9;
+  const wCol=c=>WTH_COL.tmp.copy(c).lerp(WTH_COL.nightTint,night*.82);
+  if(w1>0){
+    skyU.top.value.lerp(wCol(WTH_COL.overSky),w1*.35);skyU.hor.value.lerp(wCol(WTH_COL.overFog),w1*.35);
+    scene.fog.color.lerp(wCol(WTH_COL.overFog),w1*.35);skyU.cLit.value.lerp(wCol(WTH_COL.overCl),w1*.35);
+    skyU.cShade.value.lerp(wCol(WTH_COL.overCs),w1*.35);if(water)water.material.color.lerp(wCol(WTH_COL.overSky),w1*.25);
+  }
+  if(w2>0){
+    skyU.top.value.lerp(wCol(WTH_COL.rainTop),w2*.62);skyU.hor.value.lerp(wCol(WTH_COL.rainHor),w2*.55);
+    scene.fog.color.lerp(wCol(WTH_COL.rainFog),w2*.55);skyU.cLit.value.lerp(wCol(WTH_COL.rainCl),w2*.55);
+    skyU.cShade.value.lerp(wCol(WTH_COL.rainCs),w2*.55);if(water)water.material.color.lerp(wCol(WTH_COL.rainSea),w2*.45);
+  }
+  if(w3>0){
+    skyU.top.value.lerp(wCol(WTH_COL.fogTop),w3*.55);skyU.hor.value.lerp(wCol(WTH_COL.fogHor),w3*.75);
+    scene.fog.color.lerp(wCol(WTH_COL.fogFog),w3*.65);skyU.cLit.value.lerp(wCol(WTH_COL.fogCl),w3*.55);
+    skyU.cShade.value.lerp(wCol(WTH_COL.fogCs),w3*.55);if(water)water.material.color.lerp(wCol(WTH_COL.fogSea),w3*.40);
+  }
+  stars.material.opacity=night*.9*(w0+w1*.20+w2*.05+w3*.25);
   renderer.toneMappingExposure=.92+.2*night;
-  if(poolMat){poolMat.opacity=night*.5;poolMat.visible=night>.02}
+  if(poolMat){poolMat.opacity=night*.5*(1+.35*WTH.wet);poolMat.visible=night>.02}
   if(lampMat)lampMat.color.setRGB(lerp(.62,1,night),lerp(.62,.93,night),lerp(.58,.78,night)).convertSRGBToLinear();
   if(townMat)townMat.emissiveIntensity=night*1.1;
   if(e>-.06)MOON.copy(SUN);else MOON.copy(SUN).negate();
   if(MOON.y<.25){MOON.y=.25;MOON.normalize()}
   if(L&&L.col){renderer.toneMappingExposure*=L.exp;scene.fog.color.lerp(L.col,L.k);sun.color.lerp(L.col,L.k*.5)}
+  skyU.fogCol.value.copy(scene.fog.color);
   if(CAR_ENV.tex)updateCarEnv(false);
-  for(const m of TRAFFIC_MATS)m.emissiveIntensity=.35+night*1.1;
+  for(const m of TRAFFIC_MATS)m.emissiveIntensity=.35+lampFactor*1.1;
 }
 
 /* ================================================================ TERRAIN
@@ -1637,10 +1724,31 @@ function mergeGeos(list){
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(P,3));g.setAttribute("normal",new THREE.BufferAttribute(N,3));g.setAttribute("uv",new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(I,1));return g;
 }
 function flushRQ(){for(const q of RQ.values()){const m=new THREE.Mesh(mergeGeos(q.g),q.m);m.receiveShadow=q.recv;scene.add(m)}RQ.clear()}
+// tileable puddle roughness map (linear data: ~0.35 in puddle patches, ~1.0 on aggregate crown)
+function puddleRoughTex(){
+  const N=256,img=new ImageData(N,N),hs=(x,y,p)=>{x=((x%p)+p)%p;y=((y%p)+p)%p;return hash2(x+p*11.3,y+p*5.7)};
+  const vn=(x,y,p)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+    const a=hs(xi,yi,p),b=hs(xi+1,yi,p),c=hs(xi,yi+1,p),d=hs(xi+1,yi+1,p);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0,amp=.5,tot=0;for(let o=0,p=4;o<4;o++,p*=2){v+=vn(x/N*p,y/N*p,p)*amp;tot+=amp;amp*=.5}
+    const r=lerp(.35,1,smooth(.36,.68,v/tot)),g=Math.round(clamp(r,0,1)*255),i=(y*N+x)*4;
+    img.data[i]=img.data[i+1]=img.data[i+2]=g;img.data[i+3]=255}
+  const c=document.createElement("canvas");c.width=c.height=N;c.getContext("2d").putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.LinearEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+function roadMat(tex,roughTex,factor,units){
+  const m=new THREE.MeshStandardMaterial({map:tex,roughnessMap:roughTex,envMap:CAR_ENV.tex,color:0xc4c2be,roughness:.94,metalness:0,envMapIntensity:.06,
+    polygonOffset:true,polygonOffsetFactor:factor,polygonOffsetUnits:units});
+  m.customProgramCacheKey=()=>"roadWet";
+  m.onBeforeCompile=sh=>{sh.uniforms.uWet=ROAD_WET_U;
+    sh.fragmentShader="uniform float uWet;\n"+sh.fragmentShader.replace("#include <roughnessmap_fragment>",
+      "float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\nfloat puddle = mix(1.0, texture2D(roughnessMap, vUv * 0.22).g, uWet);\nroughnessFactor *= puddle;\n#endif")};
+  ROAD_MATS.push(m);return m;
+}
 function buildRoadMeshes(){
-  const tex=asphaltTex();
-  const asph={};for(const t in RT)asph[t]=new THREE.MeshLambertMaterial({map:tex,color:0xc4c2be,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2-RT[t].prio*2});
-  const padM=new THREE.MeshLambertMaterial({map:tex,color:0xc4c2be,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-16});
+  const tex=asphaltTex(),roughTex=puddleRoughTex();
+  const asph={};for(const t in RT)asph[t]=roadMat(tex,roughTex,-1,-2-RT[t].prio*2);
+  const padM=roadMat(tex,roughTex,-2,-16);
+  applyWeather();
   const lineM=new THREE.MeshBasicMaterial({color:0xf2f2ee,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-20});
   const walkM=new THREE.MeshLambertMaterial({color:0xd9d3c5});
   const curbM=new THREE.MeshLambertMaterial({color:0xb9b3a6});
@@ -3042,7 +3150,7 @@ function carEnvScene(){
   CAR_ENV.ground=g;return s}
 function carEnvTex(){if(!CAR_ENV.tex)updateCarEnv(true);return curCarEnv()}
 function updateCarEnv(force){
-  const k=[skyU.top.value,skyU.hor.value,skyU.sunCol.value].map(c=>c.r+c.g+c.b).concat([skyU.sunDir.value.x,skyU.sunDir.value.y]);
+  const k=[skyU.top.value,skyU.hor.value,skyU.sunCol.value].map(c=>c.r+c.g+c.b).concat([skyU.sunDir.value.x,skyU.sunDir.value.y,skyU.cloudCov.value,scene.fog.color.r+scene.fog.color.g+scene.fog.color.b]);
   const old=CAR_ENV.key,now=performance.now();
   // redrawn at most every 4 s as the sky changes slowly with the hour, but at once when it changes a lot: the first map
   // is drawn while the game loads, before the hour's sky is set, and for up to 4 s after START the cars reflected
@@ -3053,6 +3161,7 @@ function updateCarEnv(force){
   CAR_ENV.ground.material.color.copy(hemi.groundColor).lerp(scene.fog.color,.35).multiplyScalar(.55);
   const rt=CAR_ENV.pm.fromScene(CAR_ENV.scene,.02,.1,200),old2=CAR_ENV.rt;CAR_ENV.rt=rt;CAR_ENV.tex=rt.texture;
   if(!STUDIO_ENV.on)for(const m of CAR_ENV.mats){m.envMap=rt.texture;m.needsUpdate=true}
+  for(const m of ROAD_MATS){m.envMap=rt.texture;m.needsUpdate=true}
   if(old2)old2.dispose();CAR_ENV.key=k;CAR_ENV.t=now;
 }
 const envMat=m=>{CAR_ENV.mats.add(m);return m};
@@ -3989,8 +4098,9 @@ function stepPlayer(dt){
   // past the finish line the car brakes itself to a stop (the controls are locked) before the result shows
   const gas=kG(),brake=kB()||(!!ev&&ev.phase==="finish"&&vF>.5),hb=kH(),sp0=Math.abs(vF),gA=gas?gasAmt():0,bA=kB()?brakeIn():1;
   const vMax=onRoad?cd.top/3.6:sand?Math.min(cd.top/3.6*.35,20):Math.min(cd.top/3.6*.45,30),power=(HD.pBase+cd.acc*HD.pAcc)*damagePower(P);
-  // tyre grip: arcade-strong on asphalt, a bit more at low speed
-  const vN=clamp(sp0/55,0,1),aLatRoad=9.81*(HD.latBase+cd.grip*HD.latGrip)*(1+HD.latLow*(1-vN)),aLat=aLatRoad*surf;
+  // tyre grip: arcade-strong on asphalt, a bit more at low speed; opt-in realistic wet grip applies in free ride only
+  const wetRoad=save.wetGrip&&!ev&&onRoad?WTH.wet:0,wetLat=1-.14*wetRoad,wetBrk=1-.12*wetRoad;
+  const vN=clamp(sp0/55,0,1),aLatRoad=9.81*(HD.latBase+cd.grip*HD.latGrip)*(1+HD.latLow*(1-vN))*wetLat,aLat=aLatRoad*surf;
   // road the car is driving along, and which way along it
   const f0=fwdOf(P.h),rdir=nr?((f0.x*nr.dx+f0.z*nr.dz)>=0?1:-1):1;
   const alongRoad=!!nr&&Math.abs(wrapA(Math.atan2(nr.dx*rdir,nr.dz*rdir)-P.h))<.6;
@@ -4025,7 +4135,7 @@ function stepPlayer(dt){
   // slows the car instead of stopping it dead. Nov 2026: was 9 to 22 m/s² in 0.7 s, which threw away speed into bends.
   // Past the finish line it's strong at once
   P.brkT=brake&&vF>.5?(P.brkT||0)+dt:0;
-  const bF=ev&&ev.phase==="finish"?24:lerp(HD.brk0,HD.brk1,smooth(0,HD.brkUp,P.brkT));
+  const bF=ev&&ev.phase==="finish"?24:lerp(HD.brk0,HD.brk1,smooth(0,HD.brkUp,P.brkT))*wetBrk;
   // a brake held from moving stops the car and keeps it there; reversing takes a fresh press at a standstill
   // (holding the brake to stop used to carry straight on into reverse, up to 40 km/h)
   if(gas&&!brake&&vF<-.5)vF+=22*dt;
@@ -4036,7 +4146,7 @@ function stepPlayer(dt){
   if(!onRoad){const d=((sand?3:HD.offDrag)+HD.offDragV*Math.abs(vF))*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
   if(hb){const d=6*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
-  if(!P.air)vS*=Math.exp(-(7+cd.grip*8)*surf*(hb?.16:1)*dt);
+  if(!P.air)vS*=Math.exp(-(7+cd.grip*8)*surf*wetLat*(hb?.16:1)*dt);
   // steering. Keys turn the wheel in quickly, a little more gently at speed,
   // and the turn rate is capped by the tyres' grip.
   // the steering input can be anywhere from -1 to 1 (a controller's stick, tilt); STEERING sensitivity scales how fast
@@ -4995,13 +5105,16 @@ function audioInit(){
     // crunch off the road, and a scrape for sliding along walls and guardrails
     const chan=(type,fq,q)=>{const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=fq;if(q)fl.Q.value=q;const g=AC.createGain();g.gain.value=0;ns.connect(fl);fl.connect(g);g.connect(master);return g};
     const sg=chan("bandpass",2300,1.3),rg=chan("lowpass",230),cg=chan("bandpass",1150,.8),scg=chan("bandpass",1700,2.2);
+    const rainF=AC.createBiquadFilter();rainF.type="lowpass";rainF.frequency.value=1400;rainF.Q.value=.5;
+    const rainG=AC.createGain();rainG.gain.value=0;ns.connect(rainF);rainF.connect(rainG);rainG.connect(master);
     ns.start();
-    AU={master,o1,o2,f,eg,sg,rg,cg,scg,buf};
+    AU={master,o1,o2,f,eg,sg,rg,cg,scg,rainF,rainG,buf};
   }catch(e){AC=null}
 }
 // wake the audio clock: "suspended" here, or "interrupted" on an iPhone after a call, Siri or an alarm
 function acResume(){if(tabIdle||!AC||AC.state==="running"||AC.state==="closed")return;try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
-function audioOn(on){if(!AU)return;if(on)acResume();AU.master.gain.setTargetAtTime(on&&save.sound?1:0,AC.currentTime,.12)}
+function audioOn(on){if(!AU)return;if(on)acResume();const active=on&&save.sound;AU.master.gain.setTargetAtTime(active?1:0,AC.currentTime,.12);
+  AU.rainG.gain.setTargetAtTime(active&&state==="DRIVE"?smooth(.35,.85,WTH.w[2])*.065:0,AC.currentTime,.12)}
 // surf: 0 on asphalt, 1 on the gravel verge, 2 on grass and dirt
 function audioUpd(rpm,gear,thr,slip,surf,speed,scrape){if(!AU)return;const t=AC.currentTime,sp=pc&&pc.mods&&pc.mods.exhS?1:0,base=(50+rpm*175+gear*6)*(sp?.88:1);
   AU.o1.frequency.setTargetAtTime(base,t,.05);AU.o2.frequency.setTargetAtTime(base*.5,t,.05);
@@ -5009,7 +5122,10 @@ function audioUpd(rpm,gear,thr,slip,surf,speed,scrape){if(!AU)return;const t=AC.
   AU.sg.gain.setTargetAtTime(surf?0:clamp((slip-2.5)*.012,0,.08),t,.06);
   AU.rg.gain.setTargetAtTime(surf?Math.min(.24,speed*.008):0,t,.08);
   AU.cg.gain.setTargetAtTime(surf?Math.min(.06,speed*.0022)*(surf===1?1.4:.7):0,t,.08);
-  AU.scg.gain.setTargetAtTime(Math.min(.12,(scrape||0)*.12),t,.04)}
+  AU.scg.gain.setTargetAtTime(Math.min(.12,(scrape||0)*.12),t,.04);
+  const rainOn=save.sound&&state==="DRIVE";
+  AU.rainG.gain.setTargetAtTime(rainOn?smooth(.35,.85,WTH.w[2])*.065:0,t,.25);
+  AU.rainF.frequency.setTargetAtTime(camMode===3?750:1400,t,.2)}
 function playBrush(v){if(!AU||!save.sound||state!=="DRIVE")return;const s=AC.createBufferSource();s.buffer=AU.buf;const f=AC.createBiquadFilter();f.type="bandpass";f.frequency.value=700;f.Q.value=.7;const g=AC.createGain();
   g.gain.setValueAtTime(.05+.08*v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.28);s.connect(f);f.connect(g);g.connect(AU.master);s.start(0,Math.random()*.5);s.stop(AC.currentTime+.3)}
 function playThump(v){if(!AU||!save.sound)return;const s=AC.createBufferSource();s.buffer=AU.buf;const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=320;const g=AC.createGain();
@@ -5396,7 +5512,7 @@ function photoFrame(dt){
   if(PH.roll)camera.rotateZ(PH.roll*Math.PI/180);
   camera.fov=PH.fov;camera.updateProjectionMatrix();
   // lights that normally follow the drive: on for a night look, as they would be
-  if(headLight){headLight.intensity=night*4.6;fillLight.intensity=night*.9}pc.tailM.color.setHex(night>.3?0xd01800:0x9a0e00);
+  if(headLight){headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9}pc.tailM.color.setHex(lampFactor>.3?0xd01800:0x9a0e00);
 }
 // ---- pointer: drag orbits, two fingers or the wheel move closer or further away
 const phPad=$("phPad");
@@ -5846,8 +5962,8 @@ function placeCarMesh(dt){
   });
   const d=-P.steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));pc.front.forEach(f=>f.rotation.y=d);
   pc.steerWheel.rotation.z+=(P.steer*1.65-pc.steerWheel.rotation.z)*(1-Math.exp(-dt*18));
-  pc.tailM.color.setHex((kB()||P.aBrk)&&vF>.5?0xff3018:night>.3?0xd01800:0x9a0e00);
-  headLight.intensity=night*4.6;fillLight.intensity=night*.9;
+  pc.tailM.color.setHex((kB()||P.aBrk)&&vF>.5?0xff3018:lampFactor>.3?0xd01800:0x9a0e00);
+  headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9;
 }
 function updateLampLights(){
   const on=night>.02&&pc&&state!=="GARAGE"&&state!=="LOAD"&&state!=="DEALER"&&state!=="EXIT";
@@ -6374,12 +6490,14 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 function syncPause(){$("pRepair").textContent="VEHICLE CONDITION · "+damagePct()+"%";
-  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
+  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};
 $("pHome").onclick=()=>{show("pause",false);goGarage(false)};
 $("pTime").onclick=()=>{save.todMode=(save.todMode+1)%TODS.length;CAR_ENV.dirty=true;if(TODS[save.todMode][1]!==null)save.tod=TODS[save.todMode][1];syncPause();persist()};
+$("pWeather").onclick=()=>{save.weatherMode=(save.weatherMode+1)%WEATHERS.length;weatherSet(save.weatherMode,false);CAR_ENV.dirty=true;applyWeather();applyDayNight();syncPause();persist()};
+$("pWetGrip").onclick=()=>{save.wetGrip=!save.wetGrip;syncPause();persist();toast("WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC"),save.wetGrip?"Wet asphalt reduces grip in free ride; races and time trials stay dry":"Weather is visual and audio only")};
 $("pAuto").onclick=()=>{save.auto=!save.auto;syncPause();persist()};
 const GFX=["AUTO","SHARP","SMOOTH"];
 function applyGfx(){gfxLimits();const p=clamp(save.gfx===0?Math.max(prNow,PR_MIN):PR_MAX,PR_MIN,PR_MAX);resetResolutionSample();
@@ -6595,7 +6713,7 @@ const CLOUD_HOSTS=["joyeechuah.github.io"];
 const FB_VER="10.12.2",CLOUD_KEY="white-isle-drive-cloud";
 // what isn't progress: settings, the car picked, a note about a contract under way. They're backed up too, but don't
 // count as a difference worth asking about. Ghost laps stay on each device (they can pass Firestore's 1 MB limit)
-const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn"];
+const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","weatherMode","wetGrip","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
 const clProg=sv=>{const o={};for(const k in sv)if(k!=="gen"&&!CL_PREFS.includes(k))o[k]=sv[k];return clHash(clCanon(o))};
@@ -6916,7 +7034,7 @@ function frame(ts){
   // photo mode stops the scenery's clocks too (sea, foam, boats, grass, fish, clouds); they carry on from the same
   // point afterwards. Showing and hiding by distance still follows the photo camera
   const wdt=state==="PHOTO"?0:dt;if(state!=="PHOTO")skyClock+=raw;
-  applyDayNight();updateLampLights();if(VTL.size)updateVegetation(wdt);if(water)updateSea(wdt);
+  updateWeather(dt);applyWeather();applyDayNight();updateLampLights();if(VTL.size)updateVegetation(wdt);if(water)updateSea(wdt);
   fishT+=wdt;
   for(const f of fishes){const ph=fishT*.5+f.ph;f.g.position.copy(gW(12+Math.sin(ph)*7.5,f.zc,f.yc+Math.sin(fishT*.9+f.ph*1.7)*.5));f.g.rotation.y=f.yaw+(Math.cos(ph)>0?0:Math.PI)}
   if(aquaLight)aquaLight.intensity=1.2+Math.sin(fishT*2)*.2;
@@ -6946,7 +7064,7 @@ const STEPS=[
   ["Setting up events",()=>{buildEvents();buildGates();buildRadars();buildLandmarks();buildJobs()}],
   ["Filling the roads",()=>{initTraffic();buildMapImage()}],
   ["Parking your cars",()=>{parkAll(null);carLights()}],
-  ["Lighting the garage",()=>{studioEnvTex()}],
+  ["Lighting the garage",()=>{studioEnvTex();if(!CAR_ENV.tex)updateCarEnv(true)}],
   // The first time a surface is drawn, its picture is sent to the graphics card and its program is built. Left
   // alone, that all lands on the frame the garage door opens. Done here, it is part of the loading bar instead
   ["Warming up",warmUp],
@@ -6973,7 +7091,7 @@ function boot(){
     return;
   }
   modelsStart();
-  layoutHUD();updateMoney();syncPause();applyDayNight();
+  layoutHUD();updateMoney();syncPause();applyWeather();applyDayNight();
   gSel=Math.max(0,save.owned.indexOf(save.cur));buildGarageUI();gPick(gSel);
   const g=garageWant();camP.copy(g.pos).add(new V3(0,2,0));camL.copy(g.look);
   $("chCam").textContent="CAM: "+CAMS[camMode];
