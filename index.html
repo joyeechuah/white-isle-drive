@@ -1185,7 +1185,7 @@ let photoLook=null;
 // the clouds' clock: real time since the page opened, less the time spent in photo mode (frame() advances it)
 let skyClock=0;
 function applyDayNight(){
-  const L=photoLook,th=((L&&L.tod!==undefined?L.tod:save.tod)-6)/24*TAU;
+  const L=photoLook,tod=L&&L.tod!==undefined?L.tod:typeof RPL!=="undefined"&&RPL.on?RPL.tod:save.tod,th=(tod-6)/24*TAU;
   SUN.set(Math.cos(th),Math.sin(th),.42).normalize();
   const e=SUN.y;
   let i=0;while(i<SKYK.length-2&&e>SKYK[i+1].e)i++;
@@ -5653,7 +5653,7 @@ const RPL_HZ=20,RPL_DT=1/RPL_HZ,RPL_CAP=900,RPL_P_STRIDE=14,RPL_E_STRIDE=6,RPL_A
 const RPL_SPEEDS=[.25,.5,1,2];
 const RPL_CAMS=["HELICOPTER","LOW WHEEL","HOOD","FREE ORBIT"];
 const RPL={
-  on:false,prev:null,playing:true,speedIdx:2,camIdx:0,playT:0,
+  on:false,prev:null,playing:true,speedIdx:2,camIdx:0,playT:0,tod:13,
   cap:RPL_CAP,head:0,len:0,acc:0,clock:0,trN:0,
   t:/** @type {Float64Array|null} */ (null),
   p:/** @type {Float32Array|null} */ (null),
@@ -5665,6 +5665,7 @@ const RPL={
   saved:/** @type {any} */ (null),
   rivals:/** @type {any[]} */ ([]),
   orbitYaw:.6,orbitPitch:.26,orbitDist:7.5,ptr:new Map(),pinch:null,last:null,
+  ui:{play:"",spd:"",cam:"",meta:"",scrub:"",time:""},
   curSample:{x:0,y:0,z:0,vx:0,vz:0,h:0,pitch:0,roll:0,steer:0,vF:0,brake:0,gear:0,slip:0,damage:0}
 };
 const rplV1=new V3(),rplV2=new V3(),rplCamPos=new V3(),rplCamLook=new V3();
@@ -5687,10 +5688,10 @@ function replayBounds(){
   const t0=RPL.t[first],t1=RPL.t[last];
   return{first,last,t0,t1,dur:Math.max(0,t1-t0)};
 }
-function replayWriteSample(){
+function replayWriteSample(sampleT){
   if(!RPL.t||!pc)return;
   const idx=RPL.head,N=RPL.trN;
-  RPL.t[idx]=RPL.clock;
+  RPL.t[idx]=sampleT;
   const fx=Math.sin(P.h),fz=Math.cos(P.h),vF=P.vx*fx+P.vz*fz,vS=P.vx*-fz+P.vz*fx;
   const kph=Math.abs(vF)*3.6,gi=gearInfo(kph,curCar().top,vF<-.5);
   const gear=gi.g==="R"?-1:gi.n,brake=(kB()||P.aBrk)&&vF>.5?1:0;
@@ -5722,9 +5723,10 @@ function replayWriteSample(){
 }
 function replayRecord(dt){
   if(state!=="DRIVE"||!RPL.t||!pc||!(dt>0))return;
-  if(RPL.len===0){RPL.acc=0;replayWriteSample();return}
-  RPL.acc=Math.min(RPL.acc+dt,RPL_DT*2);
-  while(RPL.acc>=RPL_DT){RPL.acc-=RPL_DT;RPL.clock+=RPL_DT;replayWriteSample()}
+  if(RPL.len===0){RPL.acc=0;RPL.clock=0;replayWriteSample(0);return}
+  // Stamp each sample with its exact real physics capture time (RPL.clock) and never emit duplicate poses in one frame.
+  RPL.clock+=dt;RPL.acc+=dt;
+  if(RPL.acc>=RPL_DT-1e-6){RPL.acc=RPL.acc>=RPL_DT?RPL.acc%RPL_DT:0;replayWriteSample(RPL.clock)}
 }
 function replayIdxAt(T){
   const b=replayBounds();
@@ -5784,10 +5786,10 @@ function replayApplyAt(T,playDt){
   const cs=RPL.curSample;
   cs.x=x;cs.y=y;cs.z=z;cs.vx=vx;cs.vz=vz;cs.h=h;cs.pitch=pitch;cs.roll=roll;
   cs.steer=steer;cs.vF=vF;cs.brake=brake;cs.gear=gear;cs.slip=slip;cs.damage=damage;
-  // Weather & Time of Day playback (without mutating worldNight or triggering persist)
+  // Weather & Time of Day playback via replay-local RPL.tod (save.tod & worldNight remain untouched)
   const pe=RPL.env,eo0=i0*RPL_E_STRIDE,eo1=i1*RPL_E_STRIDE;
   let td=pe[eo1]-pe[eo0];if(td>12)td-=24;else if(td<-12)td+=24;
-  save.tod=((pe[eo0]+td*u)%24+24)%24;
+  RPL.tod=((pe[eo0]+td*u)%24+24)%24;
   let ws=0;for(let k=0;k<4;k++){WTH.w[k]=lerp(pe[eo0+1+k],pe[eo1+1+k],u);ws+=WTH.w[k]}
   if(ws>0)for(let k=0;k<4;k++)WTH.w[k]/=ws;
   WTH.wet=clamp(lerp(pe[eo0+5],pe[eo1+5],u),0,1);
@@ -5841,24 +5843,29 @@ function replayCamApply(dt){
   camera.updateProjectionMatrix();
 }
 function fmtRpl(s){const a=Math.max(0,s),m=Math.floor(a/60),r=a-m*60;return m+":"+(r<10?"0":"")+r.toFixed(1)}
-function replaySyncUI(){
-  const b=replayBounds(),rel=clamp(RPL.playT-b.t0,0,b.dur);
-  const spd=RPL_SPEEDS[RPL.speedIdx],cam=RPL_CAMS[RPL.camIdx];
-  $("rpPlay").textContent=RPL.playing?"PAUSE":"PLAY";
-  $("rpPlay").classList.toggle("on",RPL.playing);
-  $("rpSpd").textContent=spd+"×";
-  $("rpCam").textContent=cam;
-  $("rpMeta").textContent=cam+" · "+spd+"×";
-  $("rpScrub").value=String(b.dur>0?Math.round(rel/b.dur*1000):0);
-  $("rpTime").textContent=fmtRpl(rel)+" / "+fmtRpl(b.dur);
+function replaySyncButtons(){
+  const spd=RPL_SPEEDS[RPL.speedIdx],cam=RPL_CAMS[RPL.camIdx],play=RPL.playing?"PAUSE":"PLAY";
+  const spdTxt=spd+"×",meta=cam+" · "+spdTxt,ui=RPL.ui;
+  if(ui.play!==play){ui.play=play;$("rpPlay").textContent=play;$("rpPlay").classList.toggle("on",RPL.playing)}
+  if(ui.spd!==spdTxt){ui.spd=spdTxt;$("rpSpd").textContent=spdTxt}
+  if(ui.cam!==cam){ui.cam=cam;$("rpCam").textContent=cam}
+  if(ui.meta!==meta){ui.meta=meta;$("rpMeta").textContent=meta}
 }
-function replayTogglePlay(){if(!RPL.on)return;RPL.playing=!RPL.playing;if(RPL.playing){const b=replayBounds();if(RPL.playT>=b.t1-.01)RPL.playT=b.t0}replaySyncUI()}
-function replaySpeedNext(dir=1){if(!RPL.on)return;RPL.speedIdx=(RPL.speedIdx+dir+RPL_SPEEDS.length)%RPL_SPEEDS.length;replaySyncUI()}
-function replayCamNext(dir=1){if(!RPL.on)return;RPL.camIdx=(RPL.camIdx+dir+RPL_CAMS.length)%RPL_CAMS.length;replayCamApply(0);replaySyncUI()}
+function replaySyncTime(){
+  const b=replayBounds(),rel=clamp(RPL.playT-b.t0,0,b.dur),ui=RPL.ui;
+  const scrub=String(b.dur>0?Math.round(rel/b.dur*1000):0);
+  const time=fmtRpl(rel)+" / "+fmtRpl(b.dur);
+  if(ui.scrub!==scrub){ui.scrub=scrub;$("rpScrub").value=scrub}
+  if(ui.time!==time){ui.time=time;$("rpTime").textContent=time}
+}
+function replaySyncUI(){replaySyncButtons();replaySyncTime()}
+function replayTogglePlay(){if(!RPL.on)return;RPL.playing=!RPL.playing;if(RPL.playing){const b=replayBounds();if(RPL.playT>=b.t1-.01)RPL.playT=b.t0}replaySyncButtons();replaySyncTime()}
+function replaySpeedNext(dir=1){if(!RPL.on)return;RPL.speedIdx=(RPL.speedIdx+dir+RPL_SPEEDS.length)%RPL_SPEEDS.length;replaySyncButtons()}
+function replayCamNext(dir=1){if(!RPL.on)return;RPL.camIdx=(RPL.camIdx+dir+RPL_CAMS.length)%RPL_CAMS.length;replayCamApply(0);replaySyncButtons()}
 function replaySeek(frac){
   if(!RPL.on)return;
   const b=replayBounds(),nextT=b.t0+clamp(frac,0,1)*b.dur,delta=nextT-RPL.playT;
-  RPL.playT=nextT;replayApplyAt(RPL.playT,delta);replaySyncUI();
+  RPL.playT=nextT;replayApplyAt(RPL.playT,delta);replaySyncTime();
 }
 function replayEnter(fromState){
   if(RPL.on||!pc)return false;
@@ -5876,13 +5883,17 @@ function replayEnter(fromState){
       rot:t.c&&t.c.G?t.c.G.rotation.clone():null,wheelX:t.c&&t.c.wheels?t.c.wheels.map(w=>w.rotation.x):null})),
     rivals:RPL.rivals.map(m=>({vis:!!(m&&m.G&&m.G.visible),pos:m&&m.G?m.G.position.clone():null,
       rot:m&&m.G?m.G.rotation.clone():null,wheelX:m&&m.wheels?m.wheels.map(w=>w.rotation.x):null})),
+    ghostVis:!!(GH.m&&GH.m.G&&GH.m.G.visible),evGhostVis:!$("evGhost").classList.contains("hide"),
     wth:{cur:WTH.cur,next:WTH.next,t:WTH.t,dur:WTH.dur,hold:WTH.hold,w:WTH.w.slice(),wet:WTH.wet,rainT:WTH.rainT},
-    tod:save.tod,skyClock,fishT,worldNight,
+    tod:save.tod,skyClock,fishT,seaT,grassT:grassT.value,
+    boats:BOATS.map(bo=>bo.move?{a:bo.a,x:bo.x,z:bo.z,yaw:bo.yaw}:null),
+    worldNight,
     cam:{camMode,camYaw,camP:camP.clone(),camL:camL.clone(),camOff:camOff.clone(),camLOff:camLOff.clone(),camPSet:camPSet.clone(),
       camBoom,lookingBehind,pos:camera.position.clone(),q:camera.quaternion.clone(),up:camera.up.clone(),fov:camera.fov}
   };
-  clearInput();show("pause",false);show("result",false);hudOn(false);audioOn(false);
-  RPL.on=true;RPL.playing=true;RPL.speedIdx=2;RPL.camIdx=0;RPL.playT=b.t0;
+  clearInput();show("pause",false);show("result",false);hudOn(false);audioOn(false);ghostHide();
+  RPL.on=true;RPL.playing=true;RPL.speedIdx=2;RPL.camIdx=0;RPL.playT=b.t0;RPL.tod=save.tod;
+  RPL.ui.play=RPL.ui.spd=RPL.ui.cam=RPL.ui.meta=RPL.ui.scrub=RPL.ui.time="";
   RPL.orbitYaw=P.h+Math.PI*.75;RPL.orbitPitch=.26;RPL.orbitDist=7.5;RPL.ptr.clear();RPL.pinch=null;RPL.last=null;
   setState("REPLAY");show("replay",true);CAR_ENV.dirty=true;
   replayApplyAt(RPL.playT,0);replaySyncUI();
@@ -5905,10 +5916,14 @@ function replayExit(){
     showDamageSmoke(pc,P.damage||0,0);
     TRAFFIC.forEach((t,i)=>{const q=S.traffic[i];if(!q||!t.c||!t.c.G)return;t.c.G.visible=q.vis;if(q.pos)t.c.G.position.copy(q.pos);if(q.rot)t.c.G.rotation.copy(q.rot);if(q.wheelX&&t.c.wheels)t.c.wheels.forEach((w,j)=>{w.rotation.x=q.wheelX[j]})});
     RPL.rivals.forEach((m,i)=>{const q=S.rivals[i];if(!q||!m||!m.G)return;m.G.visible=q.vis;if(q.pos)m.G.position.copy(q.pos);if(q.rot)m.G.rotation.copy(q.rot);if(q.wheelX&&m.wheels)m.wheels.forEach((w,j)=>{w.rotation.x=q.wheelX[j]})});
+    if(GH.m&&GH.m.G)GH.m.G.visible=!!S.ghostVis;
+    show("evGhost",!!S.evGhostVis);
     WTH.cur=S.wth.cur;WTH.next=S.wth.next;WTH.t=S.wth.t;WTH.dur=S.wth.dur;WTH.hold=S.wth.hold;
     for(let k=0;k<4;k++)WTH.w[k]=S.wth.w[k];
     WTH.wet=S.wth.wet;WTH.rainT=S.wth.rainT;
-    save.tod=S.tod;skyClock=S.skyClock;fishT=S.fishT;worldNight=S.worldNight;
+    save.tod=S.tod;RPL.tod=S.tod;skyClock=S.skyClock;fishT=S.fishT;seaT=S.seaT;grassT.value=S.grassT;
+    if(S.boats)BOATS.forEach((bo,i)=>{const q=S.boats[i];if(q){bo.a=q.a;bo.x=q.x;bo.z=q.z;bo.yaw=q.yaw}});
+    worldNight=S.worldNight;
     camMode=S.cam.camMode;camYaw=S.cam.camYaw;camP.copy(S.cam.camP);camL.copy(S.cam.camL);
     camOff.copy(S.cam.camOff);camLOff.copy(S.cam.camLOff);camPSet.copy(S.cam.camPSet);
     camBoom=S.cam.camBoom;lookingBehind=S.cam.lookingBehind;
@@ -5916,23 +5931,25 @@ function replayExit(){
     fitZoom();camera.updateProjectionMatrix();
   }
   RPL.rivals=[];
-  CAR_ENV.dirty=true;applyWeather();applyDayNight();updateLampLights();
+  CAR_ENV.dirty=true;applyWeather();applyDayNight();updateLampLights();if(water)updateSea(0);
   clearInput();hudOn(true);
   if(RPL.prev==="PAUSE"){setState("PAUSE");syncPause();show("pause",true)}
   else if(RPL.prev==="RESULT"){setState("RESULT");show("result",true)}
   else{setState("DRIVE");audioOn(true)}
+  if(CL&&CL.replayDue){const due=CL.replayDue;CL.replayDue=0;if(due>=2)clSync();else clChanged()}
 }
 function replayFrame(dt){
   if(!RPL.on||!pc)return;
   const b=replayBounds();
-  let playDt=0;
+  let playDt=0,ended=false;
   if(RPL.playing&&b.dur>0){
     playDt=dt*RPL_SPEEDS[RPL.speedIdx];
     RPL.playT+=playDt;
-    if(RPL.playT>=b.t1){RPL.playT=b.t1;RPL.playing=false}
+    if(RPL.playT>=b.t1){RPL.playT=b.t1;RPL.playing=false;ended=true}
   }
   replayApplyAt(RPL.playT,playDt);
-  replaySyncUI();
+  if(ended)replaySyncButtons();
+  replaySyncTime();
 }
 // Replay FREE ORBIT pointer controls (attached once on #rpPad, zero listener churn)
 const rpPad=$("rpPad");
@@ -5954,7 +5971,7 @@ $("rpSpd").onclick=()=>replaySpeedNext(1);
 $("rpCam").onclick=()=>replayCamNext(1);
 $("rpPhoto").onclick=()=>photoEnter();
 $("rpExit").onclick=replayExit;
-$("rpScrub").addEventListener("input",e=>{RPL.playing=false;replaySeek((+e.target.value||0)/1000)});
+$("rpScrub").addEventListener("input",e=>{const was=RPL.playing;RPL.playing=false;if(was)replaySyncButtons();replaySeek((+e.target.value||0)/1000)});
 $("pReplay").onclick=()=>{if(state==="PAUSE")replayEnter("PAUSE")};
 $("rReplay").onclick=()=>{if(state==="RESULT")replayEnter("RESULT")};
 
@@ -7163,12 +7180,13 @@ function clLoadMeta(){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY
   const o=Object.assign({uid:null,name:"",email:"",rev:0,prog:"",full:"",at:0,rehash:false,owner:null,ownerName:""},m&&typeof m==="object"?m:{});
   if(o.uid&&!o.owner)o.owner=o.uid;o.ownerName="";return o}
 function clSaveMeta(){try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta))}catch(e){}}
-CL=/** @type {any} */ ({meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null});
+CL=/** @type {any} */ ({meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,replayDue:0});
 const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
 // Later changes don't push a backup already waiting further back (steady progress would otherwise postpone it for good)
 function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
+  if(state==="REPLAY"||(typeof RPL!=="undefined"&&RPL.on)){CL.replayDue=Math.max(CL.replayDue,1);return}
   CL.timer=setTimeout(clSync,Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
 function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender()}
 function clBoot(){
@@ -7244,7 +7262,9 @@ function clUpload(rev,onlyIfChanged){if(tabIdle||CL.applying||CL.signingOut)retu
     CL.meta.rev=r.rev;CL.meta.prog=prog;CL.meta.full=full;CL.meta.diskGen=SAVE.ok?SAVE.gen:CL.meta.diskGen||0;CL.meta.at=Date.now();clOwn();clSaveMeta();clSet("synced");
     if(clHash(clCanon(clPayload(save)))!==full)clChanged()})).catch(e=>clForUser(user,()=>{CL.busy=false;clSet(clOff(e)?"offline":"pending",clErr(e))}))}
 // a backup after the progress changed (a few seconds after, on leaving the page, when back online, and BACK UP NOW)
-function clSync(){clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
+function clSync(){clearTimeout(CL.timer);CL.timer=0;
+  if(state==="REPLAY"||(typeof RPL!=="undefined"&&RPL.on)){if(CL.user)CL.replayDue=2;return Promise.resolve()}
+  if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
   // If the new account could not be read, retry the comparison before writing another player's local progress.
   if(CL.other||CL.mustRead){clSet("connecting");return clReadAccount().catch(clAccountError)}
   const full=clHash(clCanon(clPayload(save)));if(full===CL.meta.full&&CL.st==="synced")return Promise.resolve();
@@ -7420,8 +7440,11 @@ function frame(ts){
   if(save.todMode===0&&(state==="DRIVE"||state==="GARAGE"||state==="EXIT"))save.tod=(save.tod+dt/30*(1+1.4*night))%24;
   // photo mode stops the scenery's clocks too (sea, foam, boats, grass, fish, clouds); they carry on from the same
   // point afterwards. Showing and hiding by distance still follows the photo camera
-  const wdt=state==="PHOTO"?0:dt;if(state!=="PHOTO")skyClock+=raw;
-  updateWeather(dt);applyWeather();applyDayNight();updateLampLights();if(VTL.size)updateVegetation(wdt);if(water)updateSea(wdt);
+  const rplStill=state==="REPLAY"&&!RPL.playing;
+  const wdt=state==="PHOTO"||rplStill?0:state==="REPLAY"?dt*RPL_SPEEDS[RPL.speedIdx]:dt;
+  if(state!=="PHOTO"&&!rplStill)skyClock+=state==="REPLAY"?raw*RPL_SPEEDS[RPL.speedIdx]:raw;
+  if(state!=="REPLAY"){updateWeather(dt);applyWeather();applyDayNight();updateLampLights()}
+  if(VTL.size)updateVegetation(wdt);if(water)updateSea(wdt);
   fishT+=wdt;
   for(const f of fishes){const ph=fishT*.5+f.ph;f.g.position.copy(gW(12+Math.sin(ph)*7.5,f.zc,f.yc+Math.sin(fishT*.9+f.ph*1.7)*.5));f.g.rotation.y=f.yaw+(Math.cos(ph)>0?0:Math.PI)}
   if(aquaLight)aquaLight.intensity=1.2+Math.sin(fishT*2)*.2;

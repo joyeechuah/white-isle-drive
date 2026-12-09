@@ -310,7 +310,8 @@ test.describe("instant replay", () => {
       // Scrub to start (CLEAR midday)
       __T.replaySeek(0.05);
       const atStart = {
-        tod: __T.save.tod,
+        rplTod: __T.RPL.tod,
+        saveTod: __T.save.tod,
         wClear: __T.WTH.w[0],
         wRain: __T.WTH.w[2],
         wet: __T.WTH.wet,
@@ -321,19 +322,20 @@ test.describe("instant replay", () => {
       };
 
       // Try calling persist() in REPLAY and in nested REPLAY -> PHOTO: must NOT touch localStorage
-      __T.save.money += 12345;
+      __T.save.cr += 12345;
       __T.persist();
       const lsDuringReplay = localStorage.getItem(__T.SAVE_KEY);
       __T.photoEnter();
       __T.persist();
       const lsDuringNestedPhoto = localStorage.getItem(__T.SAVE_KEY);
       __T.photoExit();
-      __T.save.money -= 12345;
+      __T.save.cr -= 12345;
 
       // Scrub to end (RAIN night)
       __T.replaySeek(0.95);
       const atEnd = {
-        tod: __T.save.tod,
+        rplTod: __T.RPL.tod,
+        saveTod: __T.save.tod,
         wClear: __T.WTH.w[0],
         wRain: __T.WTH.w[2],
         wet: __T.WTH.wet,
@@ -371,14 +373,16 @@ test.describe("instant replay", () => {
     expect(check.atStart.worldNight).toBe(check.liveNight);
     expect(check.atEnd.worldNight).toBe(check.liveNight);
 
-    // Start of clip is dry clear midday; end is wet rainy night
-    expect(check.atStart.tod).toBeCloseTo(13, 1);
+    // Start of clip is dry clear midday; end is wet rainy night; save.tod never mutates during replay
+    expect(check.atStart.rplTod).toBeCloseTo(13, 1);
+    expect(check.atStart.saveTod).toBeCloseTo(check.liveTod, 5);
     expect(check.atStart.wClear).toBeGreaterThan(0.9);
     expect(check.atStart.wet).toBeLessThan(0.05);
     expect(check.atStart.rough).toBeGreaterThan(0.9);
     expect(check.atStart.lamp).toBeLessThan(0.1);
 
-    expect(check.atEnd.tod).toBeCloseTo(22.5, 1);
+    expect(check.atEnd.rplTod).toBeCloseTo(22.5, 1);
+    expect(check.atEnd.saveTod).toBeCloseTo(check.liveTod, 5);
     expect(check.atEnd.wRain).toBeGreaterThan(0.9);
     expect(check.atEnd.wet).toBeGreaterThan(0.95);
     expect(check.atEnd.rough).toBeLessThan(0.35);
@@ -545,6 +549,271 @@ test.describe("instant replay", () => {
       rplRivalsLen: __T.RPL.rivals.length,
     }));
     expect(afterClose).toEqual({ resRivalsLen: 0, rplRivalsLen: 0 });
+  });
+
+  test("cloud sync never uploads during REPLAY (pending timer or visibilitychange) and syncs live save on exit", async ({ game, page }) => {
+    await page.addInitScript(() => {
+      const K = "__fakeCloud";
+      const st = () =>
+        JSON.parse(localStorage.getItem(K) || "null") || {
+          docs: {},
+          user: null,
+          puts: 0,
+          acct: { uid: "u1", name: "Jo", email: "jo@example.com" },
+        };
+      const keep = (s) => localStorage.setItem(K, JSON.stringify(s));
+      window.__cloudGap = 0;
+      window.__cloudAdapter = {
+        init() {
+          return Promise.resolve(st().user);
+        },
+        signIn() {
+          const s = st();
+          s.user = s.acct;
+          keep(s);
+          return Promise.resolve(s.user);
+        },
+        signOut() {
+          const s = st();
+          s.user = null;
+          keep(s);
+          return Promise.resolve();
+        },
+        get: (uid) => Promise.resolve(st().docs[uid] || null),
+        put(uid, data, rev) {
+          const s = st();
+          const cur = s.docs[uid] || null;
+          if (((cur && cur.rev) || 0) !== rev) return Promise.resolve({ ok: false, doc: cur });
+          s.docs[uid] = Object.assign({}, data, { rev: rev + 1, at: Date.now() });
+          s.puts++;
+          keep(s);
+          return Promise.resolve({ ok: true, rev: rev + 1 });
+        },
+      };
+    });
+
+    await game.open();
+    await page.locator("#gCloud").click();
+    await expect(page.locator("#cloud")).toBeVisible();
+    await page.locator("#clIn").click();
+    await expect.poll(() => game.eval(() => __T.CL.st)).toBe("synced");
+    await game.key("Escape");
+    await game.driveOut();
+    await game.park();
+
+    // Record midday (13.0) then dusk (21.5)
+    await game.eval(() => {
+      __T.save.todMode = 2;
+      __T.save.tod = 13;
+      __T.applyDayNight();
+    });
+    await recordDrive(game, 1.5, true);
+    await game.eval(() => {
+      __T.save.tod = 21.5;
+      __T.applyDayNight();
+    });
+    await recordDrive(game, 1.5, true);
+
+    const during = await game.eval(async () => {
+      const readCloud = () => JSON.parse(localStorage.getItem("__fakeCloud") || "null");
+      // Make a real live save change and arm CL.timer right before entering REPLAY
+      __T.save.cr += 777;
+      const expectedCr = __T.save.cr;
+      __T.persist();
+      const hadTimer = !!__T.CL.timer;
+      const putsBefore = readCloud().puts;
+
+      __T.pauseOn();
+      __T.replayEnter("PAUSE");
+      __T.replaySeek(0.05); // scrub back to tod = 13.0
+      const rplTod = __T.RPL.tod;
+      const liveTod = __T.save.tod;
+
+      // Trigger both a timer-style clSync() and a visibilitychange while hidden
+      await __T.clSync();
+      const putsAfterSyncCall = readCloud().puts;
+
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await Promise.resolve();
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      const putsAfterHidden = readCloud().puts;
+      const replayDue = __T.CL.replayDue;
+
+      __T.replayExit();
+      return { expectedCr, hadTimer, putsBefore, rplTod, liveTod, putsAfterSyncCall, putsAfterHidden, replayDue };
+    });
+
+    expect(during.hadTimer).toBe(true);
+    expect(during.rplTod).toBeCloseTo(13, 1);
+    expect(during.liveTod).toBeCloseTo(21.5, 4);
+    expect(during.putsAfterSyncCall).toBe(during.putsBefore);
+    expect(during.putsAfterHidden).toBe(during.putsBefore);
+    expect(during.replayDue).toBe(2);
+
+    // Exiting replay must flush the deferred sync with live progress & live tod (never scrubbed 13.0)
+    await expect
+      .poll(() => game.eval(() => JSON.parse(localStorage.getItem("__fakeCloud") || "null").puts))
+      .toBe(during.putsBefore + 1);
+    const uploaded = await game.eval(() => {
+      const doc = JSON.parse(localStorage.getItem("__fakeCloud") || "null").docs.u1;
+      return JSON.parse(doc.save);
+    });
+    expect(uploaded.cr).toBe(during.expectedCr);
+    expect(uploaded.tod).toBeCloseTo(21.5, 4);
+  });
+
+  test("uneven frame times (1/60 and 1/30) stamp exact capture times and replay smoothly without sawtooth shake", async ({ game }) => {
+    await startDriving(game);
+
+    const res = await game.eval(() => {
+      __T.replayReset();
+      const P = __T.P;
+      const h0 = P.h;
+      const fx = Math.sin(h0), fz = Math.cos(h0);
+      const speed = 40; // 144 km/h where a 16.7 ms timestamp offset would cause ~0.67 m sawtooth
+      // Alternate uneven frame steps (1/30, 1/30, 1/60) so RPL.acc crosses 50 ms with varying leftovers (0 ms vs 16.7 ms)
+      const pattern = [1 / 30, 1 / 30, 1 / 60];
+      __T.keys.w = true;
+      for (let i = 0; i < 90; i++) {
+        const dt = pattern[i % pattern.length];
+        P.h = h0;
+        P.r = 0;
+        P.steer = 0;
+        P.vx = fx * speed;
+        P.vz = fz * speed;
+        __T.driveUpdate(dt);
+      }
+      __T.keys.w = false;
+
+      // Also verify a single large frame hitch (dt = 0.12 s) never writes duplicate poses under different timestamps
+      const lenBeforeHitch = __T.RPL.len;
+      P.h = h0;
+      P.vx = fx * speed;
+      P.vz = fz * speed;
+      __T.driveUpdate(0.12);
+      const addedByHitch = __T.RPL.len - lenBeforeHitch;
+
+      // Sample replayed positions at evenly spaced playT (every 0.025 s) in the middle of the clip
+      __T.pauseOn();
+      __T.replayEnter("PAUSE");
+      const b = __T.replayBounds();
+      const tStart = b.t0 + 0.25;
+      const tEnd = b.t0 + 1.5;
+      const stepT = 0.025;
+      const pts = [];
+      for (let t = tStart; t <= tEnd + 1e-6; t += stepT) {
+        __T.replayApplyAt(t, 0);
+        pts.push([__T.RPL.curSample.x, __T.RPL.curSample.z]);
+      }
+      __T.replayExit();
+
+      const steps = [];
+      for (let i = 1; i < pts.length; i++) {
+        steps.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      }
+      const mean = steps.reduce((a, v) => a + v, 0) / steps.length;
+      const maxDev = Math.max(...steps.map((s) => Math.abs(s - mean)));
+      return { mean, maxDev, addedByHitch, sampleCount: pts.length };
+    });
+
+    expect(res.addedByHitch).toBe(1);
+    expect(res.mean).toBeGreaterThan(0.9);
+    expect(res.mean).toBeLessThan(1.1);
+    // Smooth constant step within a few cm (old bug produced ~0.5-0.7 m sawtooth spikes)
+    expect(res.maxDev).toBeLessThan(0.05);
+  });
+
+  test("paused replay freezes scenery clocks and DOM writes, and hides/restores the time-trial ghost car", async ({ game }) => {
+    await startDriving(game);
+
+    // Start a time trial with a recorded ghost so GH.m and #evGhost are visible before entering replay
+    const tt = await game.eval(() => {
+      const E = __T.EVENTS.find((e) => e.type === "tt");
+      const pts = [];
+      for (let i = 0; i < 60; i++) {
+        const p = __T.edgePos(E.route, Math.min(E.route.len, i * 6));
+        pts.push(+p.x.toFixed(1), +p.z.toFixed(1), +Math.atan2(p.dx, p.dz).toFixed(2), +(i * 6).toFixed(1));
+      }
+      __T.save.ghostOn = true;
+      __T.save.ghost[E.id] = { c: __T.curId, t: 30, d: pts };
+      __T.startEvent(E);
+      __T.keys.w = true;
+      for (let i = 0; i < 40; i++) __T.driveUpdate(0.05);
+      __T.keys.w = false;
+      __T.pauseOn();
+      return {
+        ghostVisBefore: !!(__T.GH.m && __T.GH.m.G && __T.GH.m.G.visible),
+        evGhostVisBefore: !document.getElementById("evGhost").classList.contains("hide"),
+        sceneryBefore: {
+          seaT: __T.seaT,
+          grassT: __T.grassT.value,
+          skyClock: __T.skyClock,
+          fishT: __T.fishT,
+          boats: __T.BOATS.filter((b) => b.move).map((b) => [b.a, b.x, b.z]),
+        },
+      };
+    });
+    expect(tt.ghostVisBefore).toBe(true);
+    expect(tt.evGhostVisBefore).toBe(true);
+
+    // Enter REPLAY: ghost & #evGhost must hide; while paused, scenery clocks & #replay DOM must not mutate
+    await game.eval(() => {
+      __T.replayEnter("PAUSE");
+      __T.replayTogglePlay(); // pause replay
+    });
+    await game.waitState("REPLAY");
+    await game.frames(2);
+
+    const pausedCheck = await game.eval(async () => {
+      const ghostVisDuring = !!(__T.GH.m && __T.GH.m.G && __T.GH.m.G.visible);
+      const evGhostVisDuring = !document.getElementById("evGhost").classList.contains("hide");
+      const snap = () => ({
+        seaT: __T.seaT,
+        grassT: __T.grassT.value,
+        skyClock: __T.skyClock,
+        fishT: __T.fishT,
+        boats: __T.BOATS.filter((b) => b.move).map((b) => [b.a, b.x, b.z]),
+      });
+      const before = snap();
+      let mutations = 0;
+      const obs = new MutationObserver((list) => {
+        mutations += list.length;
+      });
+      obs.observe(document.getElementById("replay"), { subtree: true, childList: true, characterData: true, attributes: true });
+      for (let i = 0; i < 12; i++) await new Promise((r) => requestAnimationFrame(r));
+      obs.disconnect();
+      const after = snap();
+      // Resume playing briefly so seaT/skyClock advance, then exit and confirm pre-replay scenery is restored
+      __T.replayTogglePlay();
+      for (let i = 0; i < 8; i++) await new Promise((r) => requestAnimationFrame(r));
+      const playedSeaT = __T.seaT;
+      __T.replayExit();
+      return {
+        ghostVisDuring,
+        evGhostVisDuring,
+        before,
+        after,
+        mutations,
+        playedSeaT,
+        ghostVisAfter: !!(__T.GH.m && __T.GH.m.G && __T.GH.m.G.visible),
+        evGhostVisAfter: !document.getElementById("evGhost").classList.contains("hide"),
+        sceneryAfter: snap(),
+      };
+    });
+
+    expect(pausedCheck.ghostVisDuring).toBe(false);
+    expect(pausedCheck.evGhostVisDuring).toBe(false);
+    expect(pausedCheck.after).toEqual(pausedCheck.before);
+    expect(pausedCheck.mutations).toBe(0);
+    expect(pausedCheck.playedSeaT).toBeGreaterThan(pausedCheck.before.seaT);
+    expect(pausedCheck.ghostVisAfter).toBe(true);
+    expect(pausedCheck.evGhostVisAfter).toBe(true);
+    expect(pausedCheck.sceneryAfter.seaT).toBeCloseTo(pausedCheck.before.seaT, 5);
+    expect(pausedCheck.sceneryAfter.grassT).toBeCloseTo(pausedCheck.before.grassT, 5);
+    expect(pausedCheck.sceneryAfter.skyClock).toBeCloseTo(pausedCheck.before.skyClock, 5);
+    expect(pausedCheck.sceneryAfter.fishT).toBeCloseTo(pausedCheck.before.fishT, 5);
+    expect(pausedCheck.sceneryAfter.boats).toEqual(pausedCheck.before.boats);
   });
 
   for (const vp of [
