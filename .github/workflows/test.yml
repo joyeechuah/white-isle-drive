@@ -17,10 +17,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  chromium:
-    name: Playwright (Chromium)
+  # The suite runs split over six machines at once: in one job it took 40 to 60 minutes and was cut off at the
+  # 60-minute limit. tests/support/ci-shards.js balances the files by the times in ci-file-seconds.json
+  shards:
+    name: Chromium shard ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
 
@@ -38,10 +44,17 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
+      - name: Balance the test files by measured running time
+        env:
+          SHARD_COUNT: ${{ strategy.job-total }}
+        run: node tests/support/ci-shards.js "$RUNNER_TEMP/test-lists" "$SHARD_COUNT"
+
       # Playwright starts the local server itself (tests/support/server.js, see playwright.config.js),
       # and the job fails if any test fails
-      - name: Run the tests
-        run: npx playwright test
+      - name: Run the assigned Chromium and WebGL tests
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npx playwright test --test-list="$RUNNER_TEMP/test-lists/$SHARD"
 
       - name: Summarise the results
         if: ${{ !cancelled() }}
@@ -52,8 +65,20 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 14
+
+  # the one check pull requests wait for, under the name the single job had
+  chromium:
+    name: Playwright (Chromium)
+    needs: shards
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard to pass
+        env:
+          SHARD_RESULT: ${{ needs.shards.result }}
+        run: test "$SHARD_RESULT" = success
