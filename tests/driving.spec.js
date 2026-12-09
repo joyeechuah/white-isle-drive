@@ -314,6 +314,17 @@ test.describe("driving", () => {
   });
 
   test("every visit to the sea puts the car back on the road after 0.6 s", async ({ game }) => {
+    // no traffic: a car standing where the reset puts you down (about 1 visit in 20 on the coast road) shoves the car
+    // up to 2 m sideways or sets it moving, which says nothing about where the reset put it. Cars with no road and not
+    // lost stay out (updateTraffic respawns only lost ones)
+    await game.eval(() => {
+      for (const t of __T.TRAFFIC) {
+        t.e = null;
+        t.c.G.visible = false;
+        t.wx = t.wz = 1e6;
+        t.lost = false;
+      }
+    });
     for (let visit = 1; visit <= 2; visit++) {
       const t = await game.eval(() => {
         const T = __T,

@@ -126,7 +126,7 @@ The tests run against the real `index.html`, read fresh on every run. For tests 
 - **Line endings**: the test hooks fit `index.html` with LF or CRLF line endings, and `.gitattributes` checks text out with LF on every system, Windows included, while binary assets come back byte for byte and `vendor/three.min.js` still matches its integrity hash.
 - **Browser audit regressions**: verified fixes for gameplay, graphics, HUD and input defects (`tests/audit-2026-regressions.spec.js`).
 
-GitHub Actions (`.github/workflows/test.yml`) runs ESLint and then the suite on every push to `main` and every pull request. A failing test fails the run, and the HTML report, with screenshots and traces of any failure, is attached to it.
+GitHub Actions (`.github/workflows/test.yml`) runs ESLint and then the suite on every push to `main` and every pull request, split over six machines at once (`tests/support/ci-shards.js` balances them by the running times in `tests/support/ci-file-seconds.json`; `tests/support/ci-weights.js` refreshes those from a passing run's logs). A failing test fails the run, and each machine's HTML report, with screenshots and traces of any failure, is attached to it.
 
 The tests come in two Playwright projects. `chromium` runs the logic and interaction tests with 3D drawing switched off, which is many times faster. `webgl` runs the tests tagged `@webgl`, which draw with real WebGL. Run one with `npx playwright test --project=webgl`.
 
