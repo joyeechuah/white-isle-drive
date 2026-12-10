@@ -105,6 +105,8 @@ for (const raw of ['{"cr":800000', "null", "[]", "42", "{}", '{"owned":"bad","cr
       doc,
       SAVE: { ok: true, gen: 1 },
       tabIdle: false,
+      // the game's screen state: clSync holds cloud writes during an instant replay
+      state: "DRIVE",
       clearTimeout() {},
       clFresh: () => true,
       clProg: JSON.stringify,
