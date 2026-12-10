@@ -21,7 +21,8 @@ jobs:
   # 60-minute limit. tests/support/ci-shards.js balances the files by the times in ci-file-seconds.json
   shards:
     name: Chromium shard ${{ matrix.shard }}/6
-    runs-on: ubuntu-latest
+    # pinned: on ubuntu-26.04 runners Playwright's --with-deps install can't find its font packages (Dec 2026)
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
