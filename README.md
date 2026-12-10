@@ -1,5 +1,7 @@
 # White Isle Drive
 
+![White Isle Drive: a red roadster on the seafront road, with a white-sand beach, palm trees and a sailboat on the sea behind it](docs/white-isle-drive-beach.jpg)
+
 A free-roam driving game set on a Mediterranean island modelled loosely on Ibiza. Cruise the coast roads, buy and collect cars, set records on speed radars, race AI drivers in time trials and races, find the island's landmarks, take on driving contracts and stop for photos. It runs in any modern browser on desktop or phone, with no install and no build step.
 
 ### [▶ Play now](https://joyeechuah.github.io/white-isle-drive/)
