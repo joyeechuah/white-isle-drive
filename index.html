@@ -4093,46 +4093,73 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // allows and the road wants more (satAt), the car lifts off and brakes gently (satLift) instead. Worst case 0.8 m
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
-  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9};
+  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
-function limitFromAngles(ang,sp,aC){
+// jn: the samples that cross a junction. There the roads' centre lines meet at a point, so the turn looks much sharper
+// than the arc a car drives across the junction: it counts as an arc of HD.jR m for a right angle (tighter for a sharper
+// turn). Counted as the kink it was, a right-angle turn asked for about 22 km/h, and the car braked from 130 km/h to
+// a crawl 120 m before a T-junction with only the throttle held (found in Port Meridien, 24 Nov 2026; ported here in
+// Dec 2026, where turned in good time the car slowed to 43 km/h at every town T-junction)
+function limitFromAngles(ang,sp,aC,jn){
   let lim=1e9;
   for(let i=1;i<ang.length-1;i++){
-    const k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4,vc=vCorner(k,aC),dd=i*8;
+    let k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4;
+    if(jn&&jn.length)for(const j of jn)if(i>=j-1&&i<=j+2){
+      const turn=Math.abs(wrapA(ang[Math.min(ang.length-1,j+3)]-ang[Math.max(0,j-2)]));
+      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);break}
+    const vc=vCorner(k,aC),dd=i*8;
     lim=Math.min(lim,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,dd-sp*.35)));
   }
   return lim;
 }
-const lookAhead=sp=>Math.min(240,24+sp*2.4);
+// Include reaction travel and braking distance. The cap bounds each plan to 63 eight-metre samples.
+const lookAhead=sp=>Math.min(480,Math.max(24+sp*2.4,sp*.35+sp*sp/(2*HD.csPlan)));
 function cornerLimit(nr,dir,sp,aC){
   // the fastest speed at which the car can still take the bends coming up,
   // braking at a comfortable rate before each one. The look-ahead carries on
   // through junctions along the straightest way out (at a T-junction that is
   // the turn itself). Also reports how far ahead the next junction is.
-  const look=lookAhead(sp),ang=[];let e=nr.e,s=nr.s,d=0,jD=1e9;
+  const look=lookAhead(sp),ang=[],jn=[];let e=nr.e,s=nr.s,d=0,jD=1e9,jN=null,jLimit=1e9;
   while(d<=look+16){
     const q=edgePos(e,s),h=Math.atan2(q.dx*dir,q.dz*dir);ang.push(h);
     let ns=s+dir*8;d+=8;
     if(ns>e.len||ns<0){
       const over=ns>e.len?ns-e.len:-ns,node=ns>e.len?e.b:e.a;
-      if(node.adj.length>2)jD=Math.min(jD,d-over);
+      if(node.adj.length>2){if(d-over<jD){jD=d-over;jN=node}jn.push(ang.length)}
       let best=null,bd=9;
       for(const a of node.adj){if(a.e===e||(a.e.type==="drive"&&e.type!=="drive"))continue;
         const d2=a.end==="a"?1:-1,q2=edgePos(a.e,d2>0?0:a.e.len),dd=Math.abs(wrapA(Math.atan2(q2.dx*d2,q2.dz*d2)-h));
         if(dd<bd){bd=dd;best={e:a.e,dir:d2}}}
+      // A country approach can meet the coast at an oblique T. Until the driver
+      // chooses an exit, allow enough room for the tighter of the two arcs.
+      if(node.adj.length===3&&e.type==="country"){
+        const inPos=edgePos(e,dir>0?e.len-12:12),incoming=Math.atan2(node.x-inPos.x,node.z-inPos.z);
+        let minTurn=Infinity,maxTurn=0;
+        for(const arm of node.adj)if(arm.e!==e){
+          const out=edgePos(arm.e,arm.end==="a"?12:arm.e.len-12);
+          const turn=Math.abs(wrapA(Math.atan2(out.x-node.x,out.z-node.z)-incoming));
+          minTurn=Math.min(minTurn,turn);maxTurn=Math.max(maxTurn,turn);
+        }
+        if(minTurn>Math.PI/4){
+          const radius=HD.jR/Math.max(1,Math.tan(maxTurn/2));
+          const vc=vCorner(1/radius,aC);
+          jLimit=Math.min(jLimit,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,d-over-HD.jR-sp*.35)));
+        }
+      }
       if(!best)break;
       e=best.e;dir=best.dir;s=dir>0?Math.min(over,e.len):Math.max(0,e.len-over);
     }else s=ns;
   }
-  return{lim:limitFromAngles(ang,sp,aC),jD};
+  return{lim:Math.min(jLimit,limitFromAngles(ang,sp,aC,jn)),jD,jN};
 }
 // the same along a known route (an event, or the GPS line), which knows which way it turns at junctions
 function pathLimit(R,s0,sp,aC){
-  const look=lookAhead(sp),ang=[];
-  for(let d=0;d<=look+16&&s0+d<=R.len;d+=8){const q=edgePos(R,s0+d);ang.push(Math.atan2(q.dx,q.dz))}
-  return limitFromAngles(ang,sp,aC);
+  const look=lookAhead(sp),ang=[],jn=[];let last=null;
+  for(let d=0;d<=look+16&&s0+d<=R.len;d+=8){const q=edgePos(R,s0+d);ang.push(Math.atan2(q.dx,q.dz));
+    const n=junctionAt(q.x,q.z);if(n&&n!==last&&n.adj.length>2)jn.push(ang.length-1);last=n}
+  return limitFromAngles(ang,sp,aC,jn);
 }
 // the middle of the nearest lane, on either side of the road, for a position across it (0 = the centre line);
 // a position beyond the road's edge is left as it is
@@ -4163,15 +4190,24 @@ function stepPlayer(dt){
   // and holding a steering key into a junction slows the car enough to make the turn
   const si=steerIn(),tgt0=Math.abs(si)>.5?Math.sign(si):0;
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
-  let over=0;P.aBrk=false;
+  let over=0,brkMax=HD.csBrake;P.aBrk=false;
+  if(!P.holdT)P.turnRoom=null;
   if(save.assist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
-    const aC=aLatRoad*HD.csGrip;let jD=1e9,path=null,ps=0;
+    const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,path=null,ps=0;
     if(ev&&ev.phase==="run"&&ev.d<14){path=ev.R;ps=ev.sNow}
     else if(!ev&&gps.route&&gps.route.len>40){const tr=trackRoute(gps.route,P.x,P.z,0);if(tr.d<14){path=gps.route;ps=tr.s}}
     if(path){const q=edgePos(path,ps);if(q.dx*f0.x+q.dz*f0.z<.5)path=null}
     if(path)over=vF-pathLimit(path,ps,vF,aC);
-    else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD}
-    if(!path&&P.holdT>.2&&Math.abs(P.steer)>.7&&(jD<32||junctionAt(P.x,P.z)))over=Math.max(over,vF-vCorner(1/16,aC));
+    else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD;jN=c.jN}
+    // a steering key held into a junction: slow enough to make the turn from where it began. Begun about a turning
+    // circle out, the car goes round on an arc of HD.jR m; begun later it needs a tighter one, so it brakes harder,
+    // up to HD.csTurn, since the junction ahead was planned for that arc and a late turn has more speed to lose.
+    // It was a 16 m arc wherever the turn began: late turns ran wide, so the plan ahead had to be a crawl
+    const jx=P.holdT>.2&&Math.abs(P.steer)>.7?junctionAt(P.x,P.z)||(jD<32?jN:null):null;
+    if(jx){
+      if(P.turnRoom==null)P.turnRoom=clamp((jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z+HD.jIn,HD.jMin,HD.jR);
+      over=Math.max(over,vF-vCorner(1/P.turnRoom,aC));brkMax=HD.csTurn;
+    }else P.turnRoom=null;
   }
   // the assist is already turning the car as hard as the tyres allow and the road wants more: lift off rather than
   // accelerate wide (out of a hairpin the car used to power across the centre line)
@@ -4197,7 +4233,7 @@ function stepPlayer(dt){
   else if(brake){if(vF>.5)vF-=bF*bA*dt;else if(P.brkHold||!bHeld){const d=Math.max(bF,6)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}else vF=Math.max(vF-5*bA*dt,-HD.revMax)}
   else if(P.thr>0&&!P.air)vF+=power*P.thr*Math.max(0,1-(vF/vMax)**2)*dt;
   if(!gas&&!brake||over>0){const dec=(.7+.00042*vF*vF)*dt;vF=Math.abs(vF)<=dec?0:vF-Math.sign(vF)*dec}
-  if(over>.6){vF-=Math.min(HD.csBrake,(over-.6)*3)*dt;P.aBrk=true}
+  if(over>.6){vF-=Math.min(brkMax,(over-.6)*3)*dt;P.aBrk=true}
   if(!onRoad){const d=((sand?3:HD.offDrag)+HD.offDragV*Math.abs(vF))*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
   if(hb){const d=6*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
