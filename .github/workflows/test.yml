@@ -56,6 +56,12 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: npx playwright test --test-list="$RUNNER_TEMP/test-lists/$SHARD"
 
+      # the Node regression suite (no browser), on one shard only. The Firestore rules suite needs the
+      # emulator and stays out
+      - name: Run the Node tests
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: npm run test:node
+
       - name: Summarise the results
         if: ${{ !cancelled() }}
         run: node tests/support/summary.js | tee -a "$GITHUB_STEP_SUMMARY"

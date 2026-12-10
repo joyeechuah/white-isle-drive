@@ -7,6 +7,7 @@
     "lint": "node tests/support/lint.js && node tests/support/typecheck.js",
     "test": "playwright test",
     "test:report": "playwright show-report",
+    "test:node": "node --test tests/handover-wave2-regressions.node.cjs",
     "typecheck": "node tests/support/typecheck.js"
   },
   "devDependencies": {
