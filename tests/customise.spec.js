@@ -119,12 +119,13 @@ test.describe("customise", () => {
     expect(await game.eval(() => __T.save.cr)).toBe(credits - 500);
   });
 
-  test("the MX-5 has a recessed cockpit and low roll hoops at both graphics levels", async ({ game }) => {
+  test("every open car has a recessed cockpit and low roll hoops at both graphics levels", async ({ game }) => {
     const views = await game.eval(() => {
       const T = __T;
-      return [1, 2].map(gfx => {
+      const open = T.CARS.filter(c => c.shape === "roadster").map(c => c.id);
+      return [1, 2].flatMap(gfx => open.map(id => {
         T.save.gfx = gfx;
-        const car = T.rebuildCar("mx5"), body = car.shell.children[0];
+        const car = T.rebuildCar(id), body = car.shell.children[0];
         car.G.updateMatrixWorld(true);
         const heightAt = (x, z) => {
           const ray = new THREE.Raycaster(
@@ -139,14 +140,15 @@ test.describe("customise", () => {
           mesh.geometry.computeBoundingBox();
           return mesh.position.y + mesh.geometry.boundingBox.max.y;
         }));
-        return { recess: heightAt(.73, -.5) - heightAt(0, -.5), rearDeck: heightAt(0, -1.5), hoops: hoops.length, highestHoop };
-      });
+        return { id, recess: heightAt(.73, -.5) - heightAt(0, -.5), rearDeck: heightAt(0, -1.5), hoops: hoops.length, highestHoop };
+      }));
     });
+    expect(views.map(view => view.id)).toEqual(["mx5", "tt", "f488", "mx5", "tt", "f488"]);
     for (const view of views) {
-      expect(view.recess).toBeGreaterThan(.15);
-      expect(view.rearDeck).toBeGreaterThan(.9);
-      expect(view.hoops).toBe(2);
-      expect(view.highestHoop).toBeLessThan(1.23);
+      expect(view.recess, view.id).toBeGreaterThan(.15);
+      expect(view.rearDeck, view.id).toBeGreaterThan(.9);
+      expect(view.hoops, view.id).toBe(2);
+      expect(view.highestHoop, view.id).toBeLessThan(1.23);
     }
   });
 
