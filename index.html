@@ -48,7 +48,7 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(255,255,255,.3
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 
 /* loader & motorsport opening */
-#load{position:fixed;inset:0;z-index:200;background:radial-gradient(ellipse at 50% 35%,#172636 0%,#0b121a 48%,var(--bg) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px max(20px,var(--sr)) calc(24px + var(--sb)) max(20px,var(--sl));transition:opacity .6s var(--ease-out),background .7s var(--ease-out)}
+#load{position:fixed;inset:0;z-index:200;background:radial-gradient(ellipse at 50% 35%,#172636 0%,#0b121a 48%,var(--bg) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px max(20px,var(--sr)) calc(40px + var(--sb)) max(20px,var(--sl));transition:opacity .6s var(--ease-out),background .7s var(--ease-out)}
 #load.ready{background:radial-gradient(ellipse at 50% 44%,rgba(8,13,20,.26) 0%,rgba(7,10,15,.72) 62%,rgba(7,10,15,.92) 100%)}
 #load .k{font-size:11px;letter-spacing:.55em;color:var(--acc-hi);font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.85)}
 #load .t{font-family:var(--f-num);font-size:clamp(42px,8vw,74px);font-weight:800;letter-spacing:.12em;line-height:1;text-shadow:0 4px 24px rgba(0,0,0,.85)}
@@ -64,6 +64,9 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(255,255,255,.3
 /* the two ways in, the same size and colour: playing as a guest, or saving progress */
 #lcloud{width:min(280px,100%);margin-top:6px}#lcl{font-size:12px;color:var(--mute);letter-spacing:.04em;text-align:center;max-width:320px;line-height:1.5;text-shadow:0 1px 6px rgba(0,0,0,.9)}#lcl:empty{display:none}
 body.touch #lhint{display:none}
+/* who makes the game and where, along the bottom of the start screen; the screen's bottom padding keeps its place free */
+#lby{position:absolute;left:max(20px,var(--sl));right:max(20px,var(--sr));bottom:calc(14px + var(--sb));font-size:12px;line-height:16px;letter-spacing:.04em;color:var(--mute);text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+@media(max-height:350px){#load{gap:5px;padding-top:8px}}
 
 /* garage */
 #gui{position:fixed;inset:0;z-index:30;pointer-events:none}
@@ -531,6 +534,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button id="lcloud" class="btn gold hide">SAVE MY PROGRESS</button>
   <div id="lcl"></div>
   <div id="lhint" class="hide">or press any key to play</div>
+  <div id="lby">Made in Malaysia by joyeechuah</div>
 </div>
 
 <div id="gui" class="hide">
