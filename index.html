@@ -3291,11 +3291,11 @@ function segCurve(c,counts,out){
 function segCounts(c,n){const m=c.length/2,L=[];let tot=0;for(let i=0;i<m-1;i++){const l=Math.hypot(c[i*2+2]-c[i*2],c[i*2+3]-c[i*2+1])+.02;L.push(l);tot+=l}
   const k=L.map(l=>Math.max(1,Math.round(n*l/tot)));return k}
 // the shape of one car: functions giving each cross-section, and where things are
-function carShape(pr,shape,openCockpit){
+function carShape(pr,shape){
   const S=LOOK[shape],bp=sampleProfile(pr.body),cp=sampleProfile(pr.cabin);
   const z0=bp.z0,z1=bp.z1,zc=(z0+z1)/2,hl=(z1-z0)/2,W=pr.w/2,Ra=pr.wr+.075;
   const arch=z=>{let y=-1;for(const zw of [pr.wb,-pr.wb]){const d=z-zw;if(Math.abs(d)<Ra)y=Math.max(y,pr.wr+Math.sqrt(Ra*Ra-d*d))}return y};
-  const cockpit=z=>openCockpit?smooth01(-1.4,-1.06,z)*(1-smooth01(.15,.45,z)):0;
+  const cockpit=z=>pr.open?smooth01(-1.4,-1.06,z)*(1-smooth01(.15,.45,z)):0;
   const halfW=z=>{const t=Math.min(1,Math.abs((z-zc)/hl));let w=W*Math.pow(Math.max(0,1-Math.pow(t,S.p)),1/S.p);
     // fenders swell a little over the wheels
     for(const zw of [pr.wb,-pr.wb]){const d=Math.abs(z-zw);w+=.03*(1-smooth01(Ra*.6,Ra+.35,d))*Math.min(1,w/.5)}return w};
@@ -3312,7 +3312,7 @@ function carShape(pr,shape,openCockpit){
     if(a>0)for(const i of [1,2,3]){const y=c[i*2+1];if(y<a){c[i*2+1]=a;if(i===1)c[2]=Math.min(c[2],pr.tr-.24)}}
     // up the side the points only ever climb (the lifted arch used to fold the side over itself)
     for(let i=2;i<=7;i++)c[i*2+1]=Math.max(c[i*2+1],c[i*2-1]+.012);
-    // The MX-5's door tops stay high while the centre drops into the open cockpit.
+    // An open car's door tops stay high while the centre drops into the cockpit.
     const recess=cockpit(z);
     c[16]+=hw*.25*recess;c[17]-=.23*recess;c[19]-=.34*recess;
     return c};
@@ -3346,29 +3346,41 @@ function loftGeo(za,zb,secFn,NS,NU0,ends){
 // zr (optional): only the stretch of the car between these z values is painted (the rest stays empty), for small decals
 function paintSurface(za,zb,secFn,TW,TH0,ends,fn,geo,zr0){
   // rows line up with the loft's points: each stretch gets r rows per point
-  const r=Math.max(1,Math.round(TH0/geo.userData.NU)),counts=geo.userData.counts.map(k=>k*r),TH=geo.userData.NU*r;
+  const{zs,NS,NU,counts}=geo.userData,r=Math.max(1,Math.round(TH0/NU)),TH=NU*r,W5=(NU+1)*5;
   const col=new Uint8ClampedArray(TW*TH*4),rm=new Uint8ClampedArray(TW*TH*4),lit=new Uint8ClampedArray(TW*TH*4);
-  const rows=[0,1,2].map(()=>new Float32Array((TH+1)*2)),zr=[0,0,0];
-  const rowAt=(i,buf)=>{const s=Math.min(1,Math.max(0,(i+.5)/TW)),f=ends?.5-.5*Math.cos(Math.PI*s):s,z=za+(zb-za)*f;segCurve(secFn(z),counts,buf);return z};
-  // the texture maps u (0..1 along z, in loft parameter) to the station; the loft above uses the same mapping
-  const zOf=i=>{const s=Math.min(1,Math.max(0,(i+.5)/TW)),f=ends?.5-.5*Math.cos(Math.PI*s):s;return za+(zb-za)*f};
-  let fresh=true;
-  const o={c:1,r:.3,m:.5,l:0,lr:0,lg:0,lb:0},px=(zb-za)/TW;
-  for(let i=0;i<TW;i++){
-    if(zr0){const z=zOf(i);if(z<zr0[0]||z>zr0[1]){fresh=true;continue}}
-    if(fresh){zr[0]=rowAt(i-1,rows[0]);zr[1]=rowAt(i,rows[1]);fresh=false}
-    zr[2]=rowAt(i+1,rows[2]);const A=rows[0],B=rows[1],C=rows[2];
-    for(let j=0;j<TH;j++){const x=B[j*2],y=B[j*2+1],z=zr[1];
-      const jn=j+1,jp=Math.max(0,j-1);let tx=B[jn*2]-B[jp*2],ty=B[jn*2+1]-B[jp*2+1];const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
-      // across: outward normal in the section plane is (ty,-tx) for a curve going up the right side
-      let nx=ty,ny=-tx,nz=0;
-      // along: slope of the surface in z
-      const dz=zr[2]-zr[0]||1e-4,dx=(C[j*2]-A[j*2])/dz,dy=(C[j*2+1]-A[j*2+1])/dz;nz=-(nx*dx+ny*dy);const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
-      o.c=1;o.r=.36;o.m=.35;o.l=0;o.lr=1;o.lg=1;o.lb=1;fn(x,y,z,nx,ny,nz,o,px,j/TH);
-      const q=((TH-1-j)*TW+i)*4,c=Math.round(Math.pow(Math.min(1,o.c),1/2.2)*255);col[q]=col[q+1]=col[q+2]=c;col[q+3]=255;
-      rm[q]=0;rm[q+1]=Math.round(o.r*255);rm[q+2]=Math.round(o.m*255);rm[q+3]=255;
-      lit[q]=Math.round(o.l*o.lr*255);lit[q+1]=Math.round(o.l*o.lg*255);lit[q+2]=Math.round(o.l*o.lb*255);lit[q+3]=255}
-    rows.push(rows.shift());zr[0]=zr[1];zr[1]=zr[2]}
+  // The panels are flat between the loft's rings, so each pixel takes its place (x,y) from the panel it is drawn on. Worked out
+  // on the true curve instead, lamp edges near the nose and the tail came out jagged. Normals blend from ring to ring.
+  const at=zs.map(z=>segCurve(secFn(z),counts,new Float32Array((NU+1)*2))),raw=at.map((B,k)=>{
+    const out=new Float32Array(W5),A=at[Math.max(0,k-1)],C=at[Math.min(NS,k+1)],dz=zs[Math.min(NS,k+1)]-zs[Math.max(0,k-1)]||1e-4;
+    for(let j=0;j<=NU;j++){const jn=Math.min(NU,j+1),jp=Math.max(0,j-1),q=j*5;let tx=B[jn*2]-B[jp*2],ty=B[jn*2+1]-B[jp*2+1];const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
+      // across: outward normal in the section plane is (ty,-tx) for a curve going up the right side; along: slope of the surface in z
+      const nz=(tx*(C[j*2+1]-A[j*2+1])-ty*(C[j*2]-A[j*2]))/dz,nl=Math.hypot(1,nz);
+      out[q]=B[j*2];out[q+1]=B[j*2+1];out[q+2]=ty/nl;out[q+3]=-tx/nl;out[q+4]=nz/nl}
+    return out});
+  // Averaged over a few centimetres of skin: the sections' own kinks otherwise leave a ragged edge along the lip.
+  const ring=raw.map((B,k)=>{const out=B.slice();
+    for(let j=0;j<=NU;j++){const q=j*5;let nx=0,ny=0,nz=0;
+      for(let e=Math.max(0,k-6);e<=Math.min(NS,k+6);e++){const A=raw[e],d=(A[q]-B[q])**2+(A[q+1]-B[q+1])**2+(zs[e]-zs[k])**2,w=Math.exp(-d/.0018);nx+=A[q+2]*w;ny+=A[q+3]*w;nz+=A[q+4]*w}
+      const l=Math.hypot(nx,ny,nz)||1;out[q+2]=nx/l;out[q+3]=ny/l;out[q+4]=nz/l}
+    return out});
+  const o={c:1,r:.3,m:.5,l:0,lr:0,lg:0,lb:0,za:0,zb:0,t:0},px=(zb-za)/TW,line5=new Float32Array(W5),sum=new Float64Array(6);let z=0;
+  const column=i=>{const g=Math.max(0,(i+.5)/TW*NS),k=Math.min(NS-1,Math.floor(g)),t=g-k,A=ring[k],B=ring[k+1];
+    for(let q=0;q<W5;q++)line5[q]=A[q]+(B[q]-A[q])*t;z=zs[k]+(zs[k+1]-zs[k])*t;o.za=zs[k];o.zb=zs[k+1];o.t=t};
+  const sample=j=>{const h=Math.max(0,(j+.5)/r),m=Math.min(NU-1,Math.floor(h)),f=h-m,e=1-f,a=m*5,L=line5;
+    o.c=1;o.r=.36;o.m=.35;o.l=0;o.lr=1;o.lg=1;o.lb=1;fn(L[a]*e+L[a+5]*f,L[a+1]*e+L[a+6]*f,z,L[a+2]*e+L[a+7]*f,L[a+3]*e+L[a+8]*f,L[a+4]*e+L[a+9]*f,o,px,j/TH);
+    sum[0]+=Math.min(1,o.c);sum[1]+=o.r;sum[2]+=o.m;sum[3]+=o.l*o.lr;sum[4]+=o.l*o.lg;sum[5]+=o.l*o.lb};
+  const store=(i,j,n)=>{const q=((TH-1-j)*TW+i)*4,k=255/n;col[q]=col[q+1]=col[q+2]=Math.round(Math.pow(sum[0]/n,1/2.2)*255);
+    rm[q]=0;rm[q+1]=Math.round(sum[1]*k);rm[q+2]=Math.round(sum[2]*k);
+    lit[q]=Math.round(sum[3]*k);lit[q+1]=Math.round(sum[4]*k);lit[q+2]=Math.round(sum[5]*k);col[q+3]=rm[q+3]=lit[q+3]=255};
+  for(let i=0;i<TW;i++){column(i);if(zr0&&(z<zr0[0]||z>zr0[1]))continue;for(let j=0;j<TH;j++){sum.fill(0);sample(j);store(i,j,1)}}
+  // A pixel is wide across the nose and the tail. There, each one on an edge takes the average of six points.
+  if(ends&&!zr0){/** @type {{i:number,hit:number[]}[]} */const edge=[];const apart=(p,q)=>Math.abs(col[p]-col[q])+Math.abs(lit[p]-lit[q])+Math.abs(rm[p+1]-rm[q+1])>12;
+    for(let i=0;i<TW;i++){column(i);if(Math.min(z-za,zb-z)>.12)continue;/** @type {number[]} */const hit=[];
+      for(let j=0;j<TH;j++){const q=((TH-1-j)*TW+i)*4;if(j&&apart(q,q+TW*4)||j<TH-1&&apart(q,q-TW*4)||i&&apart(q,q-4)||i<TW-1&&apart(q,q+4))hit.push(j)}
+      if(hit.length)edge.push({i,hit})}
+    for(const{i,hit}of edge){const six=new Float64Array(hit.length*6);
+      for(const di of [-.33,0,.33]){column(i+di);hit.forEach((j,n)=>{sum.fill(0);sample(j-.25);sample(j+.25);for(let e=0;e<6;e++)six[n*6+e]+=sum[e]})}
+      hit.forEach((j,n)=>{sum.set(six.subarray(n*6,n*6+6));store(i,j,6)})}}
   const tex=(a,srgb)=>{const cv=document.createElement("canvas");cv.width=TW;cv.height=TH;cv.getContext("2d").putImageData(new ImageData(a,TW,TH),0,0);
     const t=new THREE.CanvasTexture(cv);t.anisotropy=4;if(srgb)t.encoding=THREE.sRGBEncoding;return t};
   return{col:tex(col,true),rm:tex(rm,false),lit:tex(lit,true)};
@@ -3379,14 +3391,19 @@ const line=(d,w,aa)=>1-smooth01(w,w+aa,Math.abs(d));
 function bodyPaint(K){
   const{S,pr,bp,arch,halfW,hy}=K,F=K.z1,R=K.z0,wsz=pr.ws[0],cab0=K.cz0,cab1=K.cz1;
   const dA=S.doors;
+  // the car's width, floor and deck at the pixel's place along it, on the same panel; the same for a whole column of pixels
+  let seenZ=NaN,hw=0,Bo=0,T=0,a=0,wall=0;
   return(x,y,z,nx,ny,nz,o,px)=>{
-    const ax=Math.abs(x),hw=halfW(z),Bo=bp.bot(z),T=bp.top(z),aa=px*.8;
+    if(z!==seenZ){seenZ=z;const panel=f=>o.zb>o.za?f(o.za)+(f(o.zb)-f(o.za))*o.t:f(z);hw=panel(halfW);Bo=panel(bp.bot);T=panel(bp.top);a=arch(z);wall=Math.max(arch(o.za),arch(o.zb))}
+    const ax=Math.abs(x),aa=px*.8;
     const side=Math.abs(nx)>.55,top=ny>.55;
     let dark=0,glossDark=0;
     // underneath and inside the wheel arches
     if(ny<-.3){o.c=.015;o.r=.85;o.m=0;return}
     if(K.cockpit(z)>.12&&ax<hw*.78&&y<T-.075&&y>T-.42){o.c=.045;o.r=.82;o.m=0;return}
-    const a=arch(z);if(a>0&&y<a+.012&&ax<hw-.02){o.c=.015;o.r=.85;o.m=0;return}
+    // (its end walls, which face the wheel, lean across a panel: they go by the higher of the panel's two rings, up to the
+    // ledge 24 mm above the lip)
+    if(a>0&&y<a+.012&&ax<hw-.02||wall>0&&y<wall+.026&&ny<.2&&(z>(z>0?pr.wb:-pr.wb)?-nz:nz)>.5){o.c=.015;o.r=.85;o.m=0;return}
     // sills between the wheels
     if(S.sill&&side&&y<Bo+.085&&z<pr.wb-K.Ra+.02&&z>-pr.wb+K.Ra-.02)glossDark=1;
     // front: lower intake with honeycomb mesh, splitter & framed upper grille
@@ -3403,7 +3420,7 @@ function bodyPaint(K){
         o.c=((Math.floor(y/.017))&1)?.085:.01;o.r=.32;o.m=.25;return}
     }
     // rear: sculpted diffuser with crisp vertical aero strakes
-    if(nz<-.25&&z<R+.52&&y<Bo+Math.min(.21,(T-Bo)*.42)){
+    if(nz<-.05&&z<R+.52&&y<Bo+Math.min(.21,(T-Bo)*.42)){
       const fin=Math.abs(((x/.115)%1+1)%1-.5)<.065&&ax<hw*.64;
       o.c=fin?.09:.012;o.r=fin?.28:.52;o.m=fin?.15:0;return}
     // headlights: smoked optical housing, bright LED DRL signature, twin projectors & subtle amber corner marker
@@ -3449,7 +3466,7 @@ function bodyPaint(K){
       }
     }
     // side intake behind the doors (mid-engined cars)
-    if(S.intake&&side&&z<dA[0][1]-.06&&z>dA[0][1]-.62){const yt=T-.1-(dA[0][1]-.06-z)*.25;if(y>Bo+.16&&y<yt){o.c=.012;o.r=.6;o.m=0;return}}
+    if(S.intake&&side&&z<dA[0][1]-.06&&z>dA[0][1]-.62&&Math.hypot(z+pr.wb,y-pr.wr)>K.Ra+.04){const yt=T-.1-(dA[0][1]-.06-z)*.25;if(y>Bo+.16&&y<yt){o.c=.012;o.r=.6;o.m=0;return}}
     // engine cover louvres
     if(S.louvre&&top&&z>R+.35&&z<cab0-.05&&ax<hw*.5){if(((z/.06)%1+1)%1<.45){o.c=.015;o.r=.5;o.m=0;return}}
     // panel lines: doors, bonnet, boot
@@ -3488,9 +3505,9 @@ function cabinPaint(K){
   };
 }
 const SHAPE_CACHE={};
-function carParts(pr,shape,q,openCockpit){
-  const key=shape+":"+q+(openCockpit?":open":"");if(SHAPE_CACHE[key])return SHAPE_CACHE[key];
-  const K=carShape(pr,shape,openCockpit),hi=q>0;
+function carParts(pr,shape,q){
+  const key=shape+":"+q;if(SHAPE_CACHE[key])return SHAPE_CACHE[key];
+  const K=carShape(pr,shape),hi=q>0;
   const NS=hi?130:80,NU=hi?30:20,TW=hi?1024:768,TH=hi?512:384;
   const body=loftGeo(K.z0,K.z1,K.sec,NS,NU,true),cabin=loftGeo(K.cz0,K.cz1,K.csec,hi?60:36,hi?18:12,true);
   const bt=paintSurface(K.z0,K.z1,K.sec,TW,TH,true,bodyPaint(K),body),ct=paintSurface(K.cz0,K.cz1,K.csec,hi?512:256,hi?256:128,true,cabinPaint(K),cabin);
@@ -3669,7 +3686,7 @@ function modsInPlace(c,to){
 }
 // how far out the wheels sit: the track, but never so far that the tyre stands outside the body's side over it
 const wheelTrack=(pr,K)=>Math.min(pr.tr,Math.min(K.halfW(pr.wb),K.halfW(-pr.wb))-.15*pr.wr/.36+.01);
-function addMx5Cockpit(add){
+function addOpenCockpit(add){
   const shape=new THREE.Shape();
   shape.moveTo(-.16,0);shape.quadraticCurveTo(-.225,0,-.215,.08);
   shape.quadraticCurveTo(-.19,.18,-.21,.29);shape.quadraticCurveTo(-.22,.36,-.135,.39);
@@ -3694,7 +3711,7 @@ function addMx5Cockpit(add){
   add(new THREE.BoxGeometry(.31,.12,.025),darkInM,0,1.02,-1.26);
 }
 function buildLook(cd,color,env,q,mods){
-  const mx5=cd.id==="mx5",pr=PROF[cd.shape],hi=q>0,parts=carParts(pr,cd.shape,q,mx5),K=parts.K,S=K.S,Mt=lookMats(env,hi),M=Object.assign({},MOD_STOCK,mods||{});
+  const pr=PROF[cd.shape],hi=q>0,parts=carParts(pr,cd.shape,q),K=parts.K,S=K.S,Mt=lookMats(env,hi),M=Object.assign({},MOD_STOCK,mods||{});
   const roof=MOD_ROOF[M.roof],wing=M.wing?MOD_WING[M.wing]:cd.wing;
   const G=new THREE.Group(),shell=new THREE.Group();G.add(shell);
   const bodyM=paintMat(env,hi,color,parts.bt),cabM=paintMat(env,hi,roof===null?color:roof,parts.ct);cabM.roughnessMap=parts.ct.rm;
@@ -3764,10 +3781,7 @@ function buildLook(cd,color,env,q,mods){
   else if(wing==="mid"){add(aeroGeo(.3,.045,pr.w-.24),Mt.carbon,0,rt+.2,R+.36).rotation.x=.08;for(const s of [-1,1])add(new THREE.BoxGeometry(.03,.2,.08),Mt.carbon,s*.5,rt+.09,R+.28)}
   else if(wing==="lip"){const w=add(aeroGeo(.18,.03,pr.w*.82),bodyM,0,rt+.0,R+.2);w.rotation.x=-.12}
   // open-top cars: seats and roll hoops
-  if(mx5)addMx5Cockpit(add);
-  else if(pr.open){const seatM=Mt.black;for(const s of [-1,1]){const st=add(new THREE.BoxGeometry(.48,.6,.14),seatM,s*.38,pr.ws[1]+.16,-.85);st.rotation.x=-.15;
-      add(new THREE.BoxGeometry(.24,.2,.12),seatM,s*.38,pr.ws[1]+.56,-.93);add(new THREE.TorusGeometry(.17,.025,8,16,Math.PI),Mt.chrome,s*.38,pr.ws[1]+.36,-1.15)}
-    add(new THREE.BoxGeometry(pr.cw-.1,.04,1.2),seatM,0,pr.ws[1]-.08,-.6)}
+  if(pr.open)addOpenCockpit(add);
   // contact shadow
   const sh=new THREE.Mesh(new THREE.PlaneGeometry(pr.w+.7,K.z1-K.z0+.8),shadowMat());sh.rotation.x=-Math.PI/2;sh.position.set(0,.02,(K.z0+K.z1)/2);sh.renderOrder=-1;G.add(sh);
   // wheels
