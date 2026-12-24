@@ -7551,7 +7551,7 @@ function frame(ts){
 }
 
 /* ================================================================ BOOT (built in steps so the loader can update) */
-/** @type {[string, () => void][]} */
+/** @type {[string, () => void|Promise<void>][]} */
 const STEPS=[
   ["Laying the roads",()=>{buildNetwork();buildRoadGrid();buildGroundGrid()}],
   ["Shaping the island",buildTerrain],
@@ -7570,23 +7570,48 @@ const STEPS=[
   ["Warming up",warmUp],
 ];
 // what the warm-up did, for the tests and for anyone checking a slow start: pictures sent, any that failed, and how long it took
-const WARM={textures:0,failed:0,ms:0};
-function warmUp(){
+const WARM={textures:0,failed:0,ms:0,programs:0};
+async function warmUp(){
   const seen=new Set(),t0=performance.now();
   const glbWarm=carGlbWarm();
   scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image&&!seen.has(t)){seen.add(t);try{renderer.initTexture(t)}catch(e){WARM.failed++}}}});
-  try{renderer.compile(scene,camera)}catch(e){WARM.failed++}
+  await buildPrograms();
   if(glbWarm){scene.remove(glbWarm);CAR_GLB.warm.tg.dispose()}
   WARM.textures=seen.size;WARM.ms=Math.round(performance.now()-t0);
   // a failure here is not fatal (the surface is prepared when first drawn instead) but it should not pass unseen
   if(WARM.failed)console.warn("Warm-up: "+WARM.failed+" step(s) failed; the first drive may stutter");
+}
+// Left to itself, three.js builds the programs one at a time and waits for each, which was most of the loading time.
+// Here they are all started first, so the graphics driver builds them side by side, and three.js reads them once they
+// are done. It reads a program the moment it makes it, so until then each new one answers with an empty list of uniforms
+async function buildPrograms(){
+  const gl=renderer.getContext(),par=gl.getExtension("KHR_parallel_shader_compile"),r=/** @type {any} */(renderer),list=r.info.programs;
+  const started=[],checks=r.debug.checkShaderErrors,compile=()=>{try{renderer.compile(scene,camera)}catch(e){WARM.failed++}};
+  r.debug.checkShaderErrors=false;
+  list.push=p=>{started.push([p,p.getUniforms]);p.getUniforms=()=>({seq:[]});return Array.prototype.push.call(list,p)};
+  compile();
+  delete list.push;r.debug.checkShaderErrors=checks;
+  // without the extension there is no asking, and the reading below waits for them instead
+  const done=()=>started.filter(([p])=>gl.getProgramParameter(p.program,par.COMPLETION_STATUS_KHR)).length,t0=performance.now();
+  if(par)for(let n;(n=done())<started.length&&performance.now()-t0<60000;){
+    $("lf").style.width=(stepI+n/started.length)/STEPS.length*100+"%";
+    await new Promise(next=>setTimeout(next,30));
+  }
+  for(const[p,read]of started){
+    p.getUniforms=read;
+    if(!gl.getProgramParameter(p.program,gl.LINK_STATUS)){WARM.failed++;console.error("Warm-up: a program failed to build: "+gl.getProgramInfoLog(p.program))}
+  }
+  // have three.js read them again: it skips a material whose lights haven't changed since the last time
+  scene.traverse(o=>{for(const m of [].concat(o.material||[]))r.properties.get(m).lightsStateVersion=-1});
+  compile();
+  WARM.programs=started.length;
 }
 let stepI=0;
 function boot(){
   if(stepI===0&&MODELS.on)carGlbInit();
   if(stepI<STEPS.length){
     const[msg,fn]=STEPS[stepI];$("lmsg").textContent=msg;
-    setTimeout(()=>{try{fn()}catch(err){$("lmsg").textContent="Something went wrong while loading: "+err.message;console.error(err);return}
+    setTimeout(async()=>{try{await fn()}catch(err){$("lmsg").textContent="Something went wrong while loading: "+err.message;console.error(err);return}
       stepI++;$("lf").style.width=stepI/STEPS.length*100+"%";boot()},30);
     return;
   }
