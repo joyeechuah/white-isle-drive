@@ -154,6 +154,28 @@ test.describe("performance", () => {
     expect(await lights()).toEqual(before);
   });
 
+  // Waiting for each graphics program before starting the next one took most of the loading time (13 to 16 s of 24 to 31 s
+  // on a laptop with Intel graphics). Started together, the driver builds them side by side
+  test("the warm-up starts every graphics program before it waits for any of them @webgl", async ({ game, page }) => {
+    await page.addInitScript(() => {
+      window.__glOrder = [];
+      const COMPLETION_STATUS_KHR = 0x91b1; // asking this doesn't wait
+      const note = (what) => { if (document.getElementById("lmsg")?.textContent === "Warming up") window.__glOrder.push(what); };
+      for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+        const { linkProgram, getProgramParameter, getProgramInfoLog } = proto;
+        proto.linkProgram = function (p) { note("start"); return linkProgram.call(this, p); };
+        proto.getProgramParameter = function (p, q) { if (q !== COMPLETION_STATUS_KHR) note("wait"); return getProgramParameter.call(this, p, q); };
+        proto.getProgramInfoLog = function (p) { note("wait"); return getProgramInfoLog.call(this, p); };
+      }
+    });
+    await game.open();
+    const order = await page.evaluate(() => window.__glOrder);
+    const started = order.filter((x) => x === "start").length;
+    expect(started, "programs built by the warm-up").toBeGreaterThan(10);
+    expect(order.lastIndexOf("start"), "the last start comes before the first wait").toBeLessThan(order.indexOf("wait"));
+    expect(await game.eval(() => __T.WARM)).toMatchObject({ failed: 0, programs: started });
+  });
+
   test("leaving the garage builds no new programs and uploads no new pictures @webgl", async ({ game }) => {
     test.setTimeout(600000);
     await game.open({ render: true });
