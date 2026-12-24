@@ -13,6 +13,9 @@ for (const density of [1, 2]) {
         return ratio();
       };
       const initial = ratio();
+      // only the frame times below count: real ones from a computer at about 30 fps, measured just before, made the
+      // first trial look fruitless
+      T.RES.frames.length = 0; T.RES.elapsed = 0;
       // Model a GPU-bound scene: the frame time improves at each lower resolution.
       for (let seconds = 0; seconds < 20;) {
         const dt = .04 * ratio();
