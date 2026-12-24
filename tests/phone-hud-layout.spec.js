@@ -120,12 +120,14 @@ test.describe("phone screens outside driving", () => {
 
   test("garage and dealership upright: the cloud save button is clear of the title, and the paint colours are on one row", async ({ game, page }) => {
     await game.open({ realFonts: true });
-    // the button is there on the game's own site only
-    await game.eval(() => { const b = document.getElementById("gCloud"); b.classList.remove("hide"); b.style.display = "inline-flex"; b.textContent = "SAVE MY PROGRESS"; });
     for (const [width, height] of [[390, 664], [360, 640], [430, 932], [375, 553]]) {
       await page.setViewportSize({ width, height });
       await game.frames(3);
-      const r = await game.eval(() => { const [t, m, c] = ["gtitle", "gMus", "gCloud"].map((id) => document.getElementById(id).getBoundingClientRect()); return { button: c.width, title: Math.min(t.right - c.left, t.bottom - c.top), music: m.bottom - c.top }; });
+      const r = await game.eval(() => {
+        // the button is there on the game's own site only, and the game hides it again whenever it updates it
+        const b = document.getElementById("gCloud"); b.classList.remove("hide"); b.textContent = "SAVE MY PROGRESS";
+        const [t, m, c] = ["gtitle", "gMus", "gCloud"].map((id) => document.getElementById(id).getBoundingClientRect()); return { button: c.width, title: Math.min(t.right - c.left, t.bottom - c.top), music: m.bottom - c.top };
+      });
       expect(r.button).toBeGreaterThan(50);
       expect(r.title, `${width}x${height}: px over the title`).toBeLessThanOrEqual(0);
       expect(r.music, `${width}x${height}: px over the music button`).toBeLessThanOrEqual(0);
