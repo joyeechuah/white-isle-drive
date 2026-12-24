@@ -31,6 +31,7 @@ test.describe("performance", () => {
     await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
     const tStart = Date.now() - t0;
     await page.locator("#lstart").click();
+    await page.locator("#howGo").click();
     await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
     const tGarage = Date.now() - t0;
     const nav = await page.evaluate(() => {

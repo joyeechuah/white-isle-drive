@@ -209,6 +209,29 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
    it switched off, as it is the rest of the time, an iPad that had zoomed in couldn't be pinched back */
 html.zoomed,html.zoomed body,html.zoomed *{touch-action:manipulation!important}
 #iDiff{display:flex;gap:6px;margin-top:12px}#iDiff .mbtn{flex:1;margin:0}#iDiff .mbtn.on{background:#fff;color:#0b0c0e;border-color:#fff}
+/* How to play, over the garage once PLAY is pressed. Keyboard rows (.kb) on a computer, touch rows (.tc) on a phone */
+#howto{z-index:64;padding:max(12px,var(--st)) max(12px,var(--sr)) max(12px,var(--sb)) max(12px,var(--sl))}
+#howPanel{width:min(960px,100%);display:flex;flex-direction:column;overflow:hidden;padding:clamp(14px,2.2vw,26px);border-top:3px solid var(--acc)}
+#howPanel section h3,#howNew h3{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--acc-hi);text-transform:uppercase}
+#howGrid{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px;line-height:1.35}
+#howGrid:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#howGrid>section{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px}
+#howNew{grid-column:1/-1}
+#howNew ul{list-style:none;padding:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 18px}
+#howNew li{display:grid;grid-template-columns:46px 1fr;gap:6px}
+#howNew b{font-family:var(--f-num);letter-spacing:.04em;color:var(--mute)}
+#howGrid dl{margin:0;display:grid;gap:5px}
+#howGrid dl div{display:grid;grid-template-columns:104px 1fr;gap:10px;align-items:baseline}
+#howGrid dt{font-weight:700;font-size:12px;letter-spacing:.04em}
+#howGrid dd{margin:0;color:#d3dae2}
+#howGrid ul{margin:0;padding-left:16px;display:grid;gap:5px;color:#d3dae2}
+#howGrid #howNew ul{padding:0}
+#howGo{flex:none;margin-top:12px;align-self:flex-end;min-width:min(260px,100%);min-height:46px}
+#howto .tc,body.touch #howto .kb{display:none}
+body.touch #howto .tc{display:revert}
+body.touch #howto dl div.tc{display:grid}
+@media(max-width:700px){#howGrid,#howNew ul{grid-template-columns:1fr}#howGo{align-self:stretch}}
+@media(max-height:500px){#howPanel{padding:10px 14px}#howPanel>h3{display:none}#howPanel h2{font-size:22px;margin:0 0 6px}#howGrid{gap:6px}#howGrid>section{padding:7px 10px}#howGo{margin-top:8px}}
 .card .acts{margin-top:18px}
 .card .acts .btn{flex:1}
 .mbtn{display:block;width:100%;background:rgba(255,255,255,.02);border:1px solid var(--line);padding:12px;margin-top:8px;font-size:11px;letter-spacing:.2em;border-radius:var(--r-sm);cursor:pointer;font-weight:700;text-align:center}
@@ -536,6 +559,45 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="lhint" class="hide">or press any key to play</div>
   <div id="lby">Made in Malaysia by joyeechuah</div>
 </div>
+
+<!-- How to play: after every PLAY, before the garage (howShow). What's new comes first: add a line for each update and drop
+     the oldest, keeping four -->
+<div id="howto" class="ov hide" role="dialog" aria-modal="true" aria-labelledby="howTitle"><div class="card" id="howPanel">
+  <h3>WHITE ISLE DRIVE</h3><h2 id="howTitle">How to play</h2>
+  <div id="howGrid" tabindex="0" role="group" aria-labelledby="howTitle">
+    <section id="howNew"><h3>What's new</h3><ul>
+      <li><b>23 Dec</b>Cleaner paintwork, and real cockpits in every open car</li>
+      <li><b>11 Dec</b>Driving assist no longer brakes hard before bends</li>
+      <li><b>10 Dec</b>Instant Replay: watch your last 45 seconds again</li>
+      <li><b>9 Dec</b>Weather: rain, fog and overcast skies</li>
+    </ul></section>
+    <section><h3>Driving</h3><dl>
+      <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
+      <div class="kb"><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Steer (the arrow keys work too)</dd></div>
+      <div class="kb"><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
+      <div class="kb"><dt><kbd>E</kbd></dt><dd>Accept a prompt on screen</dd></div>
+      <div class="kb"><dt><kbd>C</kbd><kbd>B</kbd></dt><dd>Change camera, hold to look behind</dd></div>
+      <div class="kb"><dt><kbd>R</kbd></dt><dd>Back onto the road</dd></div>
+      <div class="kb"><dt><kbd>M</kbd><kbd>V</kbd><kbd>Esc</kbd></dt><dd>Map, photo, pause</dd></div>
+      <div class="tc"><dt>&#9664; &#9654;</dt><dd>Steer</dd></div>
+      <div class="tc"><dt>GAS</dt><dd>Hold to drive</dd></div>
+      <div class="tc"><dt>BRAKE</dt><dd>Stop, let go, and it turns to REVERSE</dd></div>
+      <div class="tc"><dt>HAND BRAKE</dt><dd>For tight turns</dd></div>
+      <div class="tc"><dt>Top bar</dt><dd>MAP, CAM, REAR (hold to look behind), PHOTO, PAUSE</dd></div>
+      <div class="tc"><dt>PAUSE</dt><dd>AUTO GAS and TILT STEERING are in here</dd></div>
+    </dl></section>
+    <section><h3>On the island</h3><ul>
+      <li>Pick a car in the garage, then press DRIVE</li>
+      <li>Slow down at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span></li>
+      <li>Open the map and pick a marker for directions or fast travel</li>
+      <li>Earn credits in races, at speed radars, by finding landmarks and from CONTRACTS in the pause menu</li>
+      <li>Buy cars and take test drives at the Auto Gallery</li>
+      <li>Crashes damage your car. GO HOME in the pause menu repairs it for free</li>
+      <li>Your progress saves on this device by itself</li>
+    </ul></section>
+  </div>
+  <button class="btn gold" id="howGo" type="button">GO TO THE GARAGE</button>
+</div></div>
 
 <div id="gui" class="hide">
   <div id="gtitle"><div class="k">HOME · SANTA EULÀRIA HILLS · <span id="gcount"></span><span id="gcups"></span></div><div class="t">MY GARAGE</div><div id="ghint">Click a car to select it, click it again to drive</div></div>
@@ -4011,7 +4073,7 @@ function pollPad(){
   if(state==="DRIVE"){if(hit(9))pauseOn();else if(hit(8))openMap();else if(hit(3))cycleCam();else if(hit(2)&&promptAct)promptAct()}
   // in the pause menu, B or Start closes a screen opened from it (passport, contracts) before the menu itself
   else if(state==="PAUSE"){if(hit(9)||hit(1)){const sub=PAUSE_SUBS.find(([id])=>!$(id).classList.contains("hide"));if(sub)sub[1]();else pauseOff()}}
-  else if(state==="LOAD"){if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
+  else if(state==="LOAD"){if(howOpen){if(hit(0))howClose()}else if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
   else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}}
   // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back. Other buttons work when preview is closed
   else if(state==="REPLAY"){
@@ -6351,6 +6413,12 @@ const curCar=()=>carById(curId);
 function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
 function setState(s){if(s!=="PAUSE")hideRepair();state=s;carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
 function show(id,on){$(id).classList.toggle("hide",!on)}
+// How to play, between the start screen and the garage. then: what to open once the garage is reached (the cloud save's screen)
+let howOpen=false,howThen=/** @type {(() => void)|null|undefined} */(null);
+function howShow(then){howOpen=true;howThen=then;show("howto",true);$("howGrid").scrollTop=0;$("howGo").focus({preventScroll:true})}
+function howClose(){if(!howOpen)return;howOpen=false;show("howto",false);if(save.music)titleUntil=performance.now()+6000;
+  show("gui",true);setState("GARAGE");const then=howThen;howThen=null;if(then)then()}
+$("howGo").onclick=howClose;
 function hudOn(on){show("hud",on);show("chips",on);show("pads",on&&isTouch)}
 
 /* ---------- player car ---------- */
@@ -7048,6 +7116,8 @@ addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
   if(tabIdle)return;
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}
+  // Enter pressed on the start screen and still held mustn't go straight past How to play
+  if(howOpen){if(e.repeat){if(k==="enter")e.preventDefault()}else if(k==="escape"||k==="enter"&&!kbFocusedButton()){e.preventDefault();howClose()}return}
   if(!$("repair").classList.contains("hide")){if((k==="escape"||k==="p")&&!e.repeat){e.preventDefault();closeRepair()}return}
   // typing in a text field (the number plate) isn't driving or a shortcut; Enter or Escape leaves the field. Sliders (photo
   // mode's zoom and distance) keep the shortcuts: they used to swallow Escape, V, R and Enter while they had focus
@@ -7598,9 +7668,10 @@ function boot(){
   requestAnimationFrame(frame);
   // browsers only allow sound after a tap or key press, so the garage opens on one: the music starts with it
   let entered=false;
-  const enter=()=>{if(entered)return;entered=true;removeEventListener("keydown",onKey,true);
-    if(!window.__autostart){firstGesture();if(save.music)titleUntil=performance.now()+6000;}
-    $("load").style.opacity=0;setTimeout(()=>{show("load",false);show("gui",true);setState("GARAGE")},600)};
+  /** @param {() => void} [then] */
+  const enter=then=>{if(entered)return;entered=true;removeEventListener("keydown",onKey,true);
+    if(!window.__autostart)firstGesture();
+    $("load").style.opacity=0;setTimeout(()=>{show("load",false);if(!window.__autostart){howShow(then);return}show("gui",true);setState("GARAGE")},600)};
   const onKey=e=>{if(clOverlayOpen())return;if(e.key!=="Tab"&&e.key!=="Shift"&&e.key!=="Control"&&e.key!=="Alt"&&e.key!=="Meta")enter()};
   clBoot();
   if(window.__autostart){setTimeout(enter,200);return}
@@ -7608,7 +7679,7 @@ function boot(){
   $("lmsg").textContent="Ready";$("lf").parentNode.classList.add("hide");
   show("lstart",true);show("lhint",true);$("lstart").onclick=()=>enter();addEventListener("keydown",onKey,true);
   // signed in: PLAY carries on (the backup runs by itself); a guest can choose SAVE MY PROGRESS, which plays and opens it
-  clStartScreen(()=>{enter();setTimeout(clOpen,650)});
+  clStartScreen(()=>enter(clOpen));
   try{$("lstart").focus({preventScroll:true})}catch(e){}
 }
 boot();
