@@ -82,10 +82,10 @@ test("a paid repair updates the condition shown in Pause immediately", async ({ 
   await damagedDrive(game, 67);
   await game.eval(() => __T.pauseOn());
   const condition = page.locator("#pRepair");
-  await expect(condition).toContainText("67%");
+  await expect(condition).toHaveText("VEHICLE CONDITION: 67% DAMAGED");
   await condition.click();
   await page.locator("#repairNow").click();
   await page.locator("#repairNow").click();
   await expect(condition).toBeVisible();
-  await expect(condition).toHaveText("VEHICLE CONDITION · 0%");
+  await expect(condition).toHaveText("VEHICLE CONDITION: GOOD");
 });

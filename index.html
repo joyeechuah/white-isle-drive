@@ -43,7 +43,7 @@ html,body{touch-action:none;margin:0;height:100%;height:100dvh;overflow:hidden;b
 .hide{display:none!important}
 button{font-family:inherit;color:inherit;transition:scale .12s var(--ease-out)}
 button:active:not(:disabled){scale:.97}
-button:focus-visible,a.mbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:focus-visible,a.mbtn:focus-visible,body.padnav :is(button,a.mbtn):focus{outline:2px solid var(--acc);outline-offset:2px}
 kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.08);border-radius:3px;padding:0 6px;margin-right:2px}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 
@@ -146,7 +146,7 @@ body.touch #lhint{display:none}
 #evhud span{display:block;font-size:10px;letter-spacing:.18em;color:var(--mute);font-weight:700}
 #evhud b{font-family:var(--f-num);font-size:22px;font-variant-numeric:tabular-nums}
 #evGap.ahead{color:#7be08f}#evGap.behind{color:#ff8a7a}
-#wrong{position:absolute;top:30%;left:50%;transform:translateX(-50%);background:var(--bad);color:#fff;font-weight:800;letter-spacing:.4em;padding:10px 26px;font-size:14px}
+#wrong{position:absolute;top:max(30%,calc(116px + var(--st)));left:50%;transform:translateX(-50%);background:var(--bad);color:#fff;font-weight:800;letter-spacing:.4em;padding:10px 26px;font-size:14px}
 #count{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-family:var(--f-num);font-size:120px;font-weight:800;text-shadow:0 6px 30px rgba(0,0,0,.6)}
 #toasts{position:absolute;top:calc(64px + var(--st));right:calc(14px + var(--sr));display:flex;flex-direction:column;gap:6px;align-items:flex-end;width:min(300px,70vw)}
 .toast{background:var(--panel2);border-left:3px solid #fff;padding:8px 14px;font-size:12px;transition:opacity .35s,transform .35s;max-width:100%}
@@ -184,6 +184,7 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
 /* touch pads */
 #pads{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
 .pz{display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
+.ped{flex-direction:column-reverse;gap:10px}
 .pb{border-radius:50%;background:rgba(18,25,31,.76);border:2px solid rgba(255,255,255,.64);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;letter-spacing:.06em;touch-action:none;backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.38)}
 .pb.on{background:rgba(242,179,61,.32);border-color:var(--acc-hi);color:#fff;transform:scale(.94)}
 #bL,#bR{width:76px;height:76px;font-size:24px}
@@ -261,10 +262,58 @@ body.touch #toasts{top:calc(196px + var(--st))}
 @media (max-height:400px){body.touch #minWrap{top:calc(124px + var(--st) + var(--tlx,0px))}}
 /* landscape phones: the damage pill sits beside the money, level and place instead of under them, so the column
    keeps its height and the minimap stays where it is (stacked, it ran down over the minimap) */
-@media (max-height:520px) and (min-width:561px){body.touch #tl>#damageHud{position:absolute;left:calc(100% + 8px);top:0}}
+@media (max-height:520px) and (min-width:561px){
+  body.touch #tl>#damageHud{position:absolute;left:calc(100% + 8px);top:0}
+  /* messages come up under a panel that's showing (contract, race, streak, test drive) and under WRONG WAY, not over them */
+  body.touch #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide),>#streak:not(.off)) #toasts{top:calc(136px + var(--st))}
+  body.touch #hud:has(>#wrong:not(.hide)) #toasts{top:calc(max(30%,116px + var(--st)) + 42px)}
+  body.touch #toasts{right:calc(146px + var(--sr))}
+  .toast{padding:6px 10px} .toast b{font-size:11px;letter-spacing:.14em} .toast span{font-size:11px}
+  /* the GPS line and the prompt take two lines if they must, so they never meet, and long contracts stay clear of the
+     column on the left and the speedometer */
+  body.touch #minWrap{align-items:flex-start}
+  body.touch #gpsTxt{white-space:normal;max-width:172px}
+  body.touch #prompt{white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 400px - var(--sl) - var(--sr))}
+  body.touch #jobhud{max-width:min(440px,calc(100% - 400px - var(--sl) - var(--sr)))}
+}
+/* up to 860 px wide (a notch takes some of that) the buttons along the top and the damage pill are narrower, and the
+   race and contract panels sit midway between the column on the left and the speedometer */
+@media (max-height:520px) and (min-width:561px) and (max-width:860px){
+  body.touch #chips .chip{padding:4px 6px;min-width:44px;letter-spacing:.12em}
+  body.touch #damageHud .sep{display:block;height:0;overflow:hidden}
+  body.touch #evhud,body.touch #jobhud{left:calc(50% + 39px)}
+  body.touch #evhud>div{min-width:0;padding:6px 8px}
+  body.touch #jobhud{max-width:calc(100% - 330px - var(--sl) - var(--sr))}
+}
+/* shorter still: with its address bar showing, a browser leaves a phone held sideways only 280 to 350 px. The pedals
+   stand side by side, clear of the speedometer; the steering buttons and the minimap (layoutHUD) are a little smaller,
+   and the GPS line sits beside the minimap */
+@media (max-height:359px) and (min-width:561px){
+  #pads{padding-bottom:calc(10px + var(--sb))}
+  #pads .ped{flex-direction:row-reverse}
+  #bL,#bR{width:64px;height:64px}
+  body.touch #minWrap{top:calc(116px + var(--st) + var(--tlx,0px));flex-direction:row}
+  body.touch #gpsTxt{margin-top:16px;max-width:190px}
+  body.touch #prompt{bottom:calc(76px + var(--sb));font-size:11.5px;letter-spacing:.04em}
+  /* there's no room for a panel, a message under it and the prompt: the prompt comes back when the message has gone */
+  body.touch #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide)):has(>#toasts>*) #prompt{visibility:hidden}
+}
+/* and so do they in a small window on a computer */
+@media (min-width:561px) and (max-width:1070px){
+  body:not(.touch) #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide),>#streak:not(.off)) #toasts{top:calc(136px + var(--st))}
+  body:not(.touch) #hud:has(>#wrong:not(.hide)) #toasts{top:calc(max(30%,116px + var(--st)) + 42px)}
+  /* the panels go under the buttons along the top */
+  body:not(.touch) #hud>:is(#evhud,#jobhud,#streak,#tdPill){top:calc(60px + var(--st))}
+}
+/* narrower than that, to the right of the column too, with the prompt above the minimap and the speedometer */
+@media (min-width:561px) and (max-width:900px){
+  body:not(.touch) :is(#evhud,#jobhud){left:auto;right:calc(14px + var(--sr));transform:none}
+  body:not(.touch) #jobhud{max-width:calc(100% - 240px)}
+  body:not(.touch) #prompt{bottom:calc(236px + var(--sb))}
+}
 body.touch #prompt{bottom:calc(150px + var(--sb))}
 body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
-@media (max-width:980px){#evhud{top:calc(60px + var(--st))}#streak{top:calc(60px + var(--st))}}
+@media (max-width:980px){#evhud,#streak,#hud #tdPill{top:calc(60px + var(--st))}}
 @media (max-width:700px){
   .cname .md{font-size:24px} #gbar,#dBar{padding-top:50px;gap:12px}
   .stats{min-width:0;max-width:none;flex-basis:100%}
@@ -282,7 +331,7 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #chips .chip{flex:1;min-width:0;padding:4px 1px;min-height:44px;letter-spacing:.08em}
   #tl{top:calc(56px + var(--st))}
   body.touch #speedo{top:calc(56px + var(--st))}
-  body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px))}
+  body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px));align-items:flex-start}
   #streak,#hud #tdPill{top:calc(318px + var(--st) + var(--tlx,0px))}
   /* the race panel (position, time, checkpoint) goes in a small column under the speedometer, so it no longer
      sits over the road just ahead of the car */
@@ -290,10 +339,12 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #evhud>div{min-width:0;padding:4px 9px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   #evhud span{font-size:10px;letter-spacing:.14em}
   #evhud b{font-size:17px}
-  #toasts,body.touch #toasts{top:calc(192px + var(--st));bottom:auto;right:calc(14px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(236px,calc(100% - 156px))}
+  #toasts,body.touch #toasts{top:calc(192px + var(--st) + var(--tlx,0px));bottom:auto;right:calc(14px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(236px,calc(100% - 156px))}
   .toast{padding:6px 10px} .toast b{font-size:11px;letter-spacing:.14em} .toast span{font-size:11px}
+  /* in a race the panel is there, so messages come up below it, and WRONG WAY below them */
+  #hud:has(>#evhud:not(.hide)) #toasts{top:calc(318px + var(--st) + var(--tlx,0px))}
   #count{top:44%;font-size:96px}
-  #wrong{top:48%}
+  #wrong{top:max(48%,calc(380px + var(--st) + var(--tlx,0px)))}
   #prompt,body.touch #prompt{bottom:calc(250px + var(--sb));white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 32px)}
   #gtitle .t,#dTitle .t{font-size:21px}
   #gtitle .k,#ghint{max-width:calc(100vw - 196px);letter-spacing:.24em;line-height:1.45}
@@ -320,6 +371,13 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 /* short portrait phones: there's no room for a prompt (house, dealer, an event) under the band below the minimap,
    so while one shows, the band (contract, streak, test drive time) steps aside; it's back as soon as you move on */
 @media (max-width:560px) and (max-height:740px){#hud:has(>#prompt:not(.hide)) :is(#jobhud,#streak,#tdPill){visibility:hidden}}
+/* a small phone held upright (about 550 px tall in a browser, 640 full screen): the contract stands to the left of the
+   pedals, the prompt lower down, and the damage pill takes the level's place, so the minimap needn't move down */
+@media (max-width:560px) and (max-height:650px){
+  #prompt,body.touch #prompt{bottom:calc(186px + var(--sb))}
+  #damageHud:not(.hide)+.lvl{display:none}
+}
+@media (max-width:340px){#pads{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}#bH{width:52px;height:52px}}
 .sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;max-width:280px}
 .cust-on #gbar,.cust-on #gpick,.cust-on #ghint,.cust-on #gMus,.cust-on #gCloud{display:none}
 #cust{position:fixed;right:calc(16px + var(--sr));top:calc(64px + var(--st));bottom:calc(16px + var(--sb));width:min(380px,calc(100% - 32px));z-index:40;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-lg);
@@ -343,8 +401,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 @media (max-width:640px){#cust{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:48%;padding:12px 14px}#cust h2{font-size:20px}#cuMin{display:block}#cust.mini{height:auto}}
 @media (max-height:520px) and (min-width:641px){#cust{top:8px;bottom:8px;width:min(340px,48%)}}
 .swb{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0;flex:none}
-/* larger on touch screens, the ten colours still on one row (at 30 px they took two, as in Port Meridien) */
-@media (pointer:coarse){.sw{gap:7px;max-width:320px}.swb{width:25px;height:25px}.co,#cuViews .co{min-height:40px;padding:8px 11px}#gMus,#gCloud{min-height:42px;display:inline-flex;align-items:center}#chips .chip{min-height:44px;display:inline-flex;align-items:center;justify-content:center}#cuMin{width:44px;height:44px}}
+/* larger on touch screens, the ten or eleven colours still on one row (at 30 px they took two, as in Port Meridien) */
+@media (max-width:560px){#gCloud{top:calc(140px + var(--st))}}
+@media (pointer:coarse){.sw{gap:4px;max-width:320px}.swb{width:25px;height:25px}.co,#cuViews .co{min-height:40px;padding:8px 11px}#gMus,#gCloud{min-height:42px;display:inline-flex;align-items:center}#chips .chip{min-height:44px;display:inline-flex;align-items:center;justify-content:center}#cuMin{width:44px;height:44px}}
 .swb:hover{border-color:rgba(255,255,255,.7)}
 .swb.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 0 4px rgba(255,255,255,.9)}
 #mapZoom{position:absolute;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));display:flex;flex-direction:column;gap:6px}
@@ -352,11 +411,23 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #mapZoom #mapMe{font-size:10px;letter-spacing:.08em}
 #tdPill{position:absolute;top:calc(14px + var(--st));left:50%;transform:translateX(-50%);font-weight:700;letter-spacing:.2em;font-size:11px}
 #dCap{font-size:11px;color:var(--mute);margin-top:4px}
+/* a laptop's browser window is only about 600 to 700 px tall: three columns, so nothing needs scrolling */
+@media (min-width:900px) and (min-height:521px) and (max-height:760px){
+  #pause .card{width:min(900px,100%);grid-template-columns:1fr 1fr 1fr}
+  #pause .mbtn{margin-top:6px}
+}
 @media (max-height:520px){
   /* two columns so the whole pause menu fits a landscape phone without scrolling */
   #pause .card{width:min(600px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:10px;padding:18px 22px}
   #pause .card h3,#pause .card h2,#pRes,#pFb.wide{grid-column:1/-1}
   #pause .card h2{margin-bottom:6px;font-size:24px}
+  /* the repair screen's two choices side by side, so the way back is on the screen too */
+  #repair .card{width:min(600px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:10px;padding:14px 22px}
+  #repair .card>:not(#repairHome,#repairNow){grid-column:1/-1}
+  #repair .card h2{margin-bottom:4px;font-size:24px}
+  #repair .card p{margin:0 0 6px}
+  #repair .repairTrack{margin:4px 0 8px}
+  #repair .mbtn{margin-top:4px}
   #pause .mbtn{padding:9px 8px;margin-top:6px}
   #gbar,#dBar{padding-top:34px;padding-bottom:calc(12px + var(--sb));gap:8px 18px}
   .stats{display:none}
@@ -446,7 +517,8 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #jobhud .jm b{font-size:18px}#jobhud .jm b:empty{display:none}
 #jbTime.low{color:var(--bad)}
 @media (max-width:980px){#jobhud{top:calc(60px + var(--st))}}
-@media (max-width:560px){#jobhud{top:calc(318px + var(--st))}}
+@media (max-width:560px){#jobhud{top:calc(318px + var(--st) + var(--tlx,0px))}}
+@media (max-width:560px) and (max-height:650px){#jobhud{left:calc(14px + var(--sl));transform:none;min-width:0;max-width:calc(100% - 112px)}}
 #phShot{position:absolute;inset:0;pointer-events:auto;background:rgba(5,6,8,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
 #phImg{max-width:min(860px,100%);max-height:calc(100% - 130px);border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 #phShot .acts{justify-content:center}
@@ -570,7 +642,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="vig"></div><div id="mblur"></div><div id="edge"></div>
   <div id="tl">
     <div class="money"><span class="coin">CR</span><b id="crv">0</b></div>
-    <button type="button" id="damageHud" class="hide" aria-label="Vehicle damage. Tap to see repair options.">DAMAGE 0% · REPAIR</button>
+    <button type="button" id="damageHud" class="hide" aria-label="Vehicle damage. Tap to see repair options.">DAMAGE <span id="dmgPct">0</span>%<span class="sep"> · </span>REPAIR</button>
     <div class="lvl"><span>LEVEL <b id="lvv">1</b></span><div class="xp"><i id="xpf"></i></div></div>
     <div class="loc"><span id="zone">EIVISSA</span><span class="num" id="clock">16:30</span></div>
   </div>
@@ -603,7 +675,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <div id="pads" class="hide">
   <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div></div>
   <div class="pz"><div class="pb" id="bH">HAND<br>BRAKE</div></div>
-  <div class="pz" style="flex-direction:column-reverse;gap:10px"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div></div>
+  <div class="pz ped"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div></div>
 </div>
 
 <div id="repair" class="ov hide" role="dialog" aria-modal="true" aria-labelledby="repairTitle">
@@ -1380,6 +1452,9 @@ const RT={
 };
 // lane offsets in RT are for driving on the right; SIDE() turns them to the side the player chose (-1 = left)
 const SIDE=()=>save.side==="R"?1:-1;
+// what is painted or put up for one side only (stop lines, speed limit signs): both are built, the one in use shows
+const SIDED={L:new THREE.Group(),R:new THREE.Group()};
+function sideShow(){SIDED.L.visible=save.side!=="R";SIDED.R.visible=save.side==="R"}
 const YO=.16,WALK_W=2.8;            // road surface above its bed; town pavement width beyond the kerb
 const ROADS=[],NODES=[],EDGES=[];
 const ringPt=a=>{const R=coastR(Math.cos(a),Math.sin(a))*.8;return[Math.cos(a)*R,Math.sin(a)*R]};
@@ -1808,6 +1883,11 @@ function buildRoadMeshes(){
   const lineM=new THREE.MeshBasicMaterial({color:0xf2f2ee,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-20});
   const walkM=new THREE.MeshLambertMaterial({color:0xd9d3c5});
   const curbM=new THREE.MeshLambertMaterial({color:0xb9b3a6});
+  scene.add(SIDED.L,SIDED.R);sideShow();
+  /** @type {Record<string, number[]>} */
+  const stops={L:[],R:[]};
+  const quadGeo=Q=>{const I=[];for(let k=0;k<Q.length/3;k+=4)I.push(k,k+1,k+2,k+1,k+3,k+2);
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(Q,3));g.setIndex(I);g.computeVertexNormals();return g};
   const zebraM=new THREE.MeshBasicMaterial({color:0xf2f2ee,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-24});
   // gravel verge: packed earth and stones, darker where tyres have worn it
   const gc=document.createElement("canvas");gc.width=gc.height=256;const gx=gc.getContext("2d");
@@ -1863,17 +1943,17 @@ function buildRoadMeshes(){
     // zebra crossings and stop lines just outside town junctions
     if(e.type==="town"){
       const Q=[];
-      const quad=(s,len,o0,o1)=>{const p=edgePos(e,s),rx=-p.dz,rz=p.dx,y=edgeY(e,s)+ly;
-        for(const[a,o] of [[0,o0],[0,o1],[len,o0],[len,o1]])Q.push(p.x+p.dx*a+rx*o,y,p.z+p.dz*a+rz*o)};
+      const quad=(s,len,o0,o1,out=Q)=>{const p=edgePos(e,s),rx=-p.dz,rz=p.dx,y=edgeY(e,s)+ly;
+        for(const[a,o] of [[0,o0],[0,o1],[len,o0],[len,o1]])out.push(p.x+p.dx*a+rx*o,y,p.z+p.dz*a+rz*o)};
       for(const end of ["a","b"]){
         const nd=e[end];if(!nd.r)continue;
         const s0=end==="a"?nd.r+.8:e.len-nd.r-.8-3;if(s0<0||s0+3>e.len)continue;
         for(let o=-e.half+.6;o<e.half-.5;o+=1.1)quad(s0,3,o,o+.55);
-        if(end==="a")quad(s0+3.6,.35,-e.half+.3,-.15);else quad(s0-.95,.35,.15,e.half-.3);
+        // across the half that drives towards the junction
+        for(const side of ["L","R"]){const right=(side==="R")===(end==="b");
+          quad(end==="a"?s0+3.6:s0-.95,.35,right?.15:-e.half+.3,right?e.half-.3:-.15,stops[side])}
       }
-      if(Q.length){const I=[];for(let k=0;k<Q.length/3;k+=4)I.push(k,k+1,k+2,k+1,k+3,k+2);
-        const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(Q,3));g.setIndex(I);g.computeVertexNormals();
-        rq(g,zebraM,false)}
+      if(Q.length)rq(quadGeo(Q),zebraM,false);
     }
     if(e.type==="town"){
       const keep=free(3);
@@ -1909,6 +1989,7 @@ function buildRoadMeshes(){
     const t=e.type;if(!ROAD_PATHS[t])ROAD_PATHS[t]=new Path2D();
     const P2=ROAD_PATHS[t];P2.moveTo(e.pts[0].x,e.pts[0].z);for(let i=1;i<n;i++)P2.lineTo(e.pts[i].x,e.pts[i].z);
   }
+  for(const side in stops)if(stops[side].length)SIDED[side].add(new THREE.Mesh(quadGeo(stops[side]),zebraM));
   // junction surfaces: the convex outline of the road ends meeting there, laid flat on the junction plateau
   const hull=pts=>{pts=pts.slice().sort((a,b)=>a.x-b.x||a.z-b.z);const cr=(o,a,b)=>(a.x-o.x)*(b.z-o.z)-(a.z-o.z)*(b.x-o.x);
     const lo=[],up=[];for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
@@ -1965,16 +2046,37 @@ function lamp(x,z,y,ax,az,r){const t=tileOf(x,z);LAMPS.push({x:x+ax*2.1,z:z+az*2
   t.glow.push({g:GEO.ball,m:mat(x+ax*2.1,y+6.95,z+az*2.1,0,.32,.14,.32),c:0xffffff});
   addCircle(x,z,.3);}
 
-function ibizaHouse(x,z,h,yaw){
+// where the villas stand and how big each is. They are chosen before anything is planted, so nothing grows in them
+/** @type {{x:number,z:number,h:number,low:number,yaw:number,W:number,D:number,x2:number,W2:number,x3:number|null}[]} */
+const VILLAS=[];
+function villaPlan(x,z,yaw){
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),r=k=>rnd(x+k*7.3,z-k*3.1),W=10+r(3)*6,D=8+r(4)*3,W2=W*(.4+r(5)*.2),x2=(r(7)<.5?-1:1)*(W-W2)/2;
+  const v={x,z,h:-1e9,low:1e9,yaw,W,D,x2,W2,x3:r(8)>.35?-Math.sign(x2||1)*(W/2+1.55):null};
+  // the floor is level with the highest ground under the house and its terrace; stone foundations go down to the lowest
+  for(const [cx,cz,hx,hz] of villaParts(v))for(let a=-1;a<=1;a+=.125)for(let b=-1;b<=1;b+=.125){
+    const lx=cx+a*hx,lz=cz+b*hz,g=meshH(x+lx*cs+lz*sn,z-lx*sn+lz*cs);v.h=Math.max(v.h,g);v.low=Math.min(v.low,g)}
+  v.h-=.1;v.low=Math.min(v.low,v.h)-.3;return v;
+}
+// house, terrace and side wing: middle and half size, in the villa's own directions
+function villaParts(v){const p=[[0,0,v.W/2,v.D/2],[0,v.D/2+3.6,v.W*.525,3.6]];if(v.x3!==null)p.push([v.x3,v.D/2-2.5,1.7,1.9]);return p}
+function inVilla(x,z,pad){
+  for(const v of VILLAS){const dx=x-v.x,dz=z-v.z;if(dx*dx+dz*dz>625)continue;
+    const cs=Math.cos(v.yaw),sn=Math.sin(v.yaw),lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;
+    for(const [cx,cz,hx,hz] of villaParts(v))if(Math.abs(lx-cx)<hx+pad&&Math.abs(lz-cz)<hz+pad)return true}
+  return false;
+}
+function ibizaHouse(v){
+  const {x,z,h,low,yaw,W,D,W2,x2,x3}=v;
   const t=tileOf(x,z).solid,cs=Math.cos(yaw),sn=Math.sin(yaw),r=k=>rnd(x+k*7.3,z-k*3.1);
   const B=(lx,ly,lz,w,hh,dd,c,g)=>t.push({g:g||GEO.box,m:mat(x+lx*cs+lz*sn,h+ly,z-lx*sn+lz*cs,yaw,w,hh,dd),c});
   const WH=[0xf6f3ec,0xf2eee4,0xf8f6f1][Math.floor(r(1)*3)],WH2=0xeae5da,STONE=0xbfb29a,SH=[0x2f6b4f,0x2b5d87,0x7a5232,0x3d7f8a][Math.floor(r(2)*4)],GL=0x1b2228,WOOD=0x7d5c3e;
-  const W=10+r(3)*6,D=8+r(4)*3,H1=3.6,W2=W*(.4+r(5)*.2),D2=D*(.55+r(6)*.2),x2=(r(7)<.5?-1:1)*(W-W2)/2,z2=-(D-D2)/2,H2=3;
+  const H1=3.6,D2=D*(.55+r(6)*.2),z2=-(D-D2)/2,H2=3;
+  // foundations, where the ground falls away under the house
+  for(const [cx,cz,hx,hz] of villaParts(v))B(cx,(low-h)/2,cz,hx*2,h-low,hz*2,STONE);
   // volumes
   B(0,H1/2-.3,0,W,H1+.6,D,WH);B(0,H1+.12,0,W+.24,.3,D+.24,WH2);B(0,.12,0,W+.08,.85,D+.08,STONE);
   B(x2,H1+H2/2,z2,W2,H2,D2,WH);B(x2,H1+H2+.12,z2,W2+.2,.28,D2+.2,WH2);
-  let x3=null;
-  if(r(8)>.35){const W3=3.4,D3=3.8,H3=2.9;x3=-Math.sign(x2||1)*(W/2+W3/2-.15);B(x3,H3/2-.3,D/2-D3/2-.6,W3,H3+.6,D3,WH);B(x3,H3+.12,D/2-D3/2-.6,W3+.2,.26,D3+.2,WH2);B(x3,.12,D/2-D3/2-.6,W3+.06,.85,D3+.06,STONE)}
+  if(x3!==null){const W3=3.4,D3=3.8,H3=2.9;B(x3,H3/2-.3,D/2-D3/2-.6,W3,H3+.6,D3,WH);B(x3,H3+.12,D/2-D3/2-.6,W3+.2,.26,D3+.2,WH2);B(x3,.12,D/2-D3/2-.6,W3+.06,.85,D3+.06,STONE)}
   // door and shuttered windows on the front
   const n=Math.max(2,Math.floor(W/2.9)),door=Math.floor(r(9)*n);
   for(let k=0;k<n;k++){const wx=-W/2+1.4+k*(W-2.8)/(n-1);
@@ -1999,8 +2101,10 @@ function ibizaHouse(x,z,h,yaw){
   for(let k=0;k<4;k++){const lx=px+pw/2-.2-k*.62,lz=D/2+.7+r(20+k)*1.2;
     V(lx,2.98,lz,.56,.24,.62,LEAF[k%2],r(24+k)*3);V(lx+.08,3.14,lz+.12,.42,.2,.44,BG[(k+1)%3],r(28+k)*3)}
   for(const ox of [-1.1,1.1])B(ox*(r(18)<.5?1:-1)+ (door/(n-1||1)-.5)*(W-2.8),.35,D/2+.7,.5,.7,.5,0xb5562e,GEO.trunk);
-  if(r(19)>.45)palm(x+(-W/2-2.2)*cs+(D/2+2.6)*sn,z-(-W/2-2.2)*sn+(D/2+2.6)*cs,h,1);
-  addBox(x,z,W/2,D/2,yaw);if(x3!==null)addBox(x+x3*cs,z-x3*sn,1.8,2,yaw);
+  if(r(19)>.45){const px=x+(-W/2-2.2)*cs+(D/2+2.6)*sn,pz=z-(-W/2-2.2)*sn+(D/2+2.6)*cs;palm(px,pz,meshH(px,pz),1)}
+  // solid: the house, its side wing, and the terrace where it stands well above the ground
+  const [house,terrace,wing]=villaParts(v),solid=(/** @type {number[]} */ [cx,cz,hx,hz],/** @type {number} */ pad)=>addBox(x+cx*cs+cz*sn,z-cx*sn+cz*cs,hx+pad,hz+pad,yaw);
+  solid(house,0);if(wing)solid(wing,.1);if(h-low>.9)solid(terrace,0);
 }
 // Eivissa facades: whitewashed walls, shuttered windows with iron balconies on
 // the upper floors, shopfronts under striped awnings at street level. The lit
@@ -2089,6 +2193,18 @@ function buildScenery(){
       }else{const o=e.half+1.4,lx=p.x-rx*o,lz=p.z-rz*o;lamp(lx,lz,ry,rx,rz)}
     }
   }
+  // whitewashed Ibiza houses on the hills: stacked cubic volumes with flat roofs,
+  // small shuttered windows, a stone base, a timber pergola with bougainvillea,
+  // and a terrace with a pool
+  for(let gx=-1200;gx<1200&&VILLAS.length<100;gx+=62)for(let gz=-1200;gz<1200&&VILLAS.length<100;gz+=62){
+    const x=gx+(rnd(gx,7)-.5)*40,z=gz+(rnd(gz,9)-.5)*40;
+    if(rnd(x,z)>.58)continue;
+    const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
+    const nr=nearestRoad(x,z,120);if(!nr||nr.d<24)continue;
+    if(Math.abs(Hf(x+10,z)-Hf(x-10,z))+Math.abs(Hf(x,z+10)-Hf(x,z-10))>5)continue;
+    VILLAS.push(villaPlan(x,z,Math.atan2(nr.x-x,nr.z-z)));
+  }
+  for(const v of VILLAS)ibizaHouse(v);
   // vegetation scan
   const step=isTouch?19:15;
   for(let gx=-1350;gx<1350;gx+=step)for(let gz=-1350;gz<1350;gz+=step){
@@ -2096,7 +2212,7 @@ function buildScenery(){
     const h=meshH(x,z);if(h<1.3)continue;
     if(inTown(x,z))continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<42||Math.hypot(x-DEALER.x,z-DEALER.z)<40)continue;
-    const nr=nearestRoad(x,z,16);if(nr&&nr.d<nr.e.half+3.5)continue;
+    const nr=nearestRoad(x,z,16);if(nr&&nr.d<nr.e.half+3.5||inVilla(x,z,2))continue;
     const r=rnd(x*.37,z*.53);
     if(h<3.4){if(r<.07)palm(x,z,h,1+rnd(x,1)*.3);continue}
     const n=vegN(x,z);
@@ -2105,18 +2221,6 @@ function buildScenery(){
     else if(n>.05){if(r<.16)olive(x,z,h,.8+rnd(x,3)*.6)}
     else if(r<.035)olive(x,z,h,.7+rnd(x,4)*.4);
     if(r>.985)vegRock(x,z,h,1+rnd(z,5)*2.2);
-  }
-  // whitewashed Ibiza houses on the hills: stacked cubic volumes with flat roofs,
-  // small shuttered windows, a stone base, a timber pergola with bougainvillea,
-  // and a terrace with a pool
-  let villas=0;
-  for(let gx=-1200;gx<1200&&villas<100;gx+=62)for(let gz=-1200;gz<1200&&villas<100;gz+=62){
-    const x=gx+(rnd(gx,7)-.5)*40,z=gz+(rnd(gz,9)-.5)*40;
-    if(rnd(x,z)>.58)continue;
-    const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
-    const nr=nearestRoad(x,z,120);if(!nr||nr.d<24)continue;
-    if(Math.abs(Hf(x+10,z)-Hf(x-10,z))+Math.abs(Hf(x,z+10)-Hf(x,z-10))>5)continue;
-    ibizaHouse(x,z,h,Math.atan2(nr.x-x,nr.z-z));villas++;
   }
   // merge each tile into a few meshes
   const solidM=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -2346,7 +2450,9 @@ function buildDealer(){
   add(new THREE.BoxGeometry(34,7.5,.4),new THREE.MeshPhongMaterial({map:glassMap,shininess:180,specular:0xd2e6f2}),DEALER.x,y+4,DEALER.z-20.1);
   // cantilevered architectural entrance canopy & fascia trim
   add(new THREE.BoxGeometry(35,.32,2.8),new THREE.MeshLambertMaterial({color:0x2b3238}),DEALER.x,y+7.85,DEALER.z-21.4);
-  add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0xb8b3a8}),DEALER.x,y+.2,DEALER.z-28);
+  // the forecourt lies on the ground: cars drive over it, and 30 cm up it hid their wheels
+  let fy=-1e9;for(let a=-23;a<=23;a++)for(let b=-8;b<=8;b++)fy=Math.max(fy,surfH(DEALER.x+a,DEALER.z-28+b));
+  add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0xb8b3a8,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-8}),DEALER.x,fy-.06,DEALER.z-28);
   const c=document.createElement("canvas");c.width=512;c.height=96;const x=c.getContext("2d");
   x.fillStyle="#14191e";x.fillRect(0,0,512,96);x.fillStyle="#d8a852";x.fillRect(24,82,464,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",256,46);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(18,3.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
@@ -2465,7 +2571,8 @@ function grassTex(){
 const grassT={value:0};
 // bushes and grass the car drives into are flattened (crushed), not driven through
 const CRUSH=new Map(),CRC=4,crushM4=new THREE.Matrix4(),crushP=new V3(),crushQ=new THREE.Quaternion(),crushS=new V3();
-function crushAdd(m,i,x,z,r,grass){const k=Math.floor(x/CRC)+","+Math.floor(z/CRC);let a=CRUSH.get(k);if(!a)CRUSH.set(k,a=[]);a.push({m,i,x,z,r,grass,done:false})}
+// (shadow: a shadow-only copy, flattened along with the plant itself but not counted as another one)
+function crushAdd(m,i,x,z,r,grass,shadow){const k=Math.floor(x/CRC)+","+Math.floor(z/CRC);let a=CRUSH.get(k);if(!a)CRUSH.set(k,a=[]);a.push({m,i,x,z,r,grass,shadow,done:false})}
 let brushT=0;
 function updateCrush(dt){
   brushT-=dt;const sp=Math.hypot(P.vx,P.vz);if(sp<1.5)return;
@@ -2477,7 +2584,7 @@ function updateCrush(dt){
       if(Math.abs(al)>2.3+c.r||Math.abs(ac)>1+c.r)continue;
       c.done=true;c.m.getMatrixAt(c.i,crushM4);crushM4.decompose(crushP,crushQ,crushS);
       crushS.set(crushS.x*1.15,crushS.y*(c.grass?.12:.16),crushS.z*1.15);crushP.y-=c.grass?.02:.08;crushM4.compose(crushP,crushQ,crushS);c.m.setMatrixAt(c.i,crushM4);
-      const r=touched.get(c.m)||[1e9,-1];touched.set(c.m,[Math.min(r[0],c.i),Math.max(r[1],c.i)]);if(!c.grass)bushes++}}
+      const r=touched.get(c.m)||[1e9,-1];touched.set(c.m,[Math.min(r[0],c.i),Math.max(r[1],c.i)]);if(!c.grass&&!c.shadow)bushes++}}
   for(const [m,[lo,hi]] of touched){m.instanceMatrix.updateRange.offset=lo*16;m.instanceMatrix.updateRange.count=(hi-lo+1)*16;m.instanceMatrix.needsUpdate=true}
   if(bushes){P.vx*=Math.pow(.97,bushes);P.vz*=Math.pow(.97,bushes);if(brushT<=0){brushT=.18;playBrush(Math.min(1,sp/20))}}
 }
@@ -2488,7 +2595,7 @@ function buildVegetation(){
     const x=gx+(rnd(gx,gz+.5)-.5)*st,z=gz+(rnd(gz,gx+.5)-.5)*st,h=meshH(x,z);if(h<2.6||inTown(x,z))continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<44||Math.hypot(x-DEALER.x,z-DEALER.z)<42)continue;
     const r=rnd(x*.71,z*.29),n=vegN(x,z),p=n>.55?.14:n>-.15?.34:.07;if(r>p)continue;if(junctionAt(x,z))continue;
-    const nr=nearestRoad(x,z,12);if(nr&&nr.d<nr.e.half+2.4)continue;
+    const nr=nearestRoad(x,z,12);if(nr&&nr.d<nr.e.half+2.4||inVilla(x,z,1.2))continue;
     const sl=Math.abs(meshH(x+2,z)-meshH(x-2,z))+Math.abs(meshH(x,z+2)-meshH(x,z-2));
     if(sl>2.6&&r<.06){vegRock(x,z,h,.6+rnd(x,3)*1.4);continue}
     vegShrub(x,z,h,.55+rnd(x,z+4)*.9*(n>-.15?1.2:.8),SHRUB_C[Math.floor(rnd(z,x+6)*SHRUB_C.length)]);
@@ -2497,7 +2604,7 @@ function buildVegetation(){
   for(let gx=-1300;gx<1300;gx+=ost)for(let gz=-1300;gz<1300;gz+=ost){
     const f=fbm(gx*.011,gz*.011);if(f<.62||vegN(gx,gz)>-.05)continue;
     const x=gx+(rnd(gx,3)-.5)*.8,z=gz+(rnd(gz,3)-.5)*.8,h=meshH(x,z);if(h<4||inTown(x,z)||rnd(x,z)>.82)continue;
-    const nr=nearestRoad(x,z,14);if(nr&&nr.d<nr.e.half+4)continue;
+    const nr=nearestRoad(x,z,14);if(nr&&nr.d<nr.e.half+4||inVilla(x,z,2))continue;
     if(Math.abs(meshH(x+3,z)-meshH(x-3,z))+Math.abs(meshH(x,z+3)-meshH(x,z-3))>2)continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<60||Math.hypot(x-DEALER.x,z-DEALER.z)<50)continue;
     vegAlmond(x,z,h,.85+rnd(x,z)*.3);
@@ -2511,7 +2618,7 @@ function buildVegetation(){
         if(h<2.4||junctionAt(x,z))continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1.2)continue;
         const sz=.55+rnd(x,z)*.6;vput("grass",x,h-.05,z,rnd(z,x)*TAU,sz*1.3,sz,sz*1.3,GC[Math.floor(rnd(x+1,z)*GC.length)])}
       if(k%5===0&&rnd(s,e.len+3)<.5){const sg=rnd(s,2)<.5?-1:1,off=e.half+6+rnd(s,4)*24,cx=p.x+rx*off*sg,cz=p.z+rz*off*sg;
-        for(let q=0;q<7;q++){const x=cx+(rnd(q,s)-.5)*7,z=cz+(rnd(s,q)-.5)*7,h=meshH(x,z);if(h<2.6)continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1)continue;
+        for(let q=0;q<7;q++){const x=cx+(rnd(q,s)-.5)*7,z=cz+(rnd(s,q)-.5)*7,h=meshH(x,z);if(h<2.6)continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1||inVilla(x,z,.3))continue;
           const sz=.5+rnd(x,z)*.55;vput("grass",x,h-.05,z,rnd(z,x)*TAU,sz*1.3,sz,sz*1.3,GC[Math.floor(rnd(x+1,z)*GC.length)])}}
     }
   }
@@ -2531,7 +2638,7 @@ function buildVegetation(){
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
     const crush=layer==="shrub"||layer==="grass";
     for(let i=0;i<n;i++){const o=i*10;m.setMatrixAt(i,mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]));m.setColorAt(i,col.setHex(a[o+7]));
-      if(crush)crushAdd(m,i,a[o],a[o+2],Math.max(a[o+4],a[o+6])*(layer==="grass"?.4:.75),layer==="grass");
+      if(crush)crushAdd(m,i,a[o],a[o+2],Math.max(a[o+4],a[o+6])*(layer==="grass"?.4:.75),layer==="grass",!!shadow);
       x0=Math.min(x0,a[o]);x1=Math.max(x1,a[o]);y0=Math.min(y0,a[o+1]);y1=Math.max(y1,a[o+1]+a[o+5]);z0=Math.min(z0,a[o+2]);z1=Math.max(z1,a[o+2])}
     // instanced meshes are culled by their geometry's sphere, so give each one the sphere of its own tile
     g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
@@ -2752,8 +2859,8 @@ function signAtlas(){
   const t=new THREE.CanvasTexture(c);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
 }
 const SLOT=i=>[(i%4)/4,1-Math.floor(i/4)/2];
-function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror){
-  const t=rtl(x,z),cs=Math.cos(yaw),sn=Math.sin(yaw),ax=cs*w/2,az=-sn*w/2,nx=sn,nz=cs;
+function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror,t=rtl(x,z)){
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),ax=cs*w/2,az=-sn*w/2,nx=sn,nz=cs;
   const a=[x-ax,y,z-az],b=[x+ax,y,z+az],cc=[x+ax,y+h,z+az],d=[x-ax,y+h,z-az];
   const [u0,v1]=SLOT(slot),u1=u0+.25,v0=v1-.5,uv=mirror?[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]:[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
   gquad(t.sign,a,b,cc,d,[nx,0,nz],uv);
@@ -2766,6 +2873,8 @@ function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror){
 function buildRoadside(){
   const nearOther=(x,z,e,lim)=>{const nr=nearestRoad(x,z,lim+8);return nr&&nr.e!==e&&nr.d<nr.e.half+lim};
   const clearOfPlaces=(x,z)=>!inTown(x,z)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
+  /** @type {Record<string, any>} */
+  const limits={L:{sign:gcol(),solid:[]},R:{sign:gcol(),solid:[]}};
   for(const e of EDGES){
     if(e.type==="drive"||e.type==="town")continue;
     const country=e.type==="country"||e.type==="coast";
@@ -2831,13 +2940,13 @@ function buildRoadside(){
         if(nearOther(x,z,e,1))continue;
         signBoard(x,edgeY(e,sq)+YO+1.05,z,Math.atan2(-p.dx,-p.dz),.8,.8,0,0,k>0,k<0)}
     }
-    // speed limits every ~450 m, one for each direction of travel
+    // speed limits every ~450 m, one for each direction of travel, beside the lane it is for
     const lim=e.type==="highway"?3:e.type==="coast"?2:1;
-    for(let s=60;s<e.len-60;s+=450)for(const dir of [1,-1]){
+    for(let s=60;s<e.len-60;s+=450)for(const dir of [1,-1])for(const side of ["L","R"]){
       const sq=s+(dir>0?0:30);if(!edgeFree(e,sq,15))continue;
-      const p=edgePos(e,sq),rx=-p.dz*dir,rz=p.dx*dir,o=e.half+1.6,x=p.x+rx*o,z=p.z+rz*o;
+      const sg=side==="R"?dir:-dir,p=edgePos(e,sq),rx=-p.dz*sg,rz=p.dx*sg,o=e.half+1.6,x=p.x+rx*o,z=p.z+rz*o;
       if(nearOther(x,z,e,1)||!clearOfPlaces(x,z))continue;
-      signBoard(x,edgeY(e,sq)+YO+1.5,z,Math.atan2(-p.dx*dir,-p.dz*dir),.9,.9,lim,4,false);
+      signBoard(x,edgeY(e,sq)+YO+1.5,z,Math.atan2(-p.dx*dir,-p.dz*dir),.9,.9,lim,4,false,false,limits[side]);
     }
   }
   // ---- merge per tile
@@ -2851,6 +2960,8 @@ function buildRoadside(){
     if(t.wire.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(t.wire,3));scene.add(new THREE.LineSegments(g,wireM))}
     if(t.glow.length)scene.add(new THREE.Mesh(merge(t.glow),lampMat));
   }
+  for(const side of ["L","R"]){const t=limits[side];if(!t.sign.n)continue;
+    for(const q of [new THREE.Mesh(gbuild(t.sign),signM),new THREE.Mesh(merge(t.solid),solidM)]){q.castShadow=q.receiveShadow=true;SIDED[side].add(q)}}
   buildLampPools();   // every street lamp is placed by now: town, highway and coast lamps, and the pole lights
 }
 function wallRun(pts,H){
@@ -3991,15 +4102,40 @@ function clearInput(){for(const k in keys)keys[k]=false;for(const k in pad)pad[k
 let locked=false,autoHold=false;
 // a game controller (the first one connected, standard layout): left stick steers, right trigger is the gas, left
 // trigger the brake, A the handbrake; Start pauses, View/Back opens the map, Y changes camera, X is the prompt key
-const GP={on:false,index:null,steer:0,gas:0,brake:0,hb:false,rear:false,prev:[]};
+const GP={on:false,index:null,steer:0,gas:0,brake:0,hb:false,rear:false,prev:[],menuA:false};
 // screens opened from the pause menu, and how each closes
 /** @type {[string, () => void][]} */
 const PAUSE_SUBS=[["repair",()=>closeRepair()],["passport",()=>passportClose()],["jobs",()=>jobsClose()],["cups",()=>cupsClose()]];
+// the D-pad and A in a menu (the pause menu and the screens opened from it): the D-pad moves to the nearest button that
+// way, up and down carrying on from the other end, and A presses the one it's on
+let padFrom=null;
+function padFocus(el){lastKeyT=performance.now();document.body.classList.add("padnav");el.focus({preventScroll:true});el.scrollIntoView({block:"nearest"})}
+function padMenu(id,hit){
+  /** @type {HTMLElement[]} */
+  const all=[...$(id).querySelectorAll("button,a.mbtn")].filter(b=>b.offsetParent&&!b.disabled),cur=all.find(b=>b===document.activeElement);
+  if(hit(0)){if(cur){padFrom=id==="pause"?cur:padFrom;cur.click()}else if(id==="pause")$("pRes").click();else if(all[0])padFocus(all[0]);return}
+  const d=hit(12)?"up":hit(13)?"down":hit(14)?"left":hit(15)?"right":"";if(!d||!all.length)return;
+  if(!cur){padFocus(all[0]);return}
+  const a=cur.getBoundingClientRect(),flat=d==="left"||d==="right",back=d==="up"||d==="left";
+  const gap=(p0,p1,q0,q1)=>Math.max(0,q0-p1,p0-q1);
+  let best=null,bs=1e9,wrap=null,ws=1e9;
+  for(const b of all){
+    if(b===cur)continue;const r=b.getBoundingClientRect();
+    const ahead=flat?(back?a.left-r.right:r.left-a.right):(back?a.top-r.bottom:r.top-a.bottom);
+    const off=flat?gap(a.top,a.bottom,r.top,r.bottom)*3+Math.abs(r.top+r.bottom-a.top-a.bottom)*.05
+      :gap(a.left,a.right,r.left,r.right)*3+Math.abs(r.left+r.right-a.left-a.right)*.05;
+    if(ahead>-2&&ahead+off<bs){bs=ahead+off;best=b}
+    if(!flat&&(back?-r.bottom:r.top)+off<ws){ws=(back?-r.bottom:r.top)+off;wrap=b}
+  }
+  if(best||wrap)padFocus(best||wrap);
+}
 function pollPad(){
   let g=null;try{const l=navigator.getGamepads?navigator.getGamepads():[];for(const x of l)if(x&&x.connected){g=x;break}}catch(e){}
   if(!g){if(GP.on)GP.prev=[];GP.on=false;GP.index=null;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=false;GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0);return}
   const ax=g.axes[0]||0,b=i=>g.buttons[i]||{pressed:false,value:0},v=i=>{const q=b(i);return typeof q.value==="number"&&q.value>0?q.value:q.pressed?1:0};
-  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.hb=b(0).pressed;GP.rear=b(4).pressed;
+  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.rear=b(4).pressed;
+  // A pressed in a menu is that menu's until it's let go: resuming with it mustn't pull the handbrake
+  GP.menuA=b(0).pressed&&(GP.menuA||state!=="DRIVE");GP.hb=b(0).pressed&&!GP.menuA;
   // buttons pressed since the last frame
   const now=g.buttons.map(q=>!!(q&&q.pressed)),was=g.index===GP.index?GP.prev:[],hit=i=>now[i]&&!was[i];GP.index=g.index;GP.prev=now;
   // the cloud save's screens sit over the garage or the pause menu: B closes them, and nothing behind them reacts
@@ -4010,9 +4146,14 @@ function pollPad(){
   const inputState=state;
   if(state==="DRIVE"){if(hit(9))pauseOn();else if(hit(8))openMap();else if(hit(3))cycleCam();else if(hit(2)&&promptAct)promptAct()}
   // in the pause menu, B or Start closes a screen opened from it (passport, contracts) before the menu itself
-  else if(state==="PAUSE"){if(hit(9)||hit(1)){const sub=PAUSE_SUBS.find(([id])=>!$(id).classList.contains("hide"));if(sub)sub[1]();else pauseOff()}}
+  else if(state==="PAUSE"){
+    const sub=PAUSE_SUBS.find(([id])=>!$(id).classList.contains("hide"));
+    if(!(hit(9)||hit(1)))padMenu(sub?sub[0]:"pause",hit);
+    else if(sub){sub[1]();if(state==="PAUSE"&&padFrom&&padFrom.offsetParent)padFocus(padFrom)}
+    else pauseOff()}
   else if(state==="LOAD"){if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
-  else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}}
+  else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}
+    else if(!$("passport").classList.contains("hide"))padMenu("passport",hit)}
   // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back. Other buttons work when preview is closed
   else if(state==="REPLAY"){
     if(hit(1))replayExit();else if(hit(0))replayTogglePlay();else if(hit(3))replayCamNext(1);else if(hit(2))photoEnter();
@@ -5003,7 +5144,8 @@ let SPS=220,MMS=184;
 function fitCanvas(cv,css){const d=Math.min(devicePixelRatio,2);cv.width=css*d;cv.height=css*d;cv.style.width=css+"px";cv.style.height=css+"px";return d}
 let spD=1,mmD=1;
 // very short touch screens (a phone held sideways, 360 px tall on many Androids) get a smaller dial and minimap,
-// so neither runs into the pedals and steering buttons below them
+// so neither runs into the pedals and steering buttons below them; so do small phones held upright in a browser. With
+// a browser's address bar showing, a phone held sideways is shorter still, and its minimap a little smaller again
 // On a phone the minimap sits under the money, level and place. When that column grows (the damage pill) the
 // minimap, and the messages below it, move down by as much: it used to cover the place and the clock
 function hudStack(){
@@ -5013,7 +5155,8 @@ function hudStack(){
   r.style.setProperty("--tlx",Math.max(0,Math.ceil(tl.bottom+6-mw.top))+"px");
 }
 if(window.ResizeObserver)new ResizeObserver(hudStack).observe($("tl"));addEventListener("resize",hudStack);
-function layoutHUD(){const small=isTouch||W<700,short=isTouch&&H<=400;SPS=small?(short?104:128):220;MMS=small?(short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS)}
+function layoutHUD(){const small=isTouch||W<700,up=W<=560,short=isTouch&&(H<=400||W<=340||up&&H<=650),tiny=isTouch&&!up&&H<360;
+  SPS=small?(short?104:128):220;MMS=small?(tiny?88:short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS)}
 const RATIOS=[0,.2,.36,.52,.68,.84,1.05];
 function gearInfo(kph,top,rev){
   if(rev)return{g:"R",n:1,rpm:clamp(kph/40,.12,.9)};
@@ -5160,24 +5303,32 @@ function drawMap(){
   // scale bar
   const m=MV.z<2?500:MV.z<5?200:100,px=m*s,x0=16;c.fillStyle="rgba(13,26,34,.8)";c.fillRect(x0,b.h-40,px+20,24);
   c.fillStyle="#fff";c.fillRect(x0+10,b.h-24,px,2);c.font="700 11px Barlow,Arial";c.textAlign="center";c.fillText(m+" m",x0+10+px/2,b.h-31);
+  mapPopPlace();
 }
+// the popup belongs to a place on the map: turning the phone, zooming or ME moves it along with that place
+const MPOP={x:0,z:0};
+function mapPopPlace(){
+  const pop=$("mapPop");if(pop.classList.contains("hide"))return;
+  const sx=(MPOP.x-MV.cx)*MV.s+MV.ox,sy=(MPOP.z-MV.cz)*MV.s+MV.oy;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pop.offsetWidth-8,sx+12))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,sy+12))+"px";
+}
+function mapPopShow(w){MPOP.x=w.x;MPOP.z=w.z;show("mapPop",true);mapPopPlace()}
 function openMapPopup(sx,sy){
   const w=mapToWorld(sx,sy),pop=$("mapPop");
   let best=null,bd=20/MV.s;for(const m of mapMarkers()){const d=Math.hypot(m.x-w.x,m.z-w.z);if(d<bd){bd=d;best=m}}
   pop.innerHTML="";
   if(!best){
     const nr=nearestRoadGlobal(w.x,w.z,true);
-    if(nr&&nr.d<40/MV.s+15){if(job){mapPopNote(sx,sy,"The GPS is following your contract. Finish or abandon it to set a waypoint.");return}setGPS(nr.x,nr.z,"Waypoint")}
+    if(nr&&nr.d<40/MV.s+15){if(job){mapPopNote(w,"The GPS is following your contract. Finish or abandon it to set a waypoint.");return}setGPS(nr.x,nr.z,"Waypoint")}
     pop.classList.add("hide");return;
   }
   const b=document.createElement("b");b.textContent=best.name;const sp=document.createElement("span");sp.textContent=best.desc;pop.append(b,sp);
   if(job){const n=document.createElement("span");n.className="note";n.textContent="The GPS is following your contract.";pop.append(n)}
   else{const g=document.createElement("button");g.className="mbtn pri";g.textContent="SET GPS";g.onclick=()=>{setGPS(best.x,best.z,best.name);pop.classList.add("hide")};pop.append(g)}
   if(best.act&&!ev&&!testDrive&&!job){const t=document.createElement("button");t.className="mbtn";t.textContent="TRAVEL THERE";t.onclick=()=>{pop.classList.add("hide");fastTravel(best)};pop.append(t)}
-  pop.style.left=Math.max(8,Math.min(innerWidth-236,sx+12))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-170,sy+12))+"px";pop.classList.remove("hide");
+  mapPopShow(w);
 }
-function mapPopNote(sx,sy,text){const pop=$("mapPop");pop.innerHTML="";const n=document.createElement("span");n.className="note";n.textContent=text;pop.append(n);
-  pop.style.left=Math.max(8,Math.min(innerWidth-236,sx+12))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-170,sy+12))+"px";pop.classList.remove("hide")}
+function mapPopNote(w,text){const pop=$("mapPop");pop.innerHTML="";const n=document.createElement("span");n.className="note";n.textContent=text;pop.append(n);mapPopShow(w)}
 const mptr=new Map();let mDrag=null,mPinch=null;
 // a pinch belongs to two particular fingers (the first two down). Its starting spread and zoom are only ever
 // compared with those same two fingers: when one of them lifts and two or more are still down, the pinch starts
@@ -5249,8 +5400,8 @@ function playThump(v){if(!AU||!save.sound)return;const s=AC.createBufferSource()
 function beep(fq){if(!AU||!save.sound)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=fq;o.type="triangle";g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.25);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.3)}
 
 /* ================================================================ MUSIC
-   Two original tracks, composed here and played live through Web Audio, so there are no audio
-   files and nothing to license:
+   The recordings in audio/ (SONGS, below) are what normally plays. These two original tracks, composed here
+   and played live through Web Audio, stand in for them until they load, or if they can't:
      "Cala Lounge"  92 BPM, a slow electric-piano groove for the garage and the dealership
      "Coast Road"  118 BPM, sunny Balearic house for driving, in a 32-bar arrangement
    A small step sequencer schedules sixteenth notes a fraction of a second ahead of the audio
@@ -5419,7 +5570,9 @@ function songFetch(n){const S=SONGS[n];
 addEventListener("online",()=>{for(const n of Object.keys(SONGS)){const S=SONGS[n];
   if(S.st==="failed"){S.retryDelay=0;S.retryAt=performance.now()}else if(S.st==="loading")S.online=true}});
 function songDecode(n){const S=SONGS[n];if(S.st!=="fetched")return;S.st="decoding";
-  AC.decodeAudioData(S.bytes.slice(0),buf=>{S.buf=buf;S.st="ready";S.retryDelay=0;S.retryAt=null;S.idle=AC.currentTime},()=>songFailed(S))}
+  AC.decodeAudioData(S.bytes.slice(0),buf=>{S.buf=buf;S.st="ready";S.retryDelay=0;S.retryAt=null;S.idle=AC.currentTime},()=>songFailed(S))
+    // browsers report a failure both ways: through the callback above and through the promise
+    ?.catch(()=>{})}
 const equalPower=(up)=>{const c=new Float32Array(64);for(let i=0;i<64;i++){const t=i/63;c[i]=up?Math.sin(t*Math.PI/2):Math.cos(t*Math.PI/2)}return c};
 const FADE_IN=equalPower(true),FADE_OUT=equalPower(false);
 function songStart(n,now){const S=SONGS[n],P={bus:AC.createGain(),tone:AC.createBiquadFilter(),srcs:[],want:-1};
@@ -5820,7 +5973,7 @@ function replayApplyActors(list,buf,gen,strideN,i0,i1,u,playDt,isTraffic){
     const sx=Math.sin(yaw),sz=Math.cos(yaw);
     const yF=surfH(x+sx*1.3,z+sz*1.3),yB=surfH(x-sx*1.3,z-sz*1.3);
     m.G.visible=true;
-    m.G.position.set(x,Math.max(y,(yF+yB)/2+YO),z);
+    m.G.position.set(x,Math.max(y,(yF+yB)/2),z);   // surfH is the top of the road already
     m.G.rotation.set(-Math.atan(clamp((yF-yB)/2.6,-.25,.25)),yaw,0,"YXZ");
     if(playDt&&m.wheels)for(const w of m.wheels)w.rotation.x=(w.rotation.x+v*playDt/.36)%TAU;
   }
@@ -6439,7 +6592,7 @@ function placeOnRoad(nr,dirSign){
 function fadeThen(ms,fn){
   if(tabIdle)return;
   setState("FADE");$("fade").style.opacity=1;
-  setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden)pauseOn()}},ms);
+  setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden||away)pauseOn()}},ms);
 }
 function resetToRoad(fade){
   const go=()=>{replayReset();const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);snapCam()};
@@ -6771,6 +6924,7 @@ function exitSeq(dt){
     for(const t of TRAFFIC)spawnTraffic(t,60,600,false);
     toast("FREE RIDE",isTouch?"Ibiza is yours. Tap MAP to plan a route.":"Ibiza is yours. Press M for the map.");
     while(jobNotices.length){const[t,s]=jobNotices.shift();toast(t,s,"bad")}
+    if(away)pauseOn();
   }
 }
 
@@ -6946,7 +7100,7 @@ function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audi
 function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true);TILT.zero=TILT.phi}}
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
-function syncPause(){$("pRepair").textContent="VEHICLE CONDITION · "+damagePct()+"%";
+function syncPause(){sideShow();$("pRepair").textContent="VEHICLE CONDITION: "+(damagePct()?damagePct()+"% DAMAGED":"GOOD");
   const rp=$("pReplay"),rOk=replayBounds().dur>=1;if(rp){rp.disabled=!rOk;rp.textContent=rOk?"INSTANT REPLAY":"INSTANT REPLAY (DRIVE FIRST)"}
   $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
@@ -7034,13 +7188,17 @@ if(window.visualViewport){const vv=visualViewport,z=$("zoomed"),fit=()=>{const o
     document.documentElement.classList.toggle("zoomed",on);show("zoomed",on);
     if(on){z.style.transform=`translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1/vv.scale})`;if(!was)zoomReset()}};
   vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);z.onclick=zoomReset;fit()}
-addEventListener("blur",()=>{clearInput();if(state==="DRIVE"&&!window.__autostart)pauseOn()});
+// away: the window lost focus. If that happens while the garage door opens or the screen fades, the game pauses once
+// it's back on the road
+let away=false;
+for(const back of ["focus","pointerdown","keydown"])addEventListener(back,()=>{away=false},true);
+addEventListener("blur",()=>{away=!window.__autostart;clearInput();if(state==="DRIVE"&&!window.__autostart)pauseOn()});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInput();if(state==="DRIVE")pauseOn()}});
 // a button reached with Tab belongs to the keyboard user: Enter presses it and does nothing else. Focus that
 // arrives after a click or tap (the last input was the pointer) came from the pointer, and a later key press
 // doesn't change that; focus that arrives after a key (Tab), or before any input at all, is the keyboard's
 let lastPtrT=-1,lastKeyT=0,kbFocusEl=null;
-addEventListener("pointerdown",()=>{lastPtrT=performance.now()},true);
+addEventListener("pointerdown",()=>{lastPtrT=performance.now();document.body.classList.remove("padnav")},true);
 addEventListener("keydown",()=>{lastKeyT=performance.now()},true);
 document.addEventListener("focusin",e=>{kbFocusEl=lastKeyT>=lastPtrT?e.target:null},true);
 function kbFocusedButton(){const el=document.activeElement;return !!el&&el===kbFocusEl&&(el.tagName==="BUTTON"||el.tagName==="A")}
@@ -7406,9 +7564,9 @@ let hudT=0,waterT=0;
 // it reverses in a session, a message says so
 let padRevShown=false;
 function updateHUD(dt){
-  const damage=$("damageHud"),amount=damagePct(),label="DAMAGE "+amount+"% · REPAIR";
+  const damage=$("damageHud"),pct=$("dmgPct"),amount=damagePct();
   show("damageHud",amount>0);
-  if(damage.textContent!==label){damage.textContent=label;
+  if(pct.textContent!==String(amount)){pct.textContent=String(amount);
     damage.classList.toggle("high",amount>=60);damage.classList.toggle("critical",amount>=90);
     damage.setAttribute("aria-label","Vehicle damage "+amount+" percent. Open repair options.");}
   const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5);

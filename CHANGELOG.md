@@ -2,6 +2,24 @@
 
 Notable development milestones for [White Isle Drive](README.md). This is a curated record of changes, not a complete release history; the project does not yet use tagged semantic versions. Entries describe changes that are **merged into `main`** unless marked otherwise.
 
+## Unreleased: first-visit and phone fixes
+
+- **Phones:** no part of the display covers another any more, held upright or sideways, full screen or with the browser's address bar showing. Messages come up under a contract, race or streak panel, and the test-drive countdown is no longer hidden behind MAP. The repair screen shows all its buttons on a phone held sideways. Small windows on a computer had the same overlaps.
+- **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
+- **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on foundations, have solid side wings and no trees growing through them; each bush slows the car once.
+- **Controller:** the D-pad and A work the pause menu and the screens opened from it.
+- **Also:** a map popup stays with its marker when the phone is turned; replayed traffic no longer floats; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
+
+## 2026-12: weather, replay and cockpits
+
+- **Cockpit camera ([#63](https://github.com/joyeechuah/white-isle-drive/pull/63), [#64](https://github.com/joyeechuah/white-isle-drive/pull/64), [#82](https://github.com/joyeechuah/white-isle-drive/pull/82)):** dashboards by class, live gauges, head motion and a choice of field of view.
+- **Photo mode ([#67](https://github.com/joyeechuah/white-isle-drive/pull/67)):** wheel pose, roll, focal length, grid and traffic.
+- **Weather ([#69](https://github.com/joyeechuah/white-isle-drive/pull/69)):** clear, overcast, rain and coastal fog, with optional wet grip.
+- **Instant replay ([#74](https://github.com/joyeechuah/white-isle-drive/pull/74)):** the last 45 seconds, with four speeds, cameras and photo mode.
+- **Performance panel ([#71](https://github.com/joyeechuah/white-isle-drive/pull/71)):** `?perf` shows frame times.
+- **Corner assist ([#79](https://github.com/joyeechuah/white-isle-drive/pull/79)):** no more hard braking before bends and town junctions.
+- **Start screen credit ([#83](https://github.com/joyeechuah/white-isle-drive/pull/83)).**
+
 ## 2026-11-10 — Driving, controls and session stability
 
 - **Collision damage and rear view ([#33](https://github.com/joyeechuah/white-isle-drive/pull/33)):** impacts transfer speed, damage player and AI vehicles, reduce driving performance and produce smoke; look behind with keyboard `B`, touch REAR or controller LB. Returning to the garage repairs damage for free.

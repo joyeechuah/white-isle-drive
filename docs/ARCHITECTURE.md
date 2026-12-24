@@ -58,7 +58,7 @@ For Firebase provisioning, rules and supported domains, use [CLOUD_SETUP.md](../
 
 ## Sound and external resources
 
-The game uses Web Audio for engine, tyres, ambient sound and music, with three soundtrack assets in `audio/` and synthesised fallback tracks. Sound effects and music have separate settings. The page fetches three.js and Google Fonts on startup; optional Firebase authentication/downloads occur only on cloud use. Cloudflare Web Analytics runs on the official site when browser privacy signals allow it. See [README Privacy](../README.md#privacy) for the user-facing explanation and `index.html`'s Content Security Policy for permitted network origins.
+The game uses Web Audio for engine, tyres, ambient sound and music, with five soundtrack recordings in `audio/` and synthesised fallback tracks. Sound effects and music have separate settings. Three.js (`vendor/`) and the fonts (`fonts/`) are served with the game; optional Firebase authentication/downloads occur only on cloud use. Cloudflare Web Analytics runs on the official site when browser privacy signals allow it. See [README Privacy](../README.md#privacy) for the user-facing explanation and `index.html`'s Content Security Policy for permitted network origins.
 
 ## Tests and continuous integration
 

@@ -276,4 +276,26 @@ test.describe("map on a phone", () => {
     const t = await game.eval(() => __T.gps.t);
     expect(Math.hypot(t.x - p.wx, t.z - p.wz)).toBeLessThan(25);
   });
+
+  test("a marker's popup stays with its marker, on the screen, when the phone is turned or the map is zoomed", async ({ game, page }) => {
+    await resetView(game);
+    const E = await game.eval(() => [__T.EVENTS[3].x, __T.EVENTS[3].z]);
+    const p = await game.eval(SCREEN_OF, E);
+    await game.eval((p) => __T.openMapPopup(p.x, p.y), p);
+    await expect(page.locator("#mapPop")).toBeVisible();
+    const look = () => game.eval(([x, z]) => {
+      const T = __T, M = T.MV, b = document.getElementById("mapPop").getBoundingClientRect(), mx = (x - M.cx) * M.s + M.ox, my = (z - M.cz) * M.s + M.oy;
+      const on = b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+      return { on, gap: Math.round(Math.hypot(Math.max(b.left - mx, mx - b.right, 0), Math.max(b.top - my, my - b.bottom, 0))) };
+    }, E);
+    const check = async (when) => { await game.frames(4); const r = await look(); expect(r.on, when + ": on the screen").toBe(true); expect(r.gap, when + ": px from the marker").toBeLessThan(45); };
+    await check("opened");
+    for (const [w, h] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect.poll(() => game.eval(() => innerWidth), { timeout: 30_000 }).toBe(w);
+      await check(`turned to ${w}x${h}`);
+    }
+    await game.eval(([x, z]) => { const M = __T.MV; __T.mapZoomAt(2, (x - M.cx) * M.s + M.ox + 60, (z - M.cz) * M.s + M.oy); }, E);
+    await check("zoomed");
+  });
 });

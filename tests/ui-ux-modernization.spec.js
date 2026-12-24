@@ -35,7 +35,8 @@ test("Customise hides right-side garage pills so #gMus never overlaps #cust", as
 
 test("Desktop Pause menu uses 2-column grid and fits inside 1366x768 without overflowing", async ({ game, page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await game.open();
+  // the game's own fonts: the systems' stand-ins differ in height, and on Windows the menu came out too tall with them
+  await game.open({ realFonts: true });
   await game.driveOut();
   await page.keyboard.press("Escape");
   await game.waitState("PAUSE");
@@ -52,6 +53,20 @@ test("Desktop Pause menu uses 2-column grid and fits inside 1366x768 without ove
   expect(m.display).toBe("grid");
   expect(m.cols).toBe(2);
   expect(m.fits).toBe(true);
+});
+
+test("the Pause menu needs no scrolling in a laptop's browser window, which is shorter than its screen", async ({ game, page }) => {
+  await page.setViewportSize({ width: 1366, height: 625 });
+  await game.open({ realFonts: true });
+  await game.driveOut();
+  await page.keyboard.press("Escape");
+  await game.waitState("PAUSE");
+  for (const [width, height] of [[1366, 625], [1280, 600], [1440, 760]]) {
+    await page.setViewportSize({ width, height });
+    const m = await page.evaluate(() => { const c = document.querySelector("#pause .card"), r = c.getBoundingClientRect(); return { hidden: c.scrollHeight - c.clientHeight, onScreen: r.top >= 0 && r.bottom <= innerHeight }; });
+    expect(m.hidden, `${width}x${height}: px that need scrolling`).toBeLessThanOrEqual(2);
+    expect(m.onScreen).toBe(true);
+  }
 });
 
 for (const [name, w, h, mobile] of [

@@ -1,6 +1,6 @@
 # Milestone D: Instant Replay — Implementation Plan
 
-> **Status:** Approved design decisions recorded (2026-12-09) — ready for review. Implementation (Replay PR 1) starts only after PR #72 is merged. No replay code has been written.
+> **Status:** Approved plan (2026-12-09), kept for reference. Replay PR 1 was merged as #74; the automatic TV trackside camera and the other later steps below have not been built.
 > **Baseline:** `origin/main` at `27b6dc3` (`index.html`, `vendor/three.min.js` r128, `docs/NEXT_FEATURE_PROPOSALS.md` §3.3, `docs/WEATHER_PLAN.md`, and Weather PR 1 `#69`).
 > **Scope:** Zero-allocation 45-second typed ring-buffer recorder (player, traffic, race rivals, weather & time of day), Instant Replay playback director with scrubbing and speed controls, Automatic TV Trackside camera, Replay-to-Photo-Mode handoff, and exact world-state restoration on exit.
 

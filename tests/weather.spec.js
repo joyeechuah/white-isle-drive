@@ -312,8 +312,8 @@ test.describe("dynamic weather (Milestone C PR 1)", () => {
         return Math.hypot(P.x - start.x, P.z - start.z);
       }
 
-      const ev0 = T.EVENTS.find((E) => E.kind === "tt") || T.EVENTS[0];
-      const evRace = T.EVENTS.find((E) => E.kind === "race") || T.EVENTS[0];
+      const ev0 = T.EVENTS.find((E) => E.type === "tt");
+      const evRace = T.EVENTS.find((E) => E.type === "race");
 
       const cosmeticClear = runSteerTest(1, false, 30, null);
       const cosmeticRain = runSteerTest(3, false, 30, null);

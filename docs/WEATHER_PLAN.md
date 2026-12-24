@@ -1,6 +1,6 @@
 # Milestone C: Dynamic Weather — Implementation Plan
 
-> **Status:** Approved design decisions recorded (2026-12-08) — ready for review. Implementation (PR 1) starts only after PR #68 is merged. No weather code has been written.
+> **Status:** Approved plan (2026-12-08), kept for reference. PR 1 was merged as #69.
 > **Baseline:** `origin/main` at `c3bbfac` (`index.html`, `vendor/three.min.js` r128, `firestore.rules`, `docs/NEXT_FEATURE_PROPOSALS.md` §2).
 > **Scope:** Coastal Mediterranean weather (**Clear**, **Overcast**, **Rain**, **Coastal Fog**), wet-road sheen, overcast/fog lighting, single-draw-call GPU rain, Web Audio rain bed, opt-in `WET GRIP`, and Photo Mode Time-of-Day & Weather scrubbers.
 
