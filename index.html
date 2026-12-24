@@ -4519,11 +4519,12 @@ function clearOncoming(){
 }
 // the roads a car could take at a junction (not back the way it came, nor against a race), and which of them are
 // free to turn into now: none whose first few metres hold a car going the same way, none where a race rival is about
-// to pass where it would join
+// to pass where it would join. A rival that has stopped behind traffic is not about to pass: it is waited for only on
+// the road it stands on (the car waited for the rival and the rival for the car, and neither ever moved again)
 function exitsAt(t,node){
   const opts=node.adj.filter(a=>a.e!==t.e&&a.e.type!=="drive"&&!oncoming(a.e,a.end==="a"?1:-1));
   const free=opts.filter(a=>{const d2=a.end==="a"?1:-1,s0=d2>0?0:a.e.len;if(TRAFFIC.some(o=>o!==t&&o.e===a.e&&o.dir===d2&&(o.s-s0)*d2<9))return false;
-    if(ev&&ev.ai.length){const q=edgePos(a.e,s0);if(ev.ai.some(r=>Math.hypot(r.x-q.x,r.z-q.z)<16))return false}
+    if(ev&&ev.ai.length){const q=edgePos(a.e,s0);if(ev.ai.some(r=>{const x=r.x-q.x,z=r.z-q.z;return Math.hypot(x,z)<16&&!(r.held&&(x*q.dx+z*q.dz)*d2<3.5)}))return false}
     return true});
   return{opts,free};
 }
@@ -4804,7 +4805,7 @@ function startEvent(E,cup){
       let key,k=0;do key=pick.id+"#"+(k++);while(used.has(key));used.add(key);
       const m=rivalModel(pick,key);AIM[i]=m;
       m.G.visible=true;showDamageSmoke(m,0);
-      ev.ai.push({m,s:grid[i][0],lat:grid[i][1],lane:grid[i][1],v:0,sk:[.95,.91,.98][i],vmax:pick.top/3.6*[.91,.88,.94][i],acc:HD.pBase+pick.acc*HD.pAcc,fin:0,x:0,z:0,yaw:0,name:pick.mk+" "+pick.md});
+      ev.ai.push({m,s:grid[i][0],lat:grid[i][1],lane:grid[i][1],v:0,held:false,sk:[.95,.91,.98][i],vmax:pick.top/3.6*[.91,.88,.94][i],acc:HD.pBase+pick.acc*HD.pAcc,fin:0,x:0,z:0,yaw:0,name:pick.mk+" "+pick.md});
     }
   }
   evDirs=routeDirs(R);clearOncoming();
@@ -4856,6 +4857,8 @@ function updateEvent(dt){
       // used to drive through each other)
       let ahead=null,ag=1e9;
       for(const b of obs){const g=b.s-a.s;if(b!==a&&g>0&&g<(b.tc?30:16)&&Math.abs(b.lat-a.lat)<2.2&&g<ag){ag=g;ahead=b}}
+      // stopped behind traffic, or behind a rival that is
+      a.held=a.v<1&&!!ahead&&!!(ahead.tc||ahead.held);
       if(ahead){const other=Math.abs(a.lane-ev.lanes[0])<.1?ev.lanes[1]:ev.lanes[0];
         if(ahead.v<a.v+1&&obs.every(b=>b===a||Math.abs(b.lat-other)>2.2||b.s-a.s<-7||b.s-a.s>(b.tc?25:12)))a.lane=other;
         if(ag<(ahead.tc?22:10))vt=Math.min(vt,Math.max(0,ahead.v-(ag<6.5?1.5:0))+(ahead.tc?Math.max(0,ag-8)*.6:0))}

@@ -501,6 +501,75 @@ test.describe("races and time trials", () => {
     for (const s of r.progress) expect(s).toBeGreaterThan(950);
   });
 
+  // A traffic car at a junction waited for the rivals to go by, while they waited behind it: nobody ever moved again.
+  // Tried at every junction on every race's route
+  for (const [name, dEnds, back, v] of [
+    ["one car stopped in the middle of the junction", [0.01], 14, 5],
+    ["two cars side by side at the stop line", [7.6, 7.6], 45, 14],
+  ])
+    test(`rivals don't freeze behind traffic at a junction: ${name}`, async ({ game }) => {
+      test.setTimeout(240_000);
+      await ready(game);
+      const r = await game.eval(([dEnds, back, v]) => {
+        const T = __T,
+          out = [];
+        T.save.diff = 2;
+        for (const E of T.EVENTS) {
+          if (E.type !== "race") continue;
+          for (const n of T.NODES) {
+            if (n.adj.length < 3) continue;
+            if (T.ev) T.endEvent();
+            for (const t of T.TRAFFIC) {
+              t.e = null;
+              t.lost = false;
+              t.wx = t.wz = 1e6;
+            }
+            for (const m of T.NODES) m.res = null;
+            const R = E.route,
+              i = R.pts.findIndex((p) => Math.hypot(p.x - n.x, p.z - n.z) < 4),
+              s = i * 4;
+            if (i < 0 || s < 100 || s > R.len - 100) continue;
+            const q = T.edgePos(R, s - 14),
+              nr = T.nearestRoad(q.x, q.z, 3);
+            if (!nr || (nr.e.a !== n && nr.e.b !== n)) continue;
+            T.startEvent(E);
+            for (let k = 0; k < 200; k++) T.driveUpdate(1 / 60);
+            const dir = nr.e.b === n ? 1 : -1,
+              lanes = T.ev.lanes;
+            dEnds.forEach((d, k) => {
+              const t = T.TRAFFIC[k];
+              t.e = nr.e;
+              t.dir = dir;
+              t.s = dir > 0 ? nr.e.len - d : d;
+              t.lane = 0;
+              t.off = t.offCur = dEnds.length > 1 ? lanes[k] : 0;
+              t.base = 12;
+              t.v = t.stopT = t.passT = t.waitT = t.damage = 0;
+              const p = T.edgePos(t.e, t.s);
+              t.wx = p.x - p.dz * dir * t.off;
+              t.wz = p.z + p.dx * dir * t.off;
+              t.yaw = Math.atan2(p.dx * dir, p.dz * dir);
+            });
+            T.ev.ai.forEach((a, k) => {
+              a.s = s - back - k * 9;
+              a.v = v;
+            });
+            let inside = 0;
+            for (let k = 0; k < 1500; k++) {
+              T.driveUpdate(1 / 60);
+              for (const a of T.ev.ai) for (const t of T.TRAFFIC) if (t.e && Math.hypot(a.x - t.wx, a.z - t.wz) < 2) inside++;
+            }
+            out.push({ race: E.id, s, past: T.ev.ai.map((a) => Math.round(a.s - s)), inside });
+          }
+        }
+        return out;
+      }, [dEnds, back, v]);
+      test.info().annotations.push({ type: "rivals at junctions", description: JSON.stringify(r) });
+      expect(r.length, "junctions tried").toBeGreaterThan(5);
+      expect(r.filter((j) => j.past.some((d) => d < 20)), "junctions where a rival never got past").toEqual([]);
+      expect(r.filter((j) => j.inside > 20), "junctions where a rival drove through traffic").toEqual([]);
+    });
+
   test("a rival rolling on past the finish next to traffic doesn't stop the game", async ({ game }) => {
     await ready(game);
     const r = await game.eval(() => {
