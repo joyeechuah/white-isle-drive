@@ -25,6 +25,7 @@ test("the start screen says who makes the game and where, clear of everything el
     expect.soft(at.first, `the title still fits at ${width}x${height}`).toBeGreaterThanOrEqual(0);
   }
   await page.locator("#lstart").click();
+  await page.locator("#howGo").click();
   await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
   await expect(credit, "gone once the game starts").toBeHidden();
 });

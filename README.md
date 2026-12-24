@@ -18,6 +18,8 @@ A free-roam driving game set on a Mediterranean island modelled loosely on Ibiza
 
 ## Controls
 
+A How to play page opens after PLAY, with these keys on a computer and the touch controls on a phone.
+
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Accelerate / brake and reverse | `W` / `S` or `↑` / `↓` (holding brake stops the car; press it again to reverse) | GAS / BRAKE pads (slide your thumb between them; BRAKE reads REVERSE once a fresh press will back up) |
@@ -115,6 +117,7 @@ The tests run against the real `index.html`, read fresh on every run. For tests 
 - **Island Passport** and **Contracts**: every landmark and all 9 contracts, each paid once, failures and cancellations.
 - **Saves**: reloads, a save from the first release, corrupt and malformed saves, storage being refused.
 - **Cloud save** (with a stand-in for Google and Firestore): guests see nothing in the way and download nothing; the first sign-in backs up the guest's progress; another device gets it back; when both differ the player chooses, both ways, and credits are never added together; backups after changes, offline and catching up; another device's newer save isn't overwritten, and the choice waits for the pause menu; signing out; the start screen.
+- **How to play**: opens after PLAY, shows the keys or the touch controls, fits a laptop and phones both ways up, and a held Enter doesn't skip it.
 - **Phones**: touch controls, and layouts at six screen sizes (including 360 px tall phones held sideways), and turning the device, the race panel kept clear of the car and the road, the BRAKE / REVERSE label, rolling a thumb from BRAKE onto GAS, and no zooming from a double tap or a pinch.
 - **Traffic and collisions**: cars keep their distance at junctions, in queues and where they appear; failed spawns retry; NPC and player contacts transfer momentum and cause damage, smoke and acceleration penalties.
 - **Input handoffs**: one controller press doesn't open a dealership and start a test drive simultaneously; garage pinch gestures retain their position when additional fingers join or leave, including when a finger begins over the info bar.
