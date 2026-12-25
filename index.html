@@ -210,6 +210,29 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
    it switched off, as it is the rest of the time, an iPad that had zoomed in couldn't be pinched back */
 html.zoomed,html.zoomed body,html.zoomed *{touch-action:manipulation!important}
 #iDiff{display:flex;gap:6px;margin-top:12px}#iDiff .mbtn{flex:1;margin:0}#iDiff .mbtn.on{background:#fff;color:#0b0c0e;border-color:#fff}
+/* How to play, over the garage once PLAY is pressed. Keyboard rows (.kb) on a computer, touch rows (.tc) on a phone */
+#howto{z-index:64;padding:max(12px,var(--st)) max(12px,var(--sr)) max(12px,var(--sb)) max(12px,var(--sl))}
+#howPanel{width:min(960px,100%);display:flex;flex-direction:column;overflow:hidden;padding:clamp(14px,2.2vw,26px);border-top:3px solid var(--acc)}
+#howPanel section h3,#howNew h3{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--acc-hi);text-transform:uppercase}
+#howGrid{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px;line-height:1.35}
+#howGrid:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#howGrid>section{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px}
+#howNew{grid-column:1/-1}
+#howNew ul{list-style:none;padding:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 18px}
+#howNew li{display:grid;grid-template-columns:46px 1fr;gap:6px}
+#howNew b{font-family:var(--f-num);letter-spacing:.04em;color:var(--mute)}
+#howGrid dl{margin:0;display:grid;gap:5px}
+#howGrid dl div{display:grid;grid-template-columns:104px 1fr;gap:10px;align-items:baseline}
+#howGrid dt{font-weight:700;font-size:12px;letter-spacing:.04em}
+#howGrid dd{margin:0;color:#d3dae2}
+#howGrid ul{margin:0;padding-left:16px;display:grid;gap:5px;color:#d3dae2}
+#howGrid #howNew ul{padding:0}
+#howGo{flex:none;margin-top:12px;align-self:flex-end;min-width:min(260px,100%);min-height:46px}
+#howto .tc,body.touch #howto .kb{display:none}
+body.touch #howto .tc{display:revert}
+body.touch #howto dl div.tc{display:grid}
+@media(max-width:700px){#howGrid,#howNew ul{grid-template-columns:1fr}#howGo{align-self:stretch}}
+@media(max-height:500px){#howPanel{padding:10px 14px}#howPanel>h3{display:none}#howPanel h2{font-size:22px;margin:0 0 6px}#howGrid{gap:6px}#howGrid>section{padding:7px 10px}#howGo{margin-top:8px}}
 .card .acts{margin-top:18px}
 .card .acts .btn{flex:1}
 .mbtn{display:block;width:100%;background:rgba(255,255,255,.02);border:1px solid var(--line);padding:12px;margin-top:8px;font-size:11px;letter-spacing:.2em;border-radius:var(--r-sm);cursor:pointer;font-weight:700;text-align:center}
@@ -608,6 +631,45 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="lhint" class="hide">or press any key to play</div>
   <div id="lby">Made in Malaysia by joyeechuah</div>
 </div>
+
+<!-- How to play: after every PLAY, before the garage (howShow). What's new comes first: add a line for each update and drop
+     the oldest, keeping four -->
+<div id="howto" class="ov hide" role="dialog" aria-modal="true" aria-labelledby="howTitle"><div class="card" id="howPanel">
+  <h3>WHITE ISLE DRIVE</h3><h2 id="howTitle">How to play</h2>
+  <div id="howGrid" tabindex="0" role="group" aria-labelledby="howTitle">
+    <section id="howNew"><h3>What's new</h3><ul>
+      <li><b>23 Dec</b>Cleaner paintwork, and real cockpits in every open car</li>
+      <li><b>11 Dec</b>Driving assist no longer brakes hard before bends</li>
+      <li><b>10 Dec</b>Instant Replay: watch your last 45 seconds again</li>
+      <li><b>9 Dec</b>Weather: rain, fog and overcast skies</li>
+    </ul></section>
+    <section><h3>Driving</h3><dl>
+      <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
+      <div class="kb"><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Steer (the arrow keys work too)</dd></div>
+      <div class="kb"><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
+      <div class="kb"><dt><kbd>E</kbd></dt><dd>Accept a prompt on screen</dd></div>
+      <div class="kb"><dt><kbd>C</kbd><kbd>B</kbd></dt><dd>Change camera, hold to look behind</dd></div>
+      <div class="kb"><dt><kbd>R</kbd></dt><dd>Back onto the road</dd></div>
+      <div class="kb"><dt><kbd>M</kbd><kbd>V</kbd><kbd>Esc</kbd></dt><dd>Map, photo, pause</dd></div>
+      <div class="tc"><dt>&#9664; &#9654;</dt><dd>Steer</dd></div>
+      <div class="tc"><dt>GAS</dt><dd>Hold to drive</dd></div>
+      <div class="tc"><dt>BRAKE</dt><dd>Stop, let go, and it turns to REVERSE</dd></div>
+      <div class="tc"><dt>HAND BRAKE</dt><dd>For tight turns</dd></div>
+      <div class="tc"><dt>Top bar</dt><dd>MAP, CAM, REAR (hold to look behind), PHOTO, PAUSE</dd></div>
+      <div class="tc"><dt>PAUSE</dt><dd>AUTO GAS and TILT STEERING are in here</dd></div>
+    </dl></section>
+    <section><h3>On the island</h3><ul>
+      <li>Pick a car in the garage, then press DRIVE</li>
+      <li>Slow down at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span></li>
+      <li>Open the map and pick a marker for directions or fast travel</li>
+      <li>Earn credits in races, at speed radars, by finding landmarks and from CONTRACTS in the pause menu</li>
+      <li>Buy cars and take test drives at the Auto Gallery</li>
+      <li>Crashes damage your car. GO HOME in the pause menu repairs it for free</li>
+      <li>Your progress saves on this device by itself</li>
+    </ul></section>
+  </div>
+  <button class="btn gold" id="howGo" type="button">GO TO THE GARAGE</button>
+</div></div>
 
 <div id="gui" class="hide">
   <div id="gtitle"><div class="k">HOME · SANTA EULÀRIA HILLS · <span id="gcount"></span><span id="gcups"></span></div><div class="t">MY GARAGE</div><div id="ghint">Click a car to select it, click it again to drive</div></div>
@@ -4151,7 +4213,7 @@ function pollPad(){
     if(!(hit(9)||hit(1)))padMenu(sub?sub[0]:"pause",hit);
     else if(sub){sub[1]();if(state==="PAUSE"&&padFrom&&padFrom.offsetParent)padFocus(padFrom)}
     else pauseOff()}
-  else if(state==="LOAD"){if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
+  else if(state==="LOAD"){if(howOpen){if(hit(0))howClose()}else if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
   else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}
     else if(!$("passport").classList.contains("hide"))padMenu("passport",hit)}
   // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back. Other buttons work when preview is closed
@@ -4598,11 +4660,12 @@ function clearOncoming(){
 }
 // the roads a car could take at a junction (not back the way it came, nor against a race), and which of them are
 // free to turn into now: none whose first few metres hold a car going the same way, none where a race rival is about
-// to pass where it would join
+// to pass where it would join. A rival that has stopped behind traffic is not about to pass: it is waited for only on
+// the road it stands on (the car waited for the rival and the rival for the car, and neither ever moved again)
 function exitsAt(t,node){
   const opts=node.adj.filter(a=>a.e!==t.e&&a.e.type!=="drive"&&!oncoming(a.e,a.end==="a"?1:-1));
   const free=opts.filter(a=>{const d2=a.end==="a"?1:-1,s0=d2>0?0:a.e.len;if(TRAFFIC.some(o=>o!==t&&o.e===a.e&&o.dir===d2&&(o.s-s0)*d2<9))return false;
-    if(ev&&ev.ai.length){const q=edgePos(a.e,s0);if(ev.ai.some(r=>Math.hypot(r.x-q.x,r.z-q.z)<16))return false}
+    if(ev&&ev.ai.length){const q=edgePos(a.e,s0);if(ev.ai.some(r=>{const x=r.x-q.x,z=r.z-q.z;return Math.hypot(x,z)<16&&!(r.held&&(x*q.dx+z*q.dz)*d2<3.5)}))return false}
     return true});
   return{opts,free};
 }
@@ -4883,7 +4946,7 @@ function startEvent(E,cup){
       let key,k=0;do key=pick.id+"#"+(k++);while(used.has(key));used.add(key);
       const m=rivalModel(pick,key);AIM[i]=m;
       m.G.visible=true;showDamageSmoke(m,0);
-      ev.ai.push({m,s:grid[i][0],lat:grid[i][1],lane:grid[i][1],v:0,sk:[.95,.91,.98][i],vmax:pick.top/3.6*[.91,.88,.94][i],acc:HD.pBase+pick.acc*HD.pAcc,fin:0,x:0,z:0,yaw:0,name:pick.mk+" "+pick.md});
+      ev.ai.push({m,s:grid[i][0],lat:grid[i][1],lane:grid[i][1],v:0,held:false,sk:[.95,.91,.98][i],vmax:pick.top/3.6*[.91,.88,.94][i],acc:HD.pBase+pick.acc*HD.pAcc,fin:0,x:0,z:0,yaw:0,name:pick.mk+" "+pick.md});
     }
   }
   evDirs=routeDirs(R);clearOncoming();
@@ -4935,6 +4998,8 @@ function updateEvent(dt){
       // used to drive through each other)
       let ahead=null,ag=1e9;
       for(const b of obs){const g=b.s-a.s;if(b!==a&&g>0&&g<(b.tc?30:16)&&Math.abs(b.lat-a.lat)<2.2&&g<ag){ag=g;ahead=b}}
+      // stopped behind traffic, or behind a rival that is
+      a.held=a.v<1&&!!ahead&&!!(ahead.tc||ahead.held);
       if(ahead){const other=Math.abs(a.lane-ev.lanes[0])<.1?ev.lanes[1]:ev.lanes[0];
         if(ahead.v<a.v+1&&obs.every(b=>b===a||Math.abs(b.lat-other)>2.2||b.s-a.s<-7||b.s-a.s>(b.tc?25:12)))a.lane=other;
         if(ag<(ahead.tc?22:10))vt=Math.min(vt,Math.max(0,ahead.v-(ag<6.5?1.5:0))+(ahead.tc?Math.max(0,ag-8)*.6:0))}
@@ -6504,6 +6569,12 @@ const curCar=()=>carById(curId);
 function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
 function setState(s){if(s!=="PAUSE")hideRepair();state=s;carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
 function show(id,on){$(id).classList.toggle("hide",!on)}
+// How to play, between the start screen and the garage. then: what to open once the garage is reached (the cloud save's screen)
+let howOpen=false,howThen=/** @type {(() => void)|null|undefined} */(null);
+function howShow(then){howOpen=true;howThen=then;show("howto",true);$("howGrid").scrollTop=0;$("howGo").focus({preventScroll:true})}
+function howClose(){if(!howOpen)return;howOpen=false;show("howto",false);if(save.music)titleUntil=performance.now()+6000;
+  show("gui",true);setState("GARAGE");const then=howThen;howThen=null;if(then)then()}
+$("howGo").onclick=howClose;
 function hudOn(on){show("hud",on);show("chips",on);show("pads",on&&isTouch)}
 
 /* ---------- player car ---------- */
@@ -7206,6 +7277,8 @@ addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
   if(tabIdle)return;
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}
+  // Enter pressed on the start screen and still held mustn't go straight past How to play
+  if(howOpen){if(e.repeat){if(k==="enter")e.preventDefault()}else if(k==="escape"||k==="enter"&&!kbFocusedButton()){e.preventDefault();howClose()}return}
   if(!$("repair").classList.contains("hide")){if((k==="escape"||k==="p")&&!e.repeat){e.preventDefault();closeRepair()}return}
   // typing in a text field (the number plate) isn't driving or a shortcut; Enter or Escape leaves the field. Sliders (photo
   // mode's zoom and distance) keep the shortcuts: they used to swallow Escape, V, R and Enter while they had focus
@@ -7709,7 +7782,7 @@ function frame(ts){
 }
 
 /* ================================================================ BOOT (built in steps so the loader can update) */
-/** @type {[string, () => void][]} */
+/** @type {[string, () => void|Promise<void>][]} */
 const STEPS=[
   ["Laying the roads",()=>{buildNetwork();buildRoadGrid();buildGroundGrid()}],
   ["Shaping the island",buildTerrain],
@@ -7728,23 +7801,48 @@ const STEPS=[
   ["Warming up",warmUp],
 ];
 // what the warm-up did, for the tests and for anyone checking a slow start: pictures sent, any that failed, and how long it took
-const WARM={textures:0,failed:0,ms:0};
-function warmUp(){
+const WARM={textures:0,failed:0,ms:0,programs:0};
+async function warmUp(){
   const seen=new Set(),t0=performance.now();
   const glbWarm=carGlbWarm();
   scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image&&!seen.has(t)){seen.add(t);try{renderer.initTexture(t)}catch(e){WARM.failed++}}}});
-  try{renderer.compile(scene,camera)}catch(e){WARM.failed++}
+  await buildPrograms();
   if(glbWarm){scene.remove(glbWarm);CAR_GLB.warm.tg.dispose()}
   WARM.textures=seen.size;WARM.ms=Math.round(performance.now()-t0);
   // a failure here is not fatal (the surface is prepared when first drawn instead) but it should not pass unseen
   if(WARM.failed)console.warn("Warm-up: "+WARM.failed+" step(s) failed; the first drive may stutter");
+}
+// Left to itself, three.js builds the programs one at a time and waits for each, which was most of the loading time.
+// Here they are all started first, so the graphics driver builds them side by side, and three.js reads them once they
+// are done. It reads a program the moment it makes it, so until then each new one answers with an empty list of uniforms
+async function buildPrograms(){
+  const gl=renderer.getContext(),par=gl.getExtension("KHR_parallel_shader_compile"),r=/** @type {any} */(renderer),list=r.info.programs;
+  const started=[],checks=r.debug.checkShaderErrors,compile=()=>{try{renderer.compile(scene,camera)}catch(e){WARM.failed++}};
+  r.debug.checkShaderErrors=false;
+  list.push=p=>{started.push([p,p.getUniforms]);p.getUniforms=()=>({seq:[]});return Array.prototype.push.call(list,p)};
+  compile();
+  delete list.push;r.debug.checkShaderErrors=checks;
+  // without the extension there is no asking, and the reading below waits for them instead
+  const done=()=>started.filter(([p])=>gl.getProgramParameter(p.program,par.COMPLETION_STATUS_KHR)).length,t0=performance.now();
+  if(par)for(let n;(n=done())<started.length&&performance.now()-t0<60000;){
+    $("lf").style.width=(stepI+n/started.length)/STEPS.length*100+"%";
+    await new Promise(next=>setTimeout(next,30));
+  }
+  for(const[p,read]of started){
+    p.getUniforms=read;
+    if(!gl.getProgramParameter(p.program,gl.LINK_STATUS)){WARM.failed++;console.error("Warm-up: a program failed to build: "+gl.getProgramInfoLog(p.program))}
+  }
+  // have three.js read them again: it skips a material whose lights haven't changed since the last time
+  scene.traverse(o=>{for(const m of [].concat(o.material||[]))r.properties.get(m).lightsStateVersion=-1});
+  compile();
+  WARM.programs=started.length;
 }
 let stepI=0;
 function boot(){
   if(stepI===0&&MODELS.on)carGlbInit();
   if(stepI<STEPS.length){
     const[msg,fn]=STEPS[stepI];$("lmsg").textContent=msg;
-    setTimeout(()=>{try{fn()}catch(err){$("lmsg").textContent="Something went wrong while loading: "+err.message;console.error(err);return}
+    setTimeout(async()=>{try{await fn()}catch(err){$("lmsg").textContent="Something went wrong while loading: "+err.message;console.error(err);return}
       stepI++;$("lf").style.width=stepI/STEPS.length*100+"%";boot()},30);
     return;
   }
@@ -7756,9 +7854,10 @@ function boot(){
   requestAnimationFrame(frame);
   // browsers only allow sound after a tap or key press, so the garage opens on one: the music starts with it
   let entered=false;
-  const enter=()=>{if(entered)return;entered=true;removeEventListener("keydown",onKey,true);
-    if(!window.__autostart){firstGesture();if(save.music)titleUntil=performance.now()+6000;}
-    $("load").style.opacity=0;setTimeout(()=>{show("load",false);show("gui",true);setState("GARAGE")},600)};
+  /** @param {() => void} [then] */
+  const enter=then=>{if(entered)return;entered=true;removeEventListener("keydown",onKey,true);
+    if(!window.__autostart)firstGesture();
+    $("load").style.opacity=0;setTimeout(()=>{show("load",false);if(!window.__autostart){howShow(then);return}show("gui",true);setState("GARAGE")},600)};
   const onKey=e=>{if(clOverlayOpen())return;if(e.key!=="Tab"&&e.key!=="Shift"&&e.key!=="Control"&&e.key!=="Alt"&&e.key!=="Meta")enter()};
   clBoot();
   if(window.__autostart){setTimeout(enter,200);return}
@@ -7766,7 +7865,7 @@ function boot(){
   $("lmsg").textContent="Ready";$("lf").parentNode.classList.add("hide");
   show("lstart",true);show("lhint",true);$("lstart").onclick=()=>enter();addEventListener("keydown",onKey,true);
   // signed in: PLAY carries on (the backup runs by itself); a guest can choose SAVE MY PROGRESS, which plays and opens it
-  clStartScreen(()=>{enter();setTimeout(clOpen,650)});
+  clStartScreen(()=>enter(clOpen));
   try{$("lstart").focus({preventScroll:true})}catch(e){}
 }
 boot();

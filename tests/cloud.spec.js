@@ -655,6 +655,7 @@ test.describe("cloud save", () => {
     expect(look.bg[1]).toBe(look.bg[0]);
     await expect(page.locator("#lcl")).toContainText("Sign in with Google");
     await page.locator("#lcloud").click();
+    await page.locator("#howGo").click();
     await game.waitState("GARAGE");
     await expect(page.locator("#cloud")).toBeVisible();
     await page.locator("#clIn").click();

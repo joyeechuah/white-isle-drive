@@ -14,6 +14,7 @@ test.describe("smoke", () => {
     await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
     expect(await page.evaluate(() => window.THREE && THREE.REVISION)).toBe("128");
     await page.locator("#lstart").click();
+    await page.locator("#howGo").click();
     await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("#drive")).toBeVisible();
     expect(await page.evaluate(() => window.__csp)).toEqual([]);
@@ -23,6 +24,8 @@ test.describe("smoke", () => {
   test("a key press on the start screen starts the game too @webgl", async ({ game, page }) => {
     await game.open({ instrument: false, autostart: false });
     await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#howto")).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
   });
@@ -37,6 +40,7 @@ test.describe("smoke", () => {
     }));
     expect(before.hasStudioTex, "studio reflection map exists before START").toBe(true);
     await page.locator("#lstart").click();
+    await page.locator("#howGo").click();
     await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
     await game.waitState("GARAGE");
     await game.frames(3);

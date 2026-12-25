@@ -17,6 +17,7 @@ test("opened straight from disk with no network, the game loads three.js, shows 
   expect(await page.evaluate(() => window.THREE && THREE.REVISION), "three.js from vendor/").toBe("128");
   await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
   await page.locator("#lstart").click();
+  await page.locator("#howGo").click();
   await expect(page.locator("#gui")).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);
   expect(offDisk, "requests that left the disk").toEqual([]);
