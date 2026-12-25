@@ -18,6 +18,9 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **Instant replay ([#74](https://github.com/joyeechuah/white-isle-drive/pull/74)):** the last 45 seconds, with four speeds, cameras and photo mode.
 - **Performance panel ([#71](https://github.com/joyeechuah/white-isle-drive/pull/71)):** `?perf` shows frame times.
 - **Corner assist ([#79](https://github.com/joyeechuah/white-isle-drive/pull/79)):** no more hard braking before bends and town junctions.
+- **Faster loading ([#84](https://github.com/joyeechuah/white-isle-drive/pull/84)):** the graphics are prepared side by side, and the loading bar keeps moving meanwhile.
+- **How to play ([#85](https://github.com/joyeechuah/white-isle-drive/pull/85)):** a page of controls and tips after PLAY, before the garage.
+- **Race rivals ([#86](https://github.com/joyeechuah/white-isle-drive/pull/86)):** rivals no longer freeze behind traffic at a junction.
 - **Start screen credit ([#83](https://github.com/joyeechuah/white-isle-drive/pull/83)).**
 
 ## 2026-11-10 — Driving, controls and session stability
