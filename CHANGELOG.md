@@ -4,13 +4,19 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 
 ## Unreleased: first-visit and phone fixes
 
+- **Cloud save:** a damaged save on this device, or credits earned while a backup is on its way, can no longer cost you progress: the game reads your account before sending anything to it, and asks which progress to keep when both have changed.
+- **One-time prizes:** a cup or the full Island Passport is stored together with its prize, so a full browser storage can't leave it marked as paid without the credits.
+- **If the picture stops:** when a phone or graphics driver takes the graphics away, the game pauses, says so and carries on when they return. If that happens as the game starts, it says to reload instead of showing "Loading" for ever.
 - **Phones:** no part of the display covers another any more, held upright or sideways, full screen or with the browser's address bar showing. Messages come up under a contract, race or streak panel, and the test-drive countdown is no longer hidden behind MAP. The repair screen shows all its buttons on a phone held sideways. Small windows on a computer had the same overlaps.
 - **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
 - **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
 - **Controller:** the D-pad and A work the pause menu and the screens opened from it.
-- **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free.
-- **Map and sign-in:** the map opens with the whole island on screen, and after closing Google's sign-in window you can try again at once.
-- **Also:** a map popup stays with its marker when the phone is turned; replayed traffic no longer floats; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
+- **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free. Quitting a race gives the car its damage back too.
+- **Championships:** opening a finished cup with AGAIN and cancelling, or quitting its first round, keeps the last score.
+- **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
+- **Safari:** pressing APPLY straight after typing a number plate works the first time.
+- **Easier to read:** the start screen's messages and the replay's title have a dark backing, and on an upright phone the dealership shows the whole car, clear of its name.
+- **Also:** a map popup stays with its marker when the phone is turned or the map is zoomed; the map's key no longer covers the scale on a phone held sideways; replayed traffic no longer floats; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
 
 ## 2026-12: weather, replay and cockpits
 

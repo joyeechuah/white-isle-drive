@@ -23,7 +23,7 @@ The sizeable `index.html` contains the production game, not a framework applicat
 
 The page loads three.js r128 from `vendor/three.min.js` (the same file cdnjs serves, verified in the tests against its SHA-512 hash so opening `index.html` from disk via `file://` works without an SRI CORS error) and the Barlow fonts from `fonts/`; only Firebase still comes from cdnjs, and only for cloud saves. Startup checks for WebGL support, restores and sanitises saved progress, then `boot()` executes the staged `STEPS` initialisation. These stages construct road networks, terrain, scenery, landmarks, events, traffic and parked vehicles. The `requestAnimationFrame(frame)` loop drives the simulation.
 
-`frame(ts)` clamps the elapsed time, applies day/night and environment updates, delegates based on the current game state, and renders. Representative states are `LOAD`, `GARAGE`, `EXIT`, `DRIVE`, `DEALER`, `MAP`, `PHOTO`, `PAUSE` and `FADE`. `setState()` coordinates state transitions and interaction availability. Photo mode pauses world clocks; a tab that is no longer the active session skips its frame work.
+`frame(ts)` clamps the elapsed time, applies day/night and environment updates, delegates based on the current game state, and renders. Representative states are `LOAD`, `GARAGE`, `EXIT`, `DRIVE`, `DEALER`, `MAP`, `PHOTO`, `PAUSE` and `FADE`. `setState()` coordinates state transitions and interaction availability. Photo mode pauses world clocks; a tab that is no longer the active session skips its frame work, and so does one whose WebGL context is lost (`glLost`): the game pauses, shows `#glGone`, and on `webglcontextrestored` draws the reflection maps again, as they exist only on the graphics card.
 
 ### Driving and traffic
 
@@ -48,9 +48,9 @@ The page loads three.js r128 from `vendor/three.min.js` (the same file cdnjs ser
 
 ## Save data and cloud backup
 
-The local game save uses `localStorage` key `white-isle-drive-v1`, with sanitisation of loaded values. `persist()` saves locally and notifies the optional cloud layer of relevant changes. Runtime driving damage is not part of saved progress.
+The local game save uses `localStorage` key `white-isle-drive-v1`, with sanitisation of loaded values. `persist()` saves locally and notifies the optional cloud layer of relevant changes. Runtime driving damage is not part of saved progress. Every `earn()` saves, so a reward and the flag that says it was paid belong in one `earn()` call.
 
-Cloud saving is opt-in through `SAVE MY PROGRESS`. The Firebase libraries load only when that feature is used on an authorised host. Firestore stores a per-user document under `saves/{uid}`; `firestore.rules` restricts access to the signed-in owner and requires an incrementing revision number. When local and remote progress differ, the game asks the player which to keep rather than merging balances. Ghost replay data is intentionally excluded from cloud payloads to limit record size.
+Cloud saving is opt-in through `SAVE MY PROGRESS`. The Firebase libraries load only when that feature is used on an authorised host. Firestore stores a per-user document under `saves/{uid}`; `firestore.rules` restricts access to the signed-in owner and requires an incrementing revision number. When local and remote progress differ, the game asks the player which to keep rather than merging balances. Nothing is uploaded until the account's record has been read and compared in that session (`CL.mustRead`), and each upload remembers which local save it was a copy of (`diskGen`). Ghost replay data is intentionally excluded from cloud payloads to limit record size.
 
 `BroadcastChannel` (with a storage-event fallback) prevents an older tab from continuing to overwrite a newer tab's progress. An inactive tab suspends relevant gameplay/audio and must not resume pending work.
 

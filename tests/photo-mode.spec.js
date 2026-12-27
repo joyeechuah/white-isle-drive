@@ -220,11 +220,12 @@ test.describe("photo mode", () => {
     await game.frames(2);
     expect(await game.eval(() => ({ pitch: __T.PH.pitch, fov: __T.PH.fov }))).toEqual({ pitch: 0.22, fov: 50 });
     // looks: each lights the scene differently, without moving the clock
+    // (not counting the lamp in the garage's aquarium, which pulses all the time)
     const light = () =>
       game.eval(() => {
         let s = 0;
         __T.scene.traverse((o) => {
-          if (o.isLight) s += o.intensity * (o.color.r + o.color.g * 2 + o.color.b);
+          if (o.isLight && o !== __T.aquaLight) s += o.intensity * (o.color.r + o.color.g * 2 + o.color.b);
         });
         return { s: +s.toFixed(4), tod: __T.save.tod };
       });
@@ -759,9 +760,12 @@ test.describe("enhanced photo mode (Milestone B)", () => {
 
   test("exiting photo mode restores wheels, traffic, camera roll/FOV/up and P physics without changing saved data", async ({ game, page }) => {
     await driving(game);
-    // Steer left briefly so front wheels and steering wheel have non-zero live angles, and set mixed traffic visibility
-    await game.steps(25, { w: true, a: true });
+    // Steer left briefly so front wheels and steering wheel have non-zero live angles, and set mixed traffic visibility.
+    // All in one go: between two calls the game's own frames run and straighten the wheels
     const before = await game.eval(() => {
+      __T.keys.w = __T.keys.a = true;
+      for (let i = 0; i < 25; i++) __T.driveUpdate(1 / 60);
+      __T.keys.w = __T.keys.a = false;
       __T.TRAFFIC.forEach((t, i) => { t.c.G.visible = i % 2 === 0; });
       const snap = {
         saveRaw: localStorage.getItem(__T.SAVE_KEY),

@@ -8,6 +8,10 @@ function installProbes() {
   const key = (type, fn, opt) => type + "|" + (typeof opt === "boolean" ? opt : !!(opt && opt.capture));
   const add = EventTarget.prototype.addEventListener,
     rem = EventTarget.prototype.removeEventListener;
+  // a listener for one event ({ once: true }) goes by itself once it has run, without removeEventListener: the browser is
+  // given a stand-in that says so. type|capture -> listener -> stand-in, for each target
+  const once = new WeakMap();
+  const standIn = (t, k, fn) => once.get(t)?.get(k)?.get(fn);
   EventTarget.prototype.addEventListener = function (type, fn, opt) {
     if (fn) {
       let m = live.get(this);
@@ -15,18 +19,32 @@ function installProbes() {
       const k = key(type, fn, opt);
       let s = m.get(k);
       if (!s) m.set(k, (s = new Set()));
-      if (!s.has(fn)) {
-        s.add(fn);
-        listeners++;
+      // already there: the browser ignores a second one, whatever its options
+      if (s.has(fn)) return undefined;
+      s.add(fn);
+      listeners++;
+      if (opt && typeof opt === "object" && opt.once) {
+        const run = function (e) {
+          if (s.delete(fn)) listeners--;
+          once.get(this)?.get(k)?.delete(fn);
+          return typeof fn === "function" ? fn.call(this, e) : fn.handleEvent(e);
+        };
+        if (!once.has(this)) once.set(this, new Map());
+        const byKey = once.get(this);
+        if (!byKey.has(k)) byKey.set(k, new Map());
+        byKey.get(k).set(fn, run);
+        return add.call(this, type, run, opt);
       }
     }
     return add.call(this, type, fn, opt);
   };
   EventTarget.prototype.removeEventListener = function (type, fn, opt) {
-    const m = live.get(this),
-      s = m && m.get(key(type, fn, opt));
+    const k = key(type, fn, opt),
+      s = live.get(this)?.get(k),
+      run = standIn(this, k, fn);
     if (s && s.delete(fn)) listeners--;
-    return rem.call(this, type, fn, opt);
+    if (run) once.get(this).get(k).delete(fn);
+    return rem.call(this, type, run || fn, opt);
   };
   const pending = new Set();
   const st = window.setTimeout,

@@ -214,6 +214,49 @@ test.describe("stability", () => {
     expect(await game.state(), "still paused until the player resumes").toBe("PAUSE");
   });
 
+  test("losing the graphics pauses a race and says so; when they come back the race waits for RESUME", async ({ game, page }) => {
+    await game.open();
+    await game.driveOut();
+    await game.eval(async () => {
+      const T = __T, cv = T.renderer.domElement;
+      T.startEvent(T.EVENTS.find((e) => e.type === "race"));
+      for (let i = 0; i < 200; i++) T.driveUpdate(1 / 60);
+      window.__lose = T.renderer.getContext().getExtension("WEBGL_lose_context");
+      const lost = new Promise((r) => cv.addEventListener("webglcontextlost", r, { once: true }));
+      window.__lose.loseContext();
+      await lost;
+    });
+    const t0 = await game.eval(() => __T.ev.t);
+    await game.frames(8);
+    expect(await game.eval(() => ({ t: __T.ev.t, state: __T.state }))).toEqual({ t: t0, state: "PAUSE" });
+    await expect(page.locator("#glGone")).toBeVisible();
+    // the message has the focus, not RELOAD THE GAME: a key still held for the car would press it
+    await expect(page.locator("#ggCard")).toBeFocused();
+    // nothing underneath answers meanwhile
+    await game.key("Escape");
+    await game.frames(4);
+    expect(await game.eval(() => ({ t: __T.ev.t, state: __T.state }))).toEqual({ t: t0, state: "PAUSE" });
+    await game.eval(() => window.__lose.restoreContext());
+    await expect(page.locator("#glGone")).toBeHidden();
+    await game.frames(4);
+    expect(await game.eval(() => ({ t: __T.ev.t, state: __T.state }))).toEqual({ t: t0, state: "PAUSE" });
+    await page.locator("#pRes").click();
+    await expect.poll(() => game.eval(() => __T.ev.t)).toBeGreaterThan(t0);
+  });
+
+  test("if the graphics stop as the game starts, it says so instead of loading for ever", async ({ game, page }) => {
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...a) {
+        const c = /** @type {any} */ (get.apply(this, a));
+        if (this.id === "c" && c) c.getExtension("WEBGL_lose_context").loseContext();
+        return c;
+      };
+    });
+    await page.goto("/index.html");
+    await expect(page.locator("#lmsg")).toContainText("Reload the page");
+  });
+
   test("sound comes back with the next tap or key after the browser suspends it", async ({ game, page }) => {
     await game.open();
     await game.driveOut();

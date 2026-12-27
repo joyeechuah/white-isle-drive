@@ -130,6 +130,28 @@ test.describe("island passport", () => {
     expect(again).toEqual({ a: false, b: true, paid: 2500 });
   });
 
+  test("if storage fills up as the last landmark is found, the bonus is never stored as paid without its credits", async ({ game }) => {
+    await game.open();
+    await game.driveOut();
+    const r = await game.eval(() => {
+      const T = __T, s = T.save, raw = Storage.prototype.setItem;
+      for (const L of T.LANDMARKS.slice(1)) s.found[L.id] = 1;
+      s.cr = 99000 - T.LANDMARK_REWARD;
+      T.persist();
+      // room for the finished save while its credits have five digits, not six
+      Storage.prototype.setItem = function (k, v) {
+        if (k === T.SAVE_KEY && v.length > JSON.stringify({ ...JSON.parse(v), cr: 99000 }).length) throw new DOMException("full", "QuotaExceededError");
+        return raw.call(this, k, v);
+      };
+      try { T.discoverLandmark(T.LANDMARKS[0]); } finally { Storage.prototype.setItem = raw; }
+      const d = JSON.parse(localStorage.getItem(T.SAVE_KEY));
+      return { live: s.cr, all: 99000 + T.PASSPORT_BONUS, disk: d.cr, paid: d.passBonus };
+    });
+    expect(r.live).toBe(r.all);
+    // it used to store the bonus as paid with 99,000 CR: closing the game then lost 30,000 CR for good
+    expect(r.paid && r.disk !== r.all, JSON.stringify(r)).toBe(false);
+  });
+
   test("found landmarks, credits and the bonus survive a reload", async ({ game }) => {
     await ready(game);
     await driveTo(game, 2);

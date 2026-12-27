@@ -56,6 +56,10 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(255,255,255,.3
 #load .bar{width:min(240px,70vw);height:3px;background:rgba(255,255,255,.16);border-radius:2px;overflow:hidden;margin-top:10px}
 #load .fill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc-hi));transition:width .25s var(--ease-out)}
 #lmsg{font-size:13px;color:var(--mute);min-height:18px;text-align:center;max-width:34ch;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+/* with the garage behind them the messages get a backing: they were grey on a white car. It takes no room of its own (the
+   margins undo the padding), as on a short phone screen there is none to spare above the credit */
+#load.ready :is(#lmsg,#lcl,#lhint){--b:3px;color:var(--ink);opacity:1;background:var(--panel-scrim);border-radius:var(--r-sm);padding:var(--b) 12px;margin:calc(-1*var(--b)) 0}
+#load.ready #lmsg{max-width:calc(34ch + 24px)} #load.ready #lcl{max-width:344px}
 /* Both start options have a gold border. The white outline shows which one has keyboard focus. */
 #lstart,#lcloud{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc),0 10px 28px rgba(0,0,0,.45);min-height:46px}
 #lstart:focus-visible,#lcloud:focus-visible{outline:2px solid var(--ink);outline-offset:6px}
@@ -66,7 +70,7 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(255,255,255,.3
 body.touch #lhint{display:none}
 /* who makes the game and where, along the bottom of the start screen; the screen's bottom padding keeps its place free */
 #lby{position:absolute;left:max(20px,var(--sl));right:max(20px,var(--sr));bottom:calc(14px + var(--sb));font-size:12px;line-height:16px;letter-spacing:.04em;color:var(--mute);text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.9)}
-@media(max-height:350px){#load{gap:5px;padding-top:8px}}
+@media(max-height:350px){#load{gap:5px;padding-top:8px} #load.ready :is(#lmsg,#lcl,#lhint){--b:1px}}
 
 /* garage */
 #gui{position:fixed;inset:0;z-index:30;pointer-events:none}
@@ -341,6 +345,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 @media (max-width:980px){#evhud,#streak,#hud #tdPill{top:calc(60px + var(--st))}}
 @media (max-width:700px){
   .cname .md{font-size:24px} #gbar,#dBar{padding-top:50px;gap:12px}
+  /* the dealership's buttons share one row, and its name and year stand on the dark part, not over the lit podium */
+  #dBar{background:linear-gradient(transparent,rgba(0,0,0,.8) 50px,rgba(0,0,0,.92) 50%)}
+  #dBar>div:last-child{flex:1 1 100%} #dBar .acts{flex-wrap:nowrap;gap:8px} #dBar .btn{flex:1 1 auto;padding:11px 8px;letter-spacing:.14em;white-space:nowrap}
   .stats{min-width:0;max-width:none;flex-basis:100%}
   #dList{top:calc(76px + var(--st));bottom:auto;left:0;right:0;width:auto;max-height:none;flex-direction:row;overflow-x:auto;padding:0 16px}
   .di{flex:none;width:200px}
@@ -555,6 +562,7 @@ body.touch #phExit kbd,body.touch #rpExit kbd{display:none}
 #rpPad{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:grab}
 #rpPad:active{cursor:grabbing}
 #rpTop{position:absolute;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));display:flex;justify-content:space-between;align-items:center;gap:10px}
+#rpTop>div{background:var(--panel);border-radius:var(--r-sm);padding:7px 12px}
 #rpTop .k{font-size:11px;letter-spacing:.35em;font-weight:800;text-shadow:0 1px 4px #000}
 #rpMeta{font-size:11px;color:rgba(255,255,255,.82);letter-spacing:.16em;margin-top:2px;text-shadow:0 1px 4px #000}
 #rpExit{pointer-events:auto;min-height:44px;min-width:44px;padding:10px 16px;background:var(--panel)}
@@ -832,6 +840,11 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <p class="clp">The game is running in another tab, so this one has stopped. Two tabs would save over each other and lose progress.</p>
   <button class="mbtn pri" id="tiHere">PLAY IN THIS TAB</button>
 </div></div>
+<div id="glGone" class="ov hide" style="z-index:290"><div class="card" id="ggCard" role="alertdialog" aria-labelledby="ggTitle" aria-describedby="ggText" tabindex="-1" style="outline:none">
+  <h3>WHITE ISLE DRIVE</h3><h2 id="ggTitle">The picture has stopped</h2>
+  <p class="clp" id="ggText">Your device stopped drawing the game, so it is paused. It usually comes back by itself in a few seconds. If it doesn't, reload the game: your saved progress is kept.</p>
+  <button class="mbtn pri" id="glRe">RELOAD THE GAME</button>
+</div></div>
 <div id="cloud" class="ov hide"><div class="card" role="dialog" aria-labelledby="clTitle">
   <h3>CLOUD SAVE</h3><h2 id="clTitle">Save my progress</h2>
   <p class="clp" id="clIntro">Back up your credits, cars, customisations and achievements to your Google account, and carry on from another device. As a guest, progress stays in this browser only.</p>
@@ -1029,10 +1042,10 @@ const COCKPIT_FOVS=[54,62,66,72,80];
 const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° DEFAULT",72:"72° WIDE",80:"80° ULTRA-WIDE"};
 const SAVE_KEY="white-isle-drive-v1";
 const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",mods:{}};
-let loadedV=0;
+let loadedV=0,saveFound=false;   // saveFound: there was a save here, and it could be read
 try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
-  if(s&&typeof s==="object"&&!Array.isArray(s)){
+  if(s&&typeof s==="object"&&!Array.isArray(s)){saveFound=true;
     // only the fields the game knows, so stray keys in storage can't add anything to the save
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
     if(old&&Array.isArray(save.owned)){save.v=2;STARTERS.forEach(id=>{if(!save.owned.includes(id))save.owned.push(id)});save.cr=Math.max(+save.cr||0,60000)}
@@ -1101,6 +1114,7 @@ save.owned=[...new Set(save.owned.filter(id=>CARS.some(c=>c.id===id)))].slice(0,
 if(!save.owned.length)save.owned=STARTERS.slice();
 if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // if the browser refuses to store the save (private mode, storage full) the game carries on, and says so once
+let glLost=false;   // the browser has taken the graphics away for now (see "the picture has stopped" below)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:Number.isSafeInteger(save.gen)&&save.gen>0?save.gen:0};
 function saveWrite(snapshot=save,restoring=false){
@@ -1123,7 +1137,9 @@ let PR_DEV=Math.min(devicePixelRatio||1,2),PR_MAX=PR_DEV,PR_MIN=PR_DEV;
 function gfxLimits(){const g=save.gfx;PR_MAX=g===2?Math.min(PR_DEV,1):PR_DEV;PR_MIN=g===0?Math.min(PR_MAX,.75):PR_MAX}
 gfxLimits();
 let prNow=PR_MAX;
-const renderer=new THREE.WebGLRenderer({canvas:$("c"),antialias:true,powerPreference:"high-performance"});
+// the graphics can stop between the check above and here (a phone short of memory): without this it said "Loading" for ever
+const renderer=(()=>{try{return new THREE.WebGLRenderer({canvas:$("c"),antialias:true,powerPreference:"high-performance"})}catch(e){console.warn(e);return null}})();
+if(!renderer){$("lmsg").textContent="The 3D graphics stopped while the game was starting. Reload the page to try again.";return}
 renderer.setPixelRatio(prNow);
 renderer.setSize(W,H,false);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1202,7 +1218,7 @@ addEventListener("resize",()=>{
   resetResolutionSample();
   if(density!==PR_DEV){const atMax=prNow===PR_MAX;PR_DEV=density;gfxLimits();
     prNow=atMax?PR_MAX:clamp(prNow,PR_MIN,PR_MAX);renderer.setPixelRatio(prNow)}
-  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD();if(typeof PH!=="undefined"&&PH.on)phSync();if(state==="MAP"){syncMapView();if(mapImg)drawMap()}
+  renderer.setSize(W,H,false);camera.aspect=W/H;fitZoom();camera.updateProjectionMatrix();layoutHUD();if(typeof PH!=="undefined"&&PH.on)phSync();dealerFit();if(state==="MAP"){syncMapView();if(mapImg)drawMap()}
 });
 
 /* ================================================================ SKY + DAY/NIGHT */
@@ -3855,8 +3871,10 @@ const MOD_REBUILD=["rim","wing","exh","liv"];
 function modsInPlace(c,to){
   const M=c.mods,R=c.refs;if(!R)return false;
   if(MOD_REBUILD.some(k=>M[k]!==to[k])||(to.liv===3&&M.num!==to.num))return false;
-  if(M.fin!==to.fin)[c.bodyM,c.glass.material,...R.livMats].forEach(m=>applyFinish(m,to.fin));
-  if(M.roof!==to.roof){const r=MOD_ROOF[to.roof];c.glass.material.color.copy(r===null?c.bodyM.color:new THREE.Color(r))}
+  // the experimental GLB coupe has no roof panel of its own: its glass is only windows, shared by every GT car
+  const cab=c.glbActive?[]:[c.glass.material];
+  if(M.fin!==to.fin)[c.bodyM,...cab,...R.livMats].forEach(m=>applyFinish(m,to.fin));
+  if(M.roof!==to.roof&&cab.length){const r=MOD_ROOF[to.roof];cab[0].color.copy(r===null?c.bodyM.color:new THREE.Color(r))}
   if(M.rimC!==to.rimC)R.rimMeshes.forEach(m=>m.material=R.Mt.rims[to.rimC]||R.Mt.rim);
   if(M.cal!==to.cal)R.calM.color.setHex(to.cal>0?MOD_CAL[to.cal]:R.S.cal);
   if(M.exhC!==to.exhC){const old=R.tips[0]&&R.tips[0].material,m=tipMat(to.exhC,R.env,R.Mt);R.tips.forEach(t=>t.material=m);if(old&&old!==R.Mt.chrome){CAR_ENV.mats.delete(old);old.dispose()}}
@@ -4057,7 +4075,7 @@ function carGlbApply(car){
   const bodyMesh=new THREE.Mesh(P.bodyGeo,paintMat);bodyMesh.castShadow=bodyMesh.receiveShadow=true;
   const trimMesh=new THREE.Mesh(P.trimGeo,P.trimMat);trimMesh.castShadow=trimMesh.receiveShadow=true;
   car.shell.add(bodyMesh,trimMesh);
-  if(car.glass){car.glass.geometry=P.glassGeo;car.glass.material=P.glassMat}
+  if(car.glass){const old=car.glass.material;car.glass.geometry=P.glassGeo;car.glass.material=P.glassMat;if(old!==P.glassMat){CAR_ENV.mats.delete(old);old.dispose()}}
   if(car.insidePaint)car.insidePaint.material=paintMat;
   car.bodyM=paintMat;car.glbActive=true;
   car.paint=c=>{paintMat.color.setHex(c)};
@@ -4933,9 +4951,9 @@ function ghostFor(E){const g=save.ghost&&save.ghost[E.id],r=save.rec[E.id];retur
 function startEvent(E,cup){
   clearResRivals();replayReset();
   locked=true;
-  P.damage=P.damageT=0;repairWarnLevel=0;
+  const hurt=P.damage||0;P.damage=P.damageT=0;repairWarnLevel=0;
   const R=E.route,me=curCar(),idx=CARS.indexOf(me);
-  ev={E,R,lanes:null,t:-3,phase:"count",cp:0,hint:0,s:14,sNow:14,d:99,ai:[],done:false,wrongT:0,last:4,px:null,pz:null,gate:gateOf(R,E.cps[0]),reT:0,missT:0,diff:E.type==="race"?save.diff:1,obs:[],cup:cup||null,tg:cup&&E.type==="tt"?cupTimes(E,cup.cls):E,rec:E.type==="tt"?[]:null,ghost:E.type==="tt"?ghostFor(E):null};
+  ev={E,R,lanes:null,t:-3,phase:"count",cp:0,hint:0,s:14,sNow:14,d:99,ai:[],done:false,wrongT:0,last:4,px:null,pz:null,gate:gateOf(R,E.cps[0]),reT:0,missT:0,diff:E.type==="race"?save.diff:1,obs:[],cup:cup||null,hurt,tg:cup&&E.type==="tt"?cupTimes(E,cup.cls):E,rec:E.type==="tt"?[]:null,ghost:E.type==="tt"?ghostFor(E):null};
   const p=edgePos(R,14);
   // the grid: you on the outer side of the road, rivals beside and behind (mirrored when driving on the left)
   const S=SIDE(),L1=1.9*S,L2=-1.7*S;
@@ -5098,7 +5116,8 @@ function finishEvent(tx){
   if(isRec&&ev.rec&&ev.rec.length>=8&&ev.rec.length<12000){ev.rec.push(+P.x.toFixed(1),+P.z.toFixed(1),+P.h.toFixed(2),+E.route.len.toFixed(1));save.ghost[E.id]={c:curId,t,d:ev.rec}}
   rows.unshift(["Your time",fmtT(t)]);rows.push(["Best",fmtT(save.rec[E.id])+(isRec?"  · new record":"")],["Reward",rew?"+"+fmtCr(rew)+" CR":"none"]);
   if(cupRows)rows.push(...cupRows.rows);
-  if(rew)earn(rew);if(cupRows&&cupRows.prize)earn(cupRows.prize);persist();
+  // paid in one go: a cup is marked won above, and its prize must be in the same save (storage can fill up in between)
+  const pay=rew+(cupRows&&cupRows.prize||0);if(pay)earn(pay);else persist();
   // the result shows once the car has stopped past the line (updateEvent): it used to show at once, with the car
   // frozen at race speed, which carried on the moment you pressed OK
   ev.phase="finish";ev.fin={t,pos,title,rows,T:0,next:cupRows&&cupRows.next};locked=true;
@@ -5356,6 +5375,26 @@ function mapMarkers(){
   for(const L of LANDMARKS)if(save.found[L.id])list.push({x:L.x,z:L.z,name:L.name,desc:"Landmark · found",kind:"landmark"});
   return list;
 }
+// where each place's name goes: just above its spot, or the nearest place around that which no marker, no other name and
+// not your own arrow covers. Worked out in screen pixels from the spot, so it changes with the zoom but not while the
+// map is dragged
+const NAME_SPOTS=[];for(let y=-36;y<=54;y+=6)for(let x=-60;x<=60;x+=6)NAME_SPOTS.push([x,y]);
+NAME_SPOTS.sort((a,b)=>Math.hypot(a[0],a[1])-Math.hypot(b[0],b[1]));
+let zoneNames={key:"",list:[]};
+function placeZoneNames(c,s,marks){
+  const key=[s,marks.length,P.x,P.z].join();if(zoneNames.key===key)return zoneNames.list;
+  const taken=marks.map(m=>[m.x*s,m.z*s,11,11]),mx=MAPC.w*s/2,mz=MAPC.h*s/2,list=[];taken.push([P.x*s,P.z*s,12,12]);
+  for(const Z of ZONES){
+    const x=(Z.lx??Z.x)*s,y=(Z.lz??Z.z)*s-18,w=c.measureText(Z.n).width*s/2+5,h=8;let best=[0,0],least=1e9;
+    for(const o of NAME_SPOTS){
+      const X=x+o[0],Y=y+o[1];let over=Math.abs(X-MAPC.x*s)+w>mx||Math.abs(Y-MAPC.z*s)+h>mz?500:0;
+      for(const t of taken){const a=Math.min(w+t[2]-Math.abs(X-t[0]),2*w),b=Math.min(h+t[3]-Math.abs(Y-t[1]),2*h);if(a>0&&b>0)over+=a*b}
+      if(over<least){least=over;best=o;if(!over)break}
+    }
+    taken.push([x+best[0],y+best[1],w,h]);list.push({n:Z.n,x:(x+best[0])/s,z:(y+best[1])/s,w:2*w/s});
+  }
+  zoneNames={key,list};return list;
+}
 function drawMap(){
   const d=Math.min(devicePixelRatio,2),b=syncMapView();
   if(mapc.width!==Math.round(b.w*d)||mapc.height!==Math.round(b.h*d)){mapc.width=Math.round(b.w*d);mapc.height=Math.round(b.h*d)}
@@ -5366,13 +5405,14 @@ function drawMap(){
   strokeRoads(c,s,MV.z>3?3:2);
   if(gps.route)drawRoute(c,gps.route,s,"#f2b33d",5);
   c.font=`700 ${12/s}px Barlow,Arial`;c.textAlign="center";c.textBaseline="middle";
-  for(const Z of ZONES){const lx=Z.lx??Z.x,lz=Z.lz??Z.z;c.fillStyle="rgba(13,26,34,.6)";const tw=c.measureText(Z.n).width;c.fillRect(lx-tw/2-5/s,lz-26/s,tw+10/s,16/s);c.fillStyle="#fff";c.fillText(Z.n,lx,lz-18/s)}
-  for(const m of mapMarkers())icon(c,m.kind,m.x,m.z,s,true);
+  const marks=mapMarkers();
+  for(const N of placeZoneNames(c,s,marks)){c.fillStyle="rgba(13,26,34,.6)";c.fillRect(N.x-N.w/2,N.z-8/s,N.w,16/s);c.fillStyle="#fff";c.fillText(N.n,N.x,N.z)}
+  for(const m of marks)icon(c,m.kind,m.x,m.z,s,true);
   if(gps.t)icon(c,"flag",gps.t.x,gps.t.z,s,true);
   carArrow(c,P.x,P.z,P.h,s,true);
   c.restore();
-  // scale bar
-  const m=MV.z<2?500:MV.z<5?200:100,px=m*s,x0=16;c.fillStyle="rgba(13,26,34,.8)";c.fillRect(x0,b.h-40,px+20,24);
+  // scale bar, beside the key where that reaches down to it (a phone on its side)
+  const key=$("mapSide").getBoundingClientRect(),m=MV.z<2?500:MV.z<5?200:100,px=m*s,x0=key.bottom>b.h-44?key.right+12:16;c.fillStyle="rgba(13,26,34,.8)";c.fillRect(x0,b.h-40,px+20,24);
   c.fillStyle="#fff";c.fillRect(x0+10,b.h-24,px,2);c.font="700 11px Barlow,Arial";c.textAlign="center";c.fillText(m+" m",x0+10+px/2,b.h-31);
   mapPopPlace();
 }
@@ -5397,7 +5437,7 @@ function openMapPopup(sx,sy){
   if(job){const n=document.createElement("span");n.className="note";n.textContent="The GPS is following your contract.";pop.append(n)}
   else{const g=document.createElement("button");g.className="mbtn pri";g.textContent="SET GPS";g.onclick=()=>{setGPS(best.x,best.z,best.name);pop.classList.add("hide")};pop.append(g)}
   if(best.act&&!ev&&!testDrive&&!job){const t=document.createElement("button");t.className="mbtn";t.textContent="TRAVEL THERE";t.onclick=()=>{pop.classList.add("hide");fastTravel(best)};pop.append(t)}
-  mapPopShow(w);
+  mapPopShow(best);   // the marker, not the point clicked beside it, which moved away from it as the map zoomed in
 }
 function mapPopNote(w,text){const pop=$("mapPop");pop.innerHTML="";const n=document.createElement("span");n.className="note";n.textContent=text;pop.append(n);mapPopShow(w)}
 const mptr=new Map();let mDrag=null,mPinch=null;
@@ -6305,9 +6345,9 @@ function discoverLandmark(L){
   if(!L||save.found[L.id])return false;
   save.found[L.id]=1;
   const n=foundCount(),done=n>=LANDMARKS.length&&!save.passBonus;if(done)save.passBonus=true;
-  earn(LANDMARK_REWARD);
+  earn(LANDMARK_REWARD+(done?PASSPORT_BONUS:0));   // in one go, so the bonus is never saved as paid without its credits
   toast("LANDMARK DISCOVERED",L.name+" · +"+fmtCr(LANDMARK_REWARD)+" CR · "+n+"/"+LANDMARKS.length,"gold");
-  if(done){earn(PASSPORT_BONUS);toast("ISLAND PASSPORT COMPLETE","Every landmark found · +"+fmtCr(PASSPORT_BONUS)+" CR","gold")}
+  if(done){toast("ISLAND PASSPORT COMPLETE","Every landmark found · +"+fmtCr(PASSPORT_BONUS)+" CR","gold")}
   if(!$("passport").classList.contains("hide"))renderPassport();
   return true;
 }
@@ -6528,12 +6568,15 @@ function cupBlocked(cls){
 }
 function cupStart(cls){
   const C=cupOf(cls);if(!C||cupBlocked(cls))return false;
-  const c=champOf(cls);if(c.r>=3){c.r=0;c.pts=[]}
-  persist();openIntro(evById(C.ev[c.r]),{cls,round:c.r});return true;
+  // AGAIN on a finished cup: its last score stays until the new first round is scored (see cupScore), so opening it and
+  // cancelling, or quitting that round, loses nothing
+  const c=champOf(cls),again=c.r>=3,round=again?0:c.r;
+  openIntro(evById(C.ev[round]),{cls,round,again});return true;
 }
 // after a cup round: its points, and at the third round whether the cup is won (the prize is paid the first time)
 function cupScore(cup,place){
   const C=cupOf(cup.cls),c=champOf(cup.cls),pts=CUP_PTS[place]||0;
+  if(cup.again&&c.r>=3){c.r=0;c.pts=[]}
   if(cup.round!==c.r)return{rows:[["Cup points","+"+pts+" (this round was already scored)"]]};
   c.pts.push(pts);c.r++;const total=cupTotal(c),rows=[["Cup points","+"+pts+" · "+total+" of "+c.r*10]];let prize=0,next=null;
   if(c.r<3)next={cls:cup.cls};
@@ -6669,7 +6712,7 @@ function placeOnRoad(nr,dirSign){
 function fadeThen(ms,fn){
   if(tabIdle)return;
   setState("FADE");$("fade").style.opacity=1;
-  setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden||away)pauseOn()}},ms);
+  setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden||away||glLost)pauseOn()}},ms);
 }
 function resetToRoad(fade){
   const go=()=>{replayReset();const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);snapCam()};
@@ -6927,7 +6970,10 @@ function custRender(){
 function custFooter(){const d=cuDraft,cost=modCost(cuBase,d),short=cost>save.cr;
   $("cuTotal").textContent=cost?fmtCr(cost)+" CR":"NO CHANGES";
   $("cuMsg").textContent=short?"Not enough credits: you have "+fmtCr(save.cr)+" CR":"";
-  $("cuApply").disabled=short;$("cuApply").textContent=cost?"APPLY":"DONE";
+  $("cuApply").disabled=short;
+  // the same piece of text is changed, not replaced: pressing APPLY after typing a plate commits it in the middle of the
+  // click, and Safari drops a click whose text was replaced under it
+  $("cuApply").firstChild.nodeValue=cost?"APPLY":"DONE";
 }
 function custChange(){custRender();rebuildCar(cuId,cuDraft)}
 // the plate field's text into the draft (uppercase letters, digits and spaces, up to 8; empty is the stock plate). Runs
@@ -7033,12 +7079,22 @@ function dPick(i){
   show("dDrive",own&&c.id!==curId);
   show("dTest",!own);$("dTest").disabled=!!job;if(job&&!own)$("dCap").textContent+=" · no test drives during a contract";
   show("dSell",own&&c.id!==curId&&save.owned.length>1);
-  [...$("dList").children][dSel].scrollIntoView({block:"nearest",inline:"nearest"});
+  [...$("dList").children][dSel].scrollIntoView({block:"nearest",inline:"nearest"});dealerFit();
+}
+// on an upright phone the list is above the car and the bar with its name and price below: the view is aimed lower, so the
+// car stands in the middle of the space between them. dAim is how far up that is, as a part of the screen's height, and
+// dFar how much further back the camera stands (as far as the wheel zooms out) where that space is too low for the car,
+// or the screen too narrow for it side-on: turning, its nose and tail ran off a phone's edges
+let dAim=0,dFar=1;
+function dealerFit(){
+  dAim=0;dFar=1;if(state!=="DEALER"||W>700||H<W)return;
+  const top=$("dList").getBoundingClientRect().bottom/H,low=document.querySelector("#dBar .cname").getBoundingClientRect().top/H;
+  dAim=.5-(top+low)/2;dFar=clamp(Math.max(.3/Math.max(.01,low-top),.68*H/W),1,1.35);
 }
 function dealerCam(dt){
   if(dDragId===null){dIdle+=dt;if(dIdle>1.8)dAng+=dt*.14;podium.rotation.y+=dt*.18}
-  const big=CARS[dSel].shape==="suv"?1.12:1,dist=8.4*big*dZoom;
-  camera.position.set(SHOW.x+Math.sin(dAng)*dist,SHOW.y+Math.max(.85,(2.15+dPitch)*big*dZoom),SHOW.z+Math.cos(dAng)*dist);camera.lookAt(SHOW.x,SHOW.y+.82,SHOW.z);
+  const big=CARS[dSel].shape==="suv"?1.12:1,zoom=Math.min(1.35,dZoom*dFar),dist=8.4*big*zoom;
+  camera.position.set(SHOW.x+Math.sin(dAng)*dist,SHOW.y+Math.max(.85,(2.15+dPitch)*big*zoom),SHOW.z+Math.cos(dAng)*dist);camera.lookAt(SHOW.x,SHOW.y+.82-dAim*2*Math.tan(camera.fov*Math.PI/360)*dist,SHOW.z);
   camera.fov+=(46-camera.fov)*.1;camera.updateProjectionMatrix();
 }
 $("c").addEventListener("pointerdown",e=>{if(state!=="DEALER"||e.button!==0)return;dDragId=e.pointerId;dDragX=e.clientX;dDragY=e.clientY;dIdle=0;try{$("c").setPointerCapture(e.pointerId)}catch(_){}});
@@ -7186,7 +7242,12 @@ function syncPause(){sideShow();$("pRepair").textContent="VEHICLE CONDITION: "+(
   $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
-$("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};
+$("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}
+  // events start with a fresh car. Quitting one gives the car the damage it came with back, plus any taken since: starting
+  // a race and quitting it was a free repair
+  const hurt=ev?ev.hurt:0;endEvent();pauseOff();
+  if(hurt>0){P.damage=Math.min(100,(P.damage||0)+hurt);repairWarnLevel=damageWarnTier(P.damage)}
+  toast("EVENT CANCELLED",hurt>0?"Back to free ride, with the damage your car had":"Back to free ride")};
 $("pHome").onclick=()=>{show("pause",false);goGarage(false)};
 $("pTime").onclick=()=>{save.todMode=(save.todMode+1)%TODS.length;CAR_ENV.dirty=true;if(TODS[save.todMode][1]!==null)save.tod=TODS[save.todMode][1];syncPause();persist()};
 $("pWeather").onclick=()=>{save.weatherMode=(save.weatherMode+1)%WEATHERS.length;weatherSet(save.weatherMode,false);CAR_ENV.dirty=true;applyWeather();applyDayNight();syncPause();persist()};
@@ -7285,7 +7346,7 @@ document.addEventListener("focusin",e=>{kbFocusEl=lastKeyT>=lastPtrT?e.target:nu
 function kbFocusedButton(){const el=document.activeElement;return !!el&&el===kbFocusEl&&(el.tagName==="BUTTON"||el.tagName==="A")}
 addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
-  if(tabIdle)return;
+  if(tabIdle||glLost)return;
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}
   // Enter pressed on the start screen and still held mustn't go straight past How to play
   if(howOpen){if(e.repeat){if(k==="enter")e.preventDefault()}else if(k==="escape"||k==="enter"&&!kbFocusedButton()){e.preventDefault();howClose()}return}
@@ -7400,6 +7461,23 @@ addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 $("tiHere").onclick=()=>location.reload();
 tabHello();
 
+/* The picture has stopped: a browser can take the graphics away from a page (the driver restarts, or a phone needs the
+   memory) and usually gives them back a moment later. Until then nothing can be drawn, so nothing runs either: the car
+   and a race's clock used to carry on unseen. Afterwards the pause menu waits for RESUME */
+renderer.domElement.addEventListener("webglcontextlost",()=>{glLost=true;
+  if(state==="DRIVE")pauseOn();clearInput();audioOn(false);
+  // the message itself takes the focus, not its button: a key held down for the car would press it
+  show("glGone",true);try{$("ggCard").focus({preventScroll:true})}catch(e){}});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{
+  // three.js sends the models, pictures and programs again by itself, but the reflections were drawn on the graphics
+  // card and are gone: draw them again
+  CAR_ENV.pm=CAR_ENV.rt=null;STUDIO_ENV.tex=null;
+  if(CAR_ENV.tex){updateCarEnv(true);const tex=curCarEnv();for(const m of CAR_ENV.mats){m.envMap=tex;m.needsUpdate=true}}
+  glLost=false;if(state==="EXIT")audioOn(true);
+  // two frames on, the first picture has been drawn
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!glLost)show("glGone",false)}))});
+$("glRe").onclick=()=>location.reload();
+
 /* ================================================================ CLOUD SAVE (optional sign-in)
    Guests play with the save in this browser, as always. SAVE MY PROGRESS signs in with Google and backs the save up to
    the player's own record in Firestore; signing in on another device brings it back. The browser copy stays: the game
@@ -7491,6 +7569,8 @@ function clBoot(){
   CL.ad=clAdapter();
   // straight after a restore from the account: the save as this game reads it is the version now in step
   if(CL.meta.rehash){CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.full=clHash(clCanon(clPayload(save)));clSaveMeta()}
+  // the save here is missing or damaged, so this is a new game and not the one last backed up: forget how that compared
+  else if(!saveFound&&CL.meta.prog){CL.meta.rev=0;CL.meta.prog=CL.meta.full="";CL.meta.diskGen=0;clSaveMeta()}
   if(CL.meta.uid&&CL.ad)clConnect(false);else clRender();
   addEventListener("online",()=>{if(CL.user&&(CL.st==="offline"||CL.st==="pending"))clSync()});
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&CL.user)clSync()});
@@ -7518,7 +7598,9 @@ function clConnect(interactive){
     if(CL.again)clSet("connecting");
     if(tabIdle)return;
     if(!u){if(CL.meta.uid){CL.meta.name="";CL.meta.email="";clSaveMeta();clSet("signedout","You're signed out. Sign in again to keep backing up; your progress is safe on this device.")}else clSet("guest");return}
-    CL.user=u;CL.other=!!(CL.meta.owner&&CL.meta.owner!==u.uid);
+    // mustRead: nothing goes to the account until it has been read and compared in this session. A first read that failed
+    // used to leave the next backup free to upload, over the good copy, whatever this device had started with
+    CL.user=u;CL.mustRead=true;CL.other=!!(CL.meta.owner&&CL.meta.owner!==u.uid);
     if(CL.meta.uid&&CL.meta.uid!==u.uid||CL.other){CL.meta.rev=0;CL.meta.prog="";CL.meta.full="";CL.meta.at=0}
     CL.meta.uid=u.uid;CL.meta.name=u.name;CL.meta.email=u.email;clSaveMeta();
     return clReadAccount()}).catch(e=>{if(attempt!==CL.attempt)return;CL.waiting=false;return clAccountError(e)})}
@@ -7561,12 +7643,13 @@ function clApply(doc,cloud){const sv=Object.assign({},cloud,{ghost:save.ghost||{
 // this device's save goes to the account, if nobody else wrote there since (otherwise: compare again)
 function clUpload(rev,onlyIfChanged){if(tabIdle||CL.applying||CL.signingOut)return Promise.resolve();
   const user=CL.user;
-  const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save);
+  // which save on this device it is a copy of: taken now, as more may be earned and saved before the answer comes
+  const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save),gen=SAVE.ok?SAVE.gen:CL.meta.diskGen||0;
   if(onlyIfChanged&&full===CL.meta.full){clSet("synced");return Promise.resolve()}
   CL.busy=true;CL.lastPut=Date.now();clRender();
   return CL.ad.put(user.uid,{save:JSON.stringify(pay),v:save.v||2,summary:clSummary(save)},rev).then(r=>clForUser(user,()=>{CL.busy=false;
     if(!r.ok){CL.meta.rev=-1;return clReconcile(r.doc)}
-    CL.meta.rev=r.rev;CL.meta.prog=prog;CL.meta.full=full;CL.meta.diskGen=SAVE.ok?SAVE.gen:CL.meta.diskGen||0;CL.meta.at=Date.now();clOwn();clSaveMeta();clSet("synced");
+    CL.meta.rev=r.rev;CL.meta.prog=prog;CL.meta.full=full;CL.meta.diskGen=gen;CL.meta.at=Date.now();clOwn();clSaveMeta();clSet("synced");
     if(clHash(clCanon(clPayload(save)))!==full)clChanged()})).catch(e=>clForUser(user,()=>{CL.busy=false;clSet(clOff(e)?"offline":"pending",clErr(e))}))}
 // a backup after the progress changed (a few seconds after, on leaving the page, when back online, and BACK UP NOW)
 function clSync(){clearTimeout(CL.timer);CL.timer=0;
@@ -7770,7 +7853,7 @@ function syncRenderView(){
 }
 function frame(ts){
   requestAnimationFrame(frame);
-  if(tabIdle){prevTs=ts;return}
+  if(tabIdle||glLost){prevTs=ts;return}
   pollPad();
   const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;adaptRes(raw);const pt0=perfStart();
   // automatic time: an hour every 30 s by day, and the night passes about twice as fast
