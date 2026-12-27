@@ -2713,7 +2713,8 @@ function buildVegetation(){
 }
 // show each layer only within its useful range of the camera
 const VRANGE={trunk:1700,crown:260,crownFar:1700,rock:900,shrub:isTouch?420:650,grass:isTouch?120:200};
-let vegTick=0;
+// (every sixth frame, starting with the first: the shadows near the car then have their program before START)
+let vegTick=5;
 // near crowns are the rounder ones; beyond about 400 m the cheaper ones take over
 function updateVegetation(dt){
   grassT.value+=dt;if(state==="DRIVE")updateCrush(dt);
