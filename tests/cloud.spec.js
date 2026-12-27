@@ -32,7 +32,8 @@ const FAKE_CLOUD = (trackLoading = false) => {
       keep(s);
       return Promise.resolve();
     },
-    get: (uid) => (st().fail ? down() : Promise.resolve(st().docs[uid] || null)),
+    // noRead: signed in, but the account's record can't be read
+    get: (uid) => (st().fail || st().noRead ? down() : Promise.resolve(st().docs[uid] || null)),
     put(uid, data, rev) {
       const s = st();
       if (s.fail) return down();
@@ -349,6 +350,66 @@ test.describe("cloud save", () => {
     expect({ puts: c.puts, save: c.docs.u1.save, rev: c.docs.u1.rev }).toEqual({ puts: 0, save: "{not a save", rev: 3 });
   });
 
+  // this device's save damaged, its note about the account intact, and the account's record out of reach as the game starts
+  async function damagedAndOffline(page, game) {
+    await page.addInitScript(FAKE_CLOUD);
+    await page.addInitScript(() => (window.__cloudNoReload = true));
+    await game.open({ save: { v: 3, cr: 180000, xp: 60000 } });
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await setCloud(game, "s.noRead=true;");
+    await game.eval(() => localStorage.setItem(__T.SAVE_KEY, "{"));
+    await game.reload();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("offline");
+    await setCloud(game, "s.noRead=false;");
+  }
+  const inAccount = async (game) => { const s = JSON.parse((await cloud(game)).docs.u1.save); return [s.cr, s.xp]; };
+
+  test("a damaged save here never replaces the account's good backup, even when the account couldn't be read at first", async ({ game, page }) => {
+    await damagedAndOffline(page, game);
+    // the starting 120,000 CR used to go straight over the 180,000 CR in the account
+    await game.eval(() => __T.clSync());
+    expect(await inAccount(game)).toEqual([180000, 60000]);
+    expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr), "the account's progress is back on this device").toBe(180000);
+  });
+
+  test("progress made on top of a damaged save asks which to keep; it doesn't replace the account's", async ({ game, page }) => {
+    await damagedAndOffline(page, game);
+    // enough saves to pass the number of saves this device had when it last backed up
+    await game.eval(() => { for (let i = 0; i < 12; i++) __T.earn(10); });
+    await game.eval(() => __T.clSync());
+    expect((await status(game)).st).toBe("conflict");
+    expect(await inAccount(game)).toEqual([180000, 60000]);
+  });
+
+  test("credits earned while a backup is on its way are not lost to another device's newer backup", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await page.addInitScript(() => (window.__cloudNoReload = true));
+    await game.open({ save: { v: 3, cr: 180000, xp: 60000 } });
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    const here = () => game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr);
+    // 5,000 CR goes to the account; its answer is held back while 2,000 more is earned here
+    await game.eval(async () => {
+      const ad = __T.CL.ad, put = ad.put;
+      let answer;
+      ad.put = async (...a) => { const r = await put.apply(ad, a); await new Promise((r) => (answer = r)); return r; };
+      __T.earn(5000);
+      const sent = __T.clSync();
+      __T.earn(2000);
+      await new Promise((r) => setTimeout(r, 50));
+      ad.put = put;
+      answer();
+      await sent;
+    });
+    expect(await here()).toBe(187000);
+    // another device carries on from the 185,000 CR in the account
+    await setCloud(game, "const d=s.docs.u1,sv=JSON.parse(d.save);sv.cr+=9000;sv.xp+=9000;d.save=JSON.stringify(sv);d.rev++;");
+    await game.eval(() => __T.clSync());
+    expect((await status(game)).st, "both moved on: the player chooses").toBe("conflict");
+    expect(await here()).toBe(187000);
+  });
+
   test("if the service didn't load when the panel opened, SIGN IN only loads it; the next tap opens Google's window", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await page.addInitScript(() => {
@@ -377,6 +438,37 @@ test.describe("cloud save", () => {
     await page.locator("#clIn").click();
     await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
     expect(await game.eval(() => __T.CL.ad.opened)).toBe(1);
+  });
+
+  test("back from Google's window without an answer, SIGN IN can be pressed again at once", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await page.addInitScript(() => {
+      // like Firebase: a closed window is only reported seconds later, and a second window cancels the first attempt
+      const ad = window.__cloudAdapter,
+        signIn = ad.signIn;
+      ad.loaded = true;
+      ad.opened = 0;
+      ad.signIn = function () {
+        if (ad.opened++) {
+          setTimeout(() => ad.cancel(Object.assign(new Error("superseded"), { code: "auth/cancelled-popup-request" })), 0);
+          return new Promise((r) => setTimeout(r, 300)).then(() => signIn.call(ad));
+        }
+        return new Promise((_, no) => (ad.cancel = no));
+      };
+    });
+    await game.open();
+    await signIn(page, game);
+    const button = page.locator("#clIn");
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveText("CONNECTING…");
+    await game.eval(() => window.dispatchEvent(new Event("focus")));
+    await expect(button).toBeEnabled({ timeout: 5000 });
+    await expect(button).toHaveText("TRY AGAIN");
+    await button.click();
+    await expect(button).toBeDisabled();
+    await page.waitForTimeout(100);
+    expect((await status(game)).st, "the first attempt's cancellation doesn't end the second").toBe("connecting");
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
   });
 
   test("progress made while a backup is on its way is backed up next", async ({ game, page }) => {

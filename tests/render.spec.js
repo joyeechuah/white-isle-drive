@@ -94,6 +94,48 @@ test.describe("rendering (real WebGL, software GPU) @webgl", () => {
     expect(info.calls).toBeGreaterThan(10);
   });
 
+  test("after the graphics are lost and come back, the car and the road look as they did", async ({ game, page }) => {
+    await page.setViewportSize({ width: 480, height: 270 });
+    await game.open({ render: true });
+    await game.driveOut();
+    await game.park();
+    await game.frames(3);
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    // the reflections are drawn on the graphics card and so are lost with it: the car's windows stayed black
+    const look = () => game.eval(() => {
+      const T = __T, cam = T.camera, at = (window.__at ||= [cam.position.clone(), cam.quaternion.clone(), cam.fov]), gl = T.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+      cam.position.copy(at[0]);
+      cam.quaternion.copy(at[1]);
+      cam.fov = at[2];
+      cam.updateProjectionMatrix();
+      T.renderer.render(T.scene, cam);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const out = [];
+      // the lower half only: clouds drift while the game is paused
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) {
+        let s = 0, n = 0;
+        for (let y = Math.floor((r * h) / 6); y < Math.floor(((r + 1) * h) / 6); y += 2) for (let x = Math.floor((c * w) / 8); x < Math.floor(((c + 1) * w) / 8); x += 2) { const i = (y * w + x) * 4; s += px[i] + px[i + 1] + px[i + 2]; n += 3; }
+        out.push(s / n);
+      }
+      return out;
+    });
+    const before = await look();
+    await game.eval(async () => {
+      const cv = __T.renderer.domElement, ext = __T.renderer.getContext().getExtension("WEBGL_lose_context");
+      const on = (t) => new Promise((r) => cv.addEventListener(t, r, { once: true }));
+      const lost = on("webglcontextlost"); ext.loseContext(); await lost;
+      await new Promise((r) => setTimeout(r, 100));
+      const back = on("webglcontextrestored"); ext.restoreContext(); await back;
+    });
+    await expect(page.locator("#glGone")).toBeHidden({ timeout: 120_000 });
+    await game.frames(3);
+    const after = await look();
+    expect(Math.max(...before), "the scene was drawn at all").toBeGreaterThan(30);
+    expect(Math.max(...after.map((v, i) => Math.abs(v - before[i]))), "largest change in any of 24 parts of the picture, of 255").toBeLessThan(8);
+    expect(await game.eval(() => __T.renderer.getContext().getError())).toBe(0);
+  });
+
   test("every graphics quality setting draws without WebGL errors", async ({ game, page }) => {
     await game.open({ render: true });
     await game.driveOut();

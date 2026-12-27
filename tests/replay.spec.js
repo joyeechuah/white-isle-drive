@@ -208,6 +208,35 @@ test.describe("instant replay", () => {
     expect(res.wAfterPlay).not.toBeCloseTo(res.wBefore, 2);
   });
 
+  test("traffic and rivals stand at the height they were recorded at, not above the road", async ({ game }) => {
+    await startDriving(game);
+    const r = await game.eval(() => {
+      const T = __T, R = T.RPL, off = { traffic: [], rivals: [] };
+      T.startEvent(T.EVENTS.find((e) => e.type === "race"));
+      T.replayReset();
+      T.keys.w = true;
+      for (let i = 0; i < 160; i++) T.driveUpdate(0.05);
+      T.keys.w = false;
+      T.replayEnter("PAUSE");
+      const first = T.replayBounds().first;
+      for (let i = 0; i < R.len; i += 4) {
+        const q = (first + i) % R.cap;
+        T.replayApplyAt(R.t[q], 0);
+        for (let k = 0; k < R.trN; k++) if (R.trGen[q * R.trN + k]) off.traffic.push(T.TRAFFIC[k].c.G.position.y - R.tr[(q * R.trN + k) * 5 + 1]);
+        R.rivals.forEach((m, k) => { const n = R.aiGen.length / R.cap; if (R.aiGen[q * n + k]) off.rivals.push(m.G.position.y - R.ai[(q * n + k) * 5 + 1]); });
+      }
+      T.replayExit();
+      const sum = (l) => ({ n: l.length, typical: [...l].sort((a, b) => a - b)[l.length >> 1], worst: Math.max(...l.map(Math.abs)) });
+      return { traffic: sum(off.traffic), rivals: sum(off.rivals) };
+    });
+    test.info().annotations.push({ type: "metres above the recorded height", description: JSON.stringify(r) });
+    for (const [who, s] of Object.entries(r)) {
+      expect(s.n, who + " samples").toBeGreaterThan(50);
+      expect(Math.abs(s.typical), who + ", typically").toBeLessThan(0.02);
+      expect(s.worst, who + ", at worst").toBeLessThan(0.1);
+    }
+  });
+
   test("traffic despawn hides mesh and respawn discontinuity never interpolates across the island", async ({ game }) => {
     await startDriving(game);
     await recordDrive(game, 1.5, true);

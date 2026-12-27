@@ -1,4 +1,4 @@
-// What the game's scripts get from outside, for the type check (npm run typecheck): three.js r128 from cdnjs and
+// What the game's scripts get from outside, for the type check (npm run typecheck): three.js r128 (vendor/) and
 // the Firebase compat SDK, loaded on demand. Both are typed loosely: the check is about the game's own code.
 declare const THREE: any;
 interface Window { [key: string]: any }

@@ -344,6 +344,48 @@ test.describe("controller in menus", () => {
   });
 });
 
+for (const [name, width, height] of [["a computer", 1280, 720], ["a phone sideways", 844, 390], ["a phone upright", 390, 844]])
+  test(`a controller works the pause menu on ${name}: the D-pad reaches every button and A presses it`, async ({ game, page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(FAKE_PAD);
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    const r = await game.eval(() => {
+      const T = __T, $ = (id) => document.getElementById(id), out = {};
+      const tap = (i) => { __press(i, 1); T.pollPad(); __press(i, 0); T.pollPad(); };
+      const buttons = (id) => [...$(id).querySelectorAll("button,a.mbtn")].filter((b) => b.offsetParent && !b.disabled);
+      // every button the D-pad can get to from the first one it picks
+      const reach = (id) => {
+        tap(13);
+        const all = buttons(id), seen = new Set([document.activeElement]), next = [document.activeElement];
+        while (next.length) { const from = next.pop(); for (const d of [12, 13, 14, 15]) { from.focus(); tap(d); const to = document.activeElement; if (!seen.has(to)) { seen.add(to); next.push(to); } } }
+        return { missed: all.filter((b) => !seen.has(b)).map((b) => b.id || b.textContent), outside: [...seen].filter((b) => !all.includes(b)).length };
+      };
+      tap(9);
+      out.paused = T.state;
+      out.pause = reach("pause");
+      const t0 = $("pTime").textContent;
+      $("pTime").focus(); tap(0);
+      out.timeChanged = $("pTime").textContent !== t0;
+      for (const [opener, id] of [["pRepair", "repair"], ["pPass", "passport"], ["pCups", "cups"], ["pJobs", "jobs"]]) {
+        $(opener).focus(); tap(0);
+        out[id] = $(id).classList.contains("hide") ? "not opened" : reach(id);
+        if (id !== "jobs") { tap(1); out[id + "Closed"] = $(id).classList.contains("hide"); }
+      }
+      // A on a contract's START begins it and goes back to the road
+      buttons("jobs").find((b) => b.textContent === "START")?.focus(); tap(0);
+      out.job = !!T.job; out.after = T.state;
+      // A held down as RESUME closes the menu isn't the handbrake; pressed again, it is
+      tap(9); $("pRes").focus(); __press(0, 1); T.pollPad();
+      out.resumed = T.state; T.pollPad(); out.heldBrake = T.GP.hb;
+      __press(0, 0); T.pollPad(); __press(0, 1); T.pollPad(); out.freshBrake = T.GP.hb; __press(0, 0); T.pollPad();
+      return out;
+    });
+    const all = { missed: [], outside: 0 };
+    expect(r).toEqual({ paused: "PAUSE", pause: all, timeChanged: true, repair: all, repairClosed: true, passport: all, passportClosed: true, cups: all, cupsClosed: true, jobs: all, job: true, after: "DRIVE", resumed: "DRIVE", heldBrake: false, freshBrake: true });
+  });
+
 test("the first Start press after reconnecting a controller resumes the game", async ({ game, page }) => {
   await page.addInitScript(FAKE_PAD);
   await game.open();

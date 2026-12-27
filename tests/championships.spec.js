@@ -119,6 +119,29 @@ test.describe("class championships", () => {
     expect((await game.eval(() => __T.save.cr)) - cr1).toBe(paid2);
   });
 
+  test("if storage fills up as a cup is won, it is never stored as won without its prize", async ({ game }) => {
+    await game.open();
+    await game.driveOut();
+    const r = await game.eval(() => {
+      const T = __T, s = T.save, C = T.CUPS[0], E = T.EVENTS.find((e) => e.id === C.ev[2]), raw = Storage.prototype.setItem;
+      s.xp = 200000;
+      s.cr = 99000 - T.raceRewards(E, 1)[0];
+      s.champ.A1 = { r: 2, pts: [10, 10], won: false };
+      T.startEvent(E, { cls: "A1", round: 2 });
+      T.persist();
+      // room for the finished save while its credits have five digits, not six
+      Storage.prototype.setItem = function (k, v) {
+        if (k === T.SAVE_KEY && v.length > JSON.stringify({ ...JSON.parse(v), cr: 99000 }).length) throw new DOMException("full", "QuotaExceededError");
+        return raw.call(this, k, v);
+      };
+      try { T.finishEvent(120); } finally { Storage.prototype.setItem = raw; }
+      const d = JSON.parse(localStorage.getItem(T.SAVE_KEY));
+      return { live: s.cr, all: 99000 + C.prize, disk: d.cr, won: d.champ.A1.won };
+    });
+    expect(r.live).toBe(r.all);
+    expect(r.won && r.disk !== r.all, JSON.stringify(r)).toBe(false);
+  });
+
   test("a cup is won with 22 points, not fewer; quitting a round leaves the cup where it was", async ({ game, page }) => {
     await ready(game);
     // rounds of 6 and 6 points, then quit the third
@@ -157,6 +180,39 @@ test.describe("class championships", () => {
     await page.waitForFunction(() => __T.ev && __T.state === "DRIVE", null, { timeout: 30_000 });
     expect(await play(1)).toContain("Cup over18 points, 22 needed to win");
     expect(await game.eval(() => __T.save.champ.A1.won)).toBe(false);
+  });
+
+  test("AGAIN on a finished cup keeps its last score until the new first round is scored", async ({ game, page }) => {
+    await ready(game);
+    await game.eval(() => (__T.save.champ.A1 = { r: 3, pts: [6, 6, 6], won: false }));
+    const again = async () => {
+      await game.key("Escape");
+      await game.waitState("PAUSE");
+      await page.locator("#pCups").click();
+      await expect(page.locator("#cpList .jbr").first()).toContainText("Last time: 18 points");
+      await page.getByRole("button", { name: "AGAIN A1 Cup" }).click();
+      await game.waitState("INTRO");
+      await expect(page.locator("#iType")).toHaveText(/ROUND 1 OF 3/);
+    };
+    await again();
+    await page.locator("#iNo").click();
+    await game.waitState("DRIVE");
+    // started, then quit: no round was scored, so the last score still stands
+    await again();
+    await page.locator("#iGo").click();
+    await page.waitForFunction(() => __T.ev && __T.state === "DRIVE", null, { timeout: 30_000 });
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await page.locator("#pQuit").click();
+    await game.waitState("DRIVE");
+    // finished: the new cup starts with this round's points
+    await again();
+    await page.locator("#iGo").click();
+    await page.waitForFunction(() => __T.ev && __T.state === "DRIVE", null, { timeout: 30_000 });
+    const round = await game.eval(WIN_ROUND);
+    expect(round.rows).toContain("Cup points+10");
+    expect(round.next).toBe(true);
+    expect(await game.eval(() => __T.save.champ.A1)).toEqual({ r: 1, pts: [10], won: false });
   });
 
   test("cup time trials have medal times for the class; the autopilot gets a medal in a slow and a fast class", async ({ game }) => {

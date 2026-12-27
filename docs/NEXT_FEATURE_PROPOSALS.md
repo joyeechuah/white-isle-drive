@@ -1,6 +1,7 @@
 # White Isle Drive — Next Feature Technical Proposals
 
-> **Status:** Proposal only — awaiting user review and approval before implementation.  
+> **Status:** Kept for reference. The cockpit camera (#63, #64), photo mode (#67), weather (#69) and instant replay (#74) have since been merged.
+>
 > **Scope:** Grounded in the current `white-isle-drive` single-file architecture (`index.html`, `buildHeroCar()`, `drawGauges()`, `applyDayNight()`, `PH` Photo Mode, `GH` Ghost Replay).
 
 ---

@@ -2,6 +2,35 @@
 
 Notable development milestones for [White Isle Drive](README.md). This is a curated record of changes, not a complete release history; the project does not yet use tagged semantic versions. Entries describe changes that are **merged into `main`** unless marked otherwise.
 
+## Unreleased: first-visit and phone fixes
+
+- **Cloud save:** a damaged save on this device, or credits earned while a backup is on its way, can no longer cost you progress: the game reads your account before sending anything to it, and asks which progress to keep when both have changed.
+- **One-time prizes:** a cup or the full Island Passport is stored together with its prize, so a full browser storage can't leave it marked as paid without the credits.
+- **If the picture stops:** when a phone or graphics driver takes the graphics away, the game pauses, says so and carries on when they return. If that happens as the game starts, it says to reload instead of showing "Loading" for ever.
+- **Phones:** no part of the display covers another any more, held upright or sideways, full screen or with the browser's address bar showing. Messages come up under a contract, race or streak panel, and the test-drive countdown is no longer hidden behind MAP. The repair screen shows all its buttons on a phone held sideways. Small windows on a computer had the same overlaps.
+- **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
+- **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
+- **Controller:** the D-pad and A work the pause menu and the screens opened from it.
+- **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free. Quitting a race gives the car its damage back too.
+- **Championships:** opening a finished cup with AGAIN and cancelling, or quitting its first round, keeps the last score.
+- **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
+- **Safari:** pressing APPLY straight after typing a number plate works the first time.
+- **Easier to read:** the start screen's messages and the replay's title have a dark backing, and on an upright phone the dealership shows the whole car, clear of its name.
+- **Also:** a map popup stays with its marker when the phone is turned or the map is zoomed; the map's key no longer covers the scale on a phone held sideways; replayed traffic no longer floats; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
+
+## 2026-12: weather, replay and cockpits
+
+- **Cockpit camera ([#63](https://github.com/joyeechuah/white-isle-drive/pull/63), [#64](https://github.com/joyeechuah/white-isle-drive/pull/64), [#82](https://github.com/joyeechuah/white-isle-drive/pull/82)):** dashboards by class, live gauges, head motion and a choice of field of view.
+- **Photo mode ([#67](https://github.com/joyeechuah/white-isle-drive/pull/67)):** wheel pose, roll, focal length, grid and traffic.
+- **Weather ([#69](https://github.com/joyeechuah/white-isle-drive/pull/69)):** clear, overcast, rain and coastal fog, with optional wet grip.
+- **Instant replay ([#74](https://github.com/joyeechuah/white-isle-drive/pull/74)):** the last 45 seconds, with four speeds, cameras and photo mode.
+- **Performance panel ([#71](https://github.com/joyeechuah/white-isle-drive/pull/71)):** `?perf` shows frame times.
+- **Corner assist ([#79](https://github.com/joyeechuah/white-isle-drive/pull/79)):** no more hard braking before bends and town junctions.
+- **Faster loading ([#84](https://github.com/joyeechuah/white-isle-drive/pull/84)):** the graphics are prepared side by side, and the loading bar keeps moving meanwhile.
+- **How to play ([#85](https://github.com/joyeechuah/white-isle-drive/pull/85)):** a page of controls and tips after PLAY, before the garage.
+- **Race rivals ([#86](https://github.com/joyeechuah/white-isle-drive/pull/86)):** rivals no longer freeze behind traffic at a junction.
+- **Start screen credit ([#83](https://github.com/joyeechuah/white-isle-drive/pull/83)).**
+
 ## 2026-11-10 — Driving, controls and session stability
 
 - **Collision damage and rear view ([#33](https://github.com/joyeechuah/white-isle-drive/pull/33)):** impacts transfer speed, damage player and AI vehicles, reduce driving performance and produce smoke; look behind with keyboard `B`, touch REAR or controller LB. Returning to the garage repairs damage for free.

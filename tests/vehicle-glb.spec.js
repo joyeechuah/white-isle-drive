@@ -52,6 +52,24 @@ test.describe("experimental GLB vehicle prototype", () => {
     expect(info.progsAfter).toBe(info.progsBefore);
   });
 
+  test("?models=glb: a roof colour or a matte finish on one GT car leaves every car's windows alone", async ({ game, page }) => {
+    await game.open({ path: "/index.html?models=glb" });
+    await page.waitForFunction(() => window.__MODELS?.files.get("assets/models/hero-coupe-1.glb")?.state === "ready", null, { timeout: 15000 });
+    const r = await game.eval(() => {
+      const T = __T, gt = T.CARS.find((c) => c.shape === "gt"), kept = T.CAR_ENV.mats.size;
+      const a = T.buildHeroCar(gt, 0x2266aa), b = T.buildHeroCar(gt, 0xffffff);
+      const look = (c) => [c.glass.material.color.getHex(), c.glass.material.roughness, c.glass.material.metalness];
+      const before = [look(a), look(b)];
+      const done = T.modsInPlace(a, { ...a.mods, roof: 1, fin: 1 });
+      const after = [look(a), look(b)];
+      T.disposeHeroCar(a);
+      T.disposeHeroCar(b);
+      return { active: a.glbActive && b.glbActive, done, before, after, left: T.CAR_ENV.mats.size - kept };
+    });
+    expect(r).toMatchObject({ active: true, done: true, left: 0 });
+    expect(r.after).toEqual(r.before);
+  });
+
   test("missing GLB falls back cleanly to the procedural GT car", async ({ game, page }) => {
     game.allowErrors.push(/404|Not Found|hero-coupe-1\.glb/i);
     await page.route("**/assets/models/hero-coupe-1.glb", (route) => route.fulfill({ status: 404, body: "missing" }));

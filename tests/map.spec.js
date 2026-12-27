@@ -162,6 +162,24 @@ test.describe("map on a computer", () => {
     expect(await game.eval(() => document.getElementById("mapPop").classList.contains("hide")), "a drag isn't a click").toBe(true);
   });
 
+  test("a popup opened from a marker's edge stays with the marker as the map zooms in", async ({ game, page }) => {
+    await game.open({ realFonts: true });
+    await game.driveOut();
+    await game.key("m");
+    await game.waitState("MAP");
+    const at = () => game.eval(() => { const { MV: m, DEALER_MARK: d } = __T; return { x: (d.x - m.cx) * m.s + m.ox, y: (d.z - m.cz) * m.s + m.oy }; });
+    const p = await at();
+    await page.mouse.click(p.x + 9, p.y);
+    await expect(page.locator("#mapPop b")).toHaveText("Auto Gallery");
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.wheel(0, -1800);
+    await expect.poll(() => game.eval(() => __T.MV.z)).toBeGreaterThan(9);
+    await game.frames(3);
+    const m = await at(), b = await page.locator("#mapPop").boundingBox();
+    // it kept to the point clicked, 9 px from the marker, which was 80 px away at ten times the zoom
+    expect(Math.round(Math.hypot(Math.max(b.x - m.x, m.x - b.x - b.width, 0), Math.max(b.y - m.y, m.y - b.y - b.height, 0))), "px from the marker").toBeLessThan(45);
+  });
+
   test("an event marker opens a popup that travels there", async ({ game, page }) => {
     await resetView(game);
     const E = await game.eval(() => [__T.EVENTS[3].x, __T.EVENTS[3].z]);
@@ -276,4 +294,100 @@ test.describe("map on a phone", () => {
     const t = await game.eval(() => __T.gps.t);
     expect(Math.hypot(t.x - p.wx, t.z - p.wz)).toBeLessThan(25);
   });
+
+  test("a marker's popup stays with its marker, on the screen, when the phone is turned or the map is zoomed", async ({ game, page }) => {
+    await resetView(game);
+    const E = await game.eval(() => [__T.EVENTS[3].x, __T.EVENTS[3].z]);
+    const p = await game.eval(SCREEN_OF, E);
+    await game.eval((p) => __T.openMapPopup(p.x, p.y), p);
+    await expect(page.locator("#mapPop")).toBeVisible();
+    const look = () => game.eval(([x, z]) => {
+      const T = __T, M = T.MV, b = document.getElementById("mapPop").getBoundingClientRect(), mx = (x - M.cx) * M.s + M.ox, my = (z - M.cz) * M.s + M.oy;
+      const on = b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+      return { on, gap: Math.round(Math.hypot(Math.max(b.left - mx, mx - b.right, 0), Math.max(b.top - my, my - b.bottom, 0))) };
+    }, E);
+    const check = async (when) => { await game.frames(4); const r = await look(); expect(r.on, when + ": on the screen").toBe(true); expect(r.gap, when + ": px from the marker").toBeLessThan(45); };
+    await check("opened");
+    for (const [w, h] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect.poll(() => game.eval(() => innerWidth), { timeout: 30_000 }).toBe(w);
+      await check(`turned to ${w}x${h}`);
+    }
+    await game.eval(([x, z]) => { const M = __T.MV; __T.mapZoomAt(2, (x - M.cx) * M.s + M.ox + 60, (z - M.cz) * M.s + M.oy); }, E);
+    await check("zoomed");
+  });
 });
+
+for (const [w, h] of [[844, 320], [844, 390], [1366, 768], [390, 844]])
+  test(`the key doesn't cover the map's scale at ${w}x${h}`, async ({ game, page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await game.open({ realFonts: true });
+    await game.driveOut();
+    await game.eval(() => __T.openMap());
+    await game.waitState("MAP");
+    await page.evaluate(() => document.fonts.ready);
+    const r = await game.eval(() => {
+      const cv = /** @type {HTMLCanvasElement} */ (document.getElementById("mapc")), c = cv.getContext("2d"), draw = c.fillText;
+      let at = null;
+      c.fillText = function (t, x, y, ...a) {
+        if (/^\d+ m$/.test(t)) { const p = new DOMPoint(x, y).matrixTransform(this.getTransform()), k = cv.clientWidth / cv.width; at = [p.x * k, p.y * k, this.measureText(t).width / 2]; }
+        return draw.call(this, t, x, y, ...a);
+      };
+      try { __T.drawMap(); } finally { delete c.fillText; }
+      return [-1, 0, 1].map((k) => document.elementFromPoint(at[0] + k * at[2], at[1]).id);
+    });
+    expect(r, "what is on top of the scale's left, middle and right").toEqual(["mapc", "mapc", "mapc"]);
+  });
+
+for (const [w, h] of [[390, 844], [360, 640], [844, 390], [768, 1024], [1366, 768]])
+  test(`the map opens with the whole island on screen at ${w}x${h}`, async ({ game, page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await game.open();
+    await game.driveOut();
+    const off = await game.eval(() => {
+      const T = __T, MV = T.MV;
+      T.openMap();
+      let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+      for (let x = -1340; x <= 1340; x += 10)
+        for (let z = -1340; z <= 1340; z += 10)
+          if (T.meshH(x, z) > 0.2) {
+            const sx = (x - MV.cx) * MV.s + MV.ox, sy = (z - MV.cz) * MV.s + MV.oy;
+            l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy);
+          }
+      const side = innerWidth > 700 ? 250 : 0;
+      return { left: Math.max(0, side - l), right: Math.max(0, r - innerWidth), top: Math.max(0, -t), bottom: Math.max(0, b - innerHeight) };
+    });
+    expect(off, "pixels of the island cut off").toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
+  });
+
+for (const [w, h] of [[390, 844], [360, 640], [844, 390], [1366, 768]])
+  test(`no marker covers a place name on the map at ${w}x${h}`, async ({ game, page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await game.open();
+    await game.driveOut();
+    const read = (zoom) => game.eval((zoom) => {
+      const T = __T, M = T.MV, C = CanvasRenderingContext2D.prototype, fill = C.fillText, names = [];
+      for (const L of T.LANDMARKS) T.save.found[L.id] = 1;
+      if (T.state !== "MAP") T.openMap();
+      M.z = zoom;
+      // where the map writes each name, in CSS pixels
+      C.fillText = function (t, x, y) {
+        const m = this.getTransform(), d = Math.min(devicePixelRatio, 2), tw = (this.measureText(t).width * m.a) / d;
+        if (this.canvas.id === "mapc" && /^[^\d]{4,}$/.test(t)) names.push({ t, x: (m.a * x + m.e) / d, y: (m.d * y + m.f) / d, w: tw, h: 12 });
+        return fill.apply(this, arguments);
+      };
+      T.drawMap();
+      C.fillText = fill;
+      const s = M.s, covered = [], crossed = [];
+      const marks = T.mapMarkers().map((k) => ({ n: k.name, x: (k.x - M.cx) * s + M.ox, y: (k.z - M.cz) * s + M.oy, r: k.kind === "landmark" ? 8 : k.kind === "radar" ? 6 : 9 }));
+      for (const a of names) {
+        for (const k of marks) if (Math.abs(k.x - a.x) < a.w / 2 + k.r - 1 && Math.abs(k.y - a.y) < a.h / 2 + k.r - 1) covered.push(a.t + " under " + k.n);
+        for (const b of names) if (a.t < b.t && Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2) crossed.push(a.t + " over " + b.t);
+      }
+      const off = zoom > 1 ? [] : names.filter((a) => a.x - a.w / 2 < 0 || a.x + a.w / 2 > innerWidth || a.y < 6 || a.y > innerHeight - 6).map((a) => a.t);
+      return { names: names.length, covered, crossed, off };
+    }, zoom);
+    const clear = { names: 10, covered: [], crossed: [], off: [] };
+    expect(await read(1), "whole island").toEqual(clear);
+    expect(await read(2.5), "zoomed in").toEqual(clear);
+  });

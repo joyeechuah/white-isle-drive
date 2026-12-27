@@ -119,6 +119,19 @@ test.describe("customise", () => {
     expect(await game.eval(() => __T.save.cr)).toBe(credits - 500);
   });
 
+  test("APPLY's label is changed in place when pressing it commits a typed plate (Safari dropped the click otherwise)", async ({ game, page }) => {
+    await page.locator("#gCust").click();
+    await expect(page.locator("#cuApply")).toHaveText("DONE");
+    await game.eval(() => (window.__label = document.getElementById("cuApply").firstChild));
+    await page.locator("#cuPlate").fill("WID 8888");
+    await page.locator("#cuApply").hover();
+    await page.mouse.down();
+    await expect(page.locator("#cuApply")).toHaveText("APPLY");
+    expect(await game.eval(() => window.__label.isConnected && window.__label === document.getElementById("cuApply").firstChild)).toBe(true);
+    await page.mouse.up();
+    await expect(page.locator("#cust")).toBeHidden();
+  });
+
   test("every open car has a recessed cockpit and low roll hoops at both graphics levels", async ({ game }) => {
     const views = await game.eval(() => {
       const T = __T;
