@@ -136,6 +136,8 @@ body.touch #lhint{display:none}
 .loc .num{font-size:15px;letter-spacing:.04em;color:var(--acc-hi)}
 #streak{position:absolute;top:calc(16px + var(--st));left:50%;transform:translateX(-50%);text-align:center;min-width:220px;transition:opacity .25s}
 #streak.off{opacity:0}
+/* gone at once when a contract, race or test drive takes its place, not fading out behind it */
+#hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide))>#streak{transition:none}
 #streak .lab{font-size:11px;font-weight:700;letter-spacing:.35em;color:var(--acc);text-shadow:0 1px 2px #000,0 2px 8px #000}
 #streak .pts{font-family:var(--f-num);font-size:40px;font-weight:800;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 14px #000}
 #streak .pts span{font-size:20px;color:var(--acc);margin-left:8px}
@@ -2264,7 +2266,8 @@ function buildScenery(){
     const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
     const nr=nearestRoad(x,z,120);if(!nr||nr.d<24)continue;
     if(Math.abs(Hf(x+10,z)-Hf(x-10,z))+Math.abs(Hf(x,z+10)-Hf(x,z-10))>5)continue;
-    VILLAS.push(villaPlan(x,z,Math.atan2(nr.x-x,nr.z-z)));
+    // not where a corner would need more than 2.5 m of foundations
+    const v=villaPlan(x,z,Math.atan2(nr.x-x,nr.z-z));if(v.h-v.low<=2.5)VILLAS.push(v);
   }
   for(const v of VILLAS)ibizaHouse(v);
   // vegetation scan
@@ -5336,7 +5339,9 @@ function drawMini(){
 /* ================================================================ FULL MAP (drag to pan, wheel / pinch / buttons to zoom) */
 const mapc=$("mapc"),mpx=mapc.getContext("2d");
 const MV={z:1,cx:0,cz:0,s:1,ox:0,oy:0};
-function mapBase(){const w=innerWidth,h=innerHeight,side=w>700?250:0;return{w,h,side,s0:Math.min((w-side)/(MAPX*1.7),h/(MAPX*1.7)),ox:side+(w-side)/2,oy:h/2}}
+// the island's middle and how much of it the map opens on: it reaches further east (1,270 m) than west (1,100 m)
+const MAPC={x:85,z:-65,w:2430,h:2295};
+function mapBase(){const w=innerWidth,h=innerHeight,side=w>700?250:0;return{w,h,side,s0:Math.min((w-side)/MAPC.w,h/MAPC.h),ox:side+(w-side)/2,oy:h/2}}
 function syncMapView(){const b=mapBase();MV.s=b.s0*MV.z;MV.ox=b.ox;MV.oy=b.oy;return b}
 function mapToWorld(sx,sy){return{x:(sx-MV.ox)/MV.s+MV.cx,z:(sy-MV.oy)/MV.s+MV.cz}}
 function mapZoomAt(f,sx,sy){const before=mapToWorld(sx,sy);MV.z=clamp(MV.z*f,1,10);syncMapView();const after=mapToWorld(sx,sy);MV.cx+=before.x-after.x;MV.cz+=before.z-after.z;clampMap()}
@@ -6948,7 +6953,7 @@ function goGarage(fromFade){
   const doIt=()=>{
     clearResRivals();replayReset();
     endEvent();if(testDrive)finishTestDrive(false);
-    P.damage=P.damageT=0;repairWarnLevel=0;if(pc)showDamageSmoke(pc,0);
+    P.damage=P.damageT=0;parkedDamage={};repairWarnLevel=0;if(pc)showDamageSmoke(pc,0);
     // going home ends a contract; the garage hides the HUD, so the message waits for the next drive
     if(job&&jobEnd("abandoned"))jobNotices.push(["CONTRACT ABANDONED","You went home, so it ended without a reward"]);
     setState("GARAGE");audioOn(false);
@@ -7043,9 +7048,13 @@ $("c").addEventListener("wheel",e=>{if(state!=="DEALER")return;e.preventDefault(
 $("dBuy").onclick=()=>{const c=CARS[dSel];if(save.cr<c.price||save.owned.includes(c.id)||save.owned.length>=GARAGE_CAP)return;
   save.owned.push(c.id);save.paint[c.id]=dPaint;earn(-c.price);getCar(c.id).paint(dPaint);parkAll(curId);
   toast("PURCHASED",c.mk+" "+c.md+" is in your garage","gold");dPick(dSel)};
-$("dDrive").onclick=()=>{const c=CARS[dSel];if(!save.owned.includes(c.id))return;
-  attachCar(c.id);parkAll(c.id);persist();dPick(dSel);toast("CAR SWAPPED",c.mk+" "+c.md)};
-$("dSell").onclick=()=>{const c=CARS[dSel];if(!save.owned.includes(c.id)||c.id===curId||save.owned.length<2)return;delete save.mods[c.id];
+// a damaged car swapped for another here stays damaged until you go home, where every car is repaired
+/** @type {Record<string, number>} */
+let parkedDamage={};
+$("dDrive").onclick=()=>{const c=CARS[dSel];if(!save.owned.includes(c.id)||c.id===curId)return;
+  parkedDamage[curId]=P.damage||0;attachCar(c.id);P.damage=parkedDamage[c.id]||0;repairWarnLevel=damageWarnTier(P.damage);showDamageSmoke(pc,P.damage);
+  parkAll(c.id);persist();dPick(dSel);toast("CAR SWAPPED",c.mk+" "+c.md)};
+$("dSell").onclick=()=>{const c=CARS[dSel];if(!save.owned.includes(c.id)||c.id===curId||save.owned.length<2)return;delete save.mods[c.id];delete parkedDamage[c.id];
   // its models go too: kept, they still wore the old upgrades when you looked at it, test-drove it or bought it back
   for(const M of [carMeshes,showMeshes])if(M[c.id]){disposeHeroCar(M[c.id]);delete M[c.id]}
   const v=Math.round(c.price*.6/100)*100;save.owned=save.owned.filter(id=>id!==c.id);earn(v);persist();parkAll(curId);
@@ -7207,7 +7216,7 @@ $("pSnd").onclick=()=>{save.sound=!save.sound;if(save.sound)audioInit();syncPaus
 $("pMus").onclick=$("gMus").onclick=()=>{save.music=!save.music;if(!save.music)titleUntil=0;audioInit();musicInit();syncPause();persist()};
 const mapKey=$("mapKey");
 mapKey.onclick=()=>{mapKey.setAttribute("aria-expanded",String(mapKey.getAttribute("aria-expanded")!=="true"));show("mapPop",false)};
-function openMap(){if(state!=="DRIVE")return;mapKey.setAttribute("aria-expanded","false");setState("MAP");clearInput();audioOn(false);hudOn(false);show("map",true);show("mapPop",false);MV.z=1;MV.cx=0;MV.cz=0;syncMapView();if(mapImg)drawMap()}
+function openMap(){if(state!=="DRIVE")return;mapKey.setAttribute("aria-expanded","false");setState("MAP");clearInput();audioOn(false);hudOn(false);show("map",true);show("mapPop",false);MV.z=1;MV.cx=MAPC.x;MV.cz=MAPC.z;syncMapView();if(mapImg)drawMap()}
 function closeMap(){if(state!=="MAP")return;
   // A release after reopening belongs to the old visit and must not set a waypoint.
   for(const id of mptr.keys()){if(mapc.hasPointerCapture(id))mapc.releasePointerCapture(id)}
@@ -7469,7 +7478,7 @@ function clLoadMeta(){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY
   const o=Object.assign({uid:null,name:"",email:"",rev:0,prog:"",full:"",at:0,rehash:false,owner:null,ownerName:""},m&&typeof m==="object"?m:{});
   if(o.uid&&!o.owner)o.owner=o.uid;o.ownerName="";return o}
 function clSaveMeta(){try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta))}catch(e){}}
-CL=/** @type {any} */ ({meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,replayDue:0});
+CL=/** @type {any} */ ({meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,replayDue:0,attempt:0,waiting:false,again:false});
 const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
@@ -7477,7 +7486,7 @@ const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
 function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
   if(state==="REPLAY"||(typeof RPL!=="undefined"&&RPL.on)){CL.replayDue=Math.max(CL.replayDue,1);return}
   CL.timer=setTimeout(clSync,Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
-function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender()}
+function clSet(st,msg){CL.st=st;CL.msg=msg||"";CL.again=false;clRender()}
 function clBoot(){
   CL.ad=clAdapter();
   // straight after a restore from the account: the save as this game reads it is the version now in step
@@ -7501,14 +7510,23 @@ function clReadAccount(){const user=CL.user;
 function clConnect(interactive){
   if(!CL.ad){clSet("error");return Promise.resolve()}
   clSet("connecting");
+  // a newer attempt cancels this one: its error then says nothing about the newer one
+  let attempt=++CL.attempt;CL.waiting=!!(interactive&&CL.ad.loaded);
   const who=interactive&&CL.ad.loaded?CL.ad.signIn():CL.ad.init().then(u=>u||(interactive?CL.ad.signIn():null));
   return who.then(u=>{
+    attempt=++CL.attempt;CL.waiting=false;
+    if(CL.again)clSet("connecting");
     if(tabIdle)return;
     if(!u){if(CL.meta.uid){CL.meta.name="";CL.meta.email="";clSaveMeta();clSet("signedout","You're signed out. Sign in again to keep backing up; your progress is safe on this device.")}else clSet("guest");return}
     CL.user=u;CL.other=!!(CL.meta.owner&&CL.meta.owner!==u.uid);
     if(CL.meta.uid&&CL.meta.uid!==u.uid||CL.other){CL.meta.rev=0;CL.meta.prog="";CL.meta.full="";CL.meta.at=0}
     CL.meta.uid=u.uid;CL.meta.name=u.name;CL.meta.email=u.email;clSaveMeta();
-    return clReadAccount()}).catch(clAccountError)}
+    return clReadAccount()}).catch(e=>{if(attempt!==CL.attempt)return;CL.waiting=false;return clAccountError(e)})}
+// Firebase takes about 10 s to report that Google's window was closed (it waits in case an answer is still on its
+// way). Back in the game without an answer, the button can be pressed again after a moment instead
+addEventListener("focus",()=>{if(!CL.waiting)return;const attempt=CL.attempt;
+  setTimeout(()=>{if(!CL.waiting||attempt!==CL.attempt||CL.st!=="connecting")return;
+    CL.again=true;CL.msg="Waiting for Google. If you closed its window, try again.";clRender()},1500)});
 function clReconcile(doc){
   let cloud=null;try{cloud=doc&&typeof doc.save==="string"?JSON.parse(doc.save):null}catch(e){cloud=null}
   // an account backup that can't be read: nothing is written over it until it has been read again (BACK UP NOW, or the
@@ -7622,7 +7640,7 @@ function clRender(){if(!CL)return;const on=!!CL.user,line=clLine(),bad=CL.st==="
   $("lcl").textContent=CL.meta.uid?(CL.meta.name?"Signed in as "+CL.meta.name+" · ":"")+line:CL.ad?"Sign in with Google to back up your cars and credits and play on any device":"";
   show("clIntro",!on);show("clWho",on);show("clIn",!on);show("clNow",on);show("clOut",on||CL.st==="signedout");
   $("clWho").innerHTML=on?"Signed in as <b>"+(CL.meta.name||"you").replace(/[<>&]/g,"")+"</b>"+(CL.meta.email?" ("+CL.meta.email.replace(/[<>&]/g,"")+")":"")+". Your progress backs up by itself, and a copy stays on this device for playing offline.":"";
-  $("clIn").disabled=!CL.ad||CL.st==="connecting"||!!CL.signingOut;$("clIn").textContent=CL.st==="connecting"?"CONNECTING…":"SIGN IN WITH GOOGLE";$("clNow").disabled=CL.busy||!!CL.signingOut;$("clOut").disabled=CL.applying||!!CL.signingOut;
+  $("clIn").disabled=!CL.ad||CL.st==="connecting"&&!CL.again||!!CL.signingOut;$("clIn").textContent=CL.again?"TRY AGAIN":CL.st==="connecting"?"CONNECTING…":"SIGN IN WITH GOOGLE";$("clNow").disabled=CL.busy||!!CL.signingOut;$("clOut").disabled=CL.applying||!!CL.signingOut;
   const st=$("clStat"),txt=!CL.ad?(FIREBASE_CONFIG.apiKey&&!CLOUD_HOSTS.includes(location.hostname)?"Cloud saves work on the game's own site, joyeechuah.github.io/white-isle-drive.":"Cloud saves aren't set up on this copy of the game."):CL.msg||(on?"Last backed up: "+(CL.meta.at?new Date(CL.meta.at).toLocaleString()+" ("+clAgo(CL.meta.at)+")":"not yet"):"Playing as a guest. Progress is saved in this browser only.");
   st.textContent=txt;st.classList.toggle("bad",bad||!CL.ad)}
 $("gCloud").onclick=$("pCloud").onclick=clOpen;$("clClose").onclick=()=>show("cloud",false);$("clIn").onclick=clSignIn;$("clOut").onclick=clSignOut;

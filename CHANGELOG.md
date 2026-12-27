@@ -6,8 +6,10 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 
 - **Phones:** no part of the display covers another any more, held upright or sideways, full screen or with the browser's address bar showing. Messages come up under a contract, race or streak panel, and the test-drive countdown is no longer hidden behind MAP. The repair screen shows all its buttons on a phone held sideways. Small windows on a computer had the same overlaps.
 - **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
-- **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on foundations, have solid side wings and no trees growing through them; each bush slows the car once.
+- **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
 - **Controller:** the D-pad and A work the pause menu and the screens opened from it.
+- **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free.
+- **Map and sign-in:** the map opens with the whole island on screen, and after closing Google's sign-in window you can try again at once.
 - **Also:** a map popup stays with its marker when the phone is turned; replayed traffic no longer floats; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
 
 ## 2026-12: weather, replay and cockpits

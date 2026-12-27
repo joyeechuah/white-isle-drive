@@ -299,3 +299,24 @@ test.describe("map on a phone", () => {
     await check("zoomed");
   });
 });
+
+for (const [w, h] of [[390, 844], [360, 640], [844, 390], [768, 1024], [1366, 768]])
+  test(`the map opens with the whole island on screen at ${w}x${h}`, async ({ game, page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await game.open();
+    await game.driveOut();
+    const off = await game.eval(() => {
+      const T = __T, MV = T.MV;
+      T.openMap();
+      let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+      for (let x = -1340; x <= 1340; x += 10)
+        for (let z = -1340; z <= 1340; z += 10)
+          if (T.meshH(x, z) > 0.2) {
+            const sx = (x - MV.cx) * MV.s + MV.ox, sy = (z - MV.cz) * MV.s + MV.oy;
+            l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy);
+          }
+      const side = innerWidth > 700 ? 250 : 0;
+      return { left: Math.max(0, side - l), right: Math.max(0, r - innerWidth), top: Math.max(0, -t), bottom: Math.max(0, b - innerHeight) };
+    });
+    expect(off, "pixels of the island cut off").toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
+  });

@@ -379,6 +379,37 @@ test.describe("cloud save", () => {
     expect(await game.eval(() => __T.CL.ad.opened)).toBe(1);
   });
 
+  test("back from Google's window without an answer, SIGN IN can be pressed again at once", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await page.addInitScript(() => {
+      // like Firebase: a closed window is only reported seconds later, and a second window cancels the first attempt
+      const ad = window.__cloudAdapter,
+        signIn = ad.signIn;
+      ad.loaded = true;
+      ad.opened = 0;
+      ad.signIn = function () {
+        if (ad.opened++) {
+          setTimeout(() => ad.cancel(Object.assign(new Error("superseded"), { code: "auth/cancelled-popup-request" })), 0);
+          return new Promise((r) => setTimeout(r, 300)).then(() => signIn.call(ad));
+        }
+        return new Promise((_, no) => (ad.cancel = no));
+      };
+    });
+    await game.open();
+    await signIn(page, game);
+    const button = page.locator("#clIn");
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveText("CONNECTING…");
+    await game.eval(() => window.dispatchEvent(new Event("focus")));
+    await expect(button).toBeEnabled({ timeout: 5000 });
+    await expect(button).toHaveText("TRY AGAIN");
+    await button.click();
+    await expect(button).toBeDisabled();
+    await page.waitForTimeout(100);
+    expect((await status(game)).st, "the first attempt's cancellation doesn't end the second").toBe("connecting");
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+  });
+
   test("progress made while a backup is on its way is backed up next", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();

@@ -28,7 +28,7 @@ The page loads three.js r128 from `vendor/three.min.js` (the same file cdnjs ser
 ### Driving and traffic
 
 - `driveUpdate()` handles active driving; the input handlers combine keyboard, on-screen touch pads and standard gamepad state.
-- `collidePlayer()`, `damageVehicle()`, `damagePower()` and `showDamageSmoke()` model contact, damage penalties and smoke. Damage is **session-only**. `goGarage()` repairs the current car free of charge; `openRepair()`, `repairPanel()`, `repairBlocked()` and `repairPrice()` handle the condition dialog, roadside repair restrictions and credit pricing. Roadside repairs require a stopped car and explicit payment confirmation; no credit is deducted on cancellation.
+- `collidePlayer()`, `damageVehicle()`, `damagePower()` and `showDamageSmoke()` model contact, damage penalties and smoke. Damage is **session-only**. `goGarage()` repairs every car free of charge; a car swapped at the dealership keeps its damage until then (`parkedDamage`); `openRepair()`, `repairPanel()`, `repairBlocked()` and `repairPrice()` handle the condition dialog, roadside repair restrictions and credit pricing. Roadside repairs require a stopped car and explicit payment confirmation; no credit is deducted on cancellation.
 - `initTraffic()`, `spawnTraffic()` and `updateTraffic()` handle ambient vehicles and placement/retry behaviour.
 - `startEvent()` and `updateEvent()` handle races, rivals and their finishing behaviour.
 - `openMap()` / `fastTravel()`, `goGarage()` and `goDrive()` coordinate movement between gameplay screens.

@@ -100,9 +100,10 @@ test("villas stand on the ground, keep clear of trees, and are solid", async ({ 
         if (!hit) bad.open.push(i);
       }
     });
-    return { villas: T.VILLAS.length, bad };
+    return { villas: T.VILLAS.length, bad, tallest: Math.max(...T.VILLAS.map((v) => v.h - v.low)) };
   });
   expect(r.villas).toBe(100);
+  expect(r.tallest, "metres of foundation at the lowest corner").toBeLessThanOrEqual(2.5);
   expect(r.bad).toEqual({ floating: [], buried: [], trees: [], open: [] });
 });
 

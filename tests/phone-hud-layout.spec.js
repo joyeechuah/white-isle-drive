@@ -115,6 +115,24 @@ test("a small window on a computer: no part of the HUD covers another, whatever 
   expect(r.found, r.found.length + " overlaps").toEqual([]);
 });
 
+test("a contract started during a streak: the streak's panel is gone at once, not fading out behind the contract", async ({ game, page }) => {
+  await page.setViewportSize({ width: 600, height: 700 });
+  await game.open();
+  await game.driveOut();
+  await game.eval(() => { __T.FR.pts = 12345; __T.FR.timer = 1e9; });
+  await expect.poll(() => game.eval(() => +getComputedStyle(document.getElementById("streak")).opacity)).toBe(1);
+  // looked at in the same frame as the change, so it doesn't depend on how fast the computer is
+  const r = await game.eval(() => {
+    const T = __T, streak = document.getElementById("streak");
+    T.jobStart(T.JOBS[0]);
+    T.streakReset();
+    document.getElementById("jobhud").classList.remove("hide");
+    streak.classList.add("off");
+    return { opacity: +getComputedStyle(streak).opacity };
+  });
+  expect(r.opacity).toBe(0);
+});
+
 test.describe("phone screens outside driving", () => {
   test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
 

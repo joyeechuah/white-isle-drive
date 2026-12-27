@@ -89,3 +89,30 @@ test("a paid repair updates the condition shown in Pause immediately", async ({ 
   await expect(condition).toBeVisible();
   await expect(condition).toHaveText("VEHICLE CONDITION: GOOD");
 });
+
+test("swapping cars at the dealership keeps each car's damage; going home repairs them all", async ({ game }) => {
+  await damagedDrive(game, 60);
+  const r = await game.eval(() => {
+    const T = __T, first = T.curId, other = T.CARS.find((c) => !T.save.owned.includes(c.id)).id, swap = (id) => {
+      T.dPick(T.CARS.findIndex((c) => c.id === id));
+      document.getElementById("dDrive").click();
+      return { id: T.curId === id, damage: T.P.damage };
+    };
+    T.save.owned.push(other);
+    T.openDealer(other);
+    const away = swap(other);
+    T.P.damage = 25;
+    return { first, other, away, back: swap(first), smoke: T.pc.damageSmoke.visible, again: swap(other) };
+  });
+  expect(r).toMatchObject({ away: { id: true, damage: 0 }, back: { id: true, damage: 60 }, smoke: true, again: { id: true, damage: 25 } });
+  await game.eval(() => __T.goGarage(true));
+  await game.waitState("GARAGE");
+  const home = await game.eval((first) => {
+    __T.attachCar(first);
+    __T.openDealer(first);
+    __T.dPick(__T.CARS.findIndex((c) => c.id !== first && __T.save.owned.includes(c.id)));
+    document.getElementById("dDrive").click();
+    return __T.P.damage;
+  }, r.first);
+  expect(home, "damage of the parked car after going home").toBe(0);
+});
