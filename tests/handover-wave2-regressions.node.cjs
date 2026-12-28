@@ -179,3 +179,25 @@ test("package.json and package-lock.json agree on engines.node >=20", () => {
   assert.equal(pkg.engines.node, ">=20");
   assert.equal(lock.packages[""].engines.node, pkg.engines.node);
 });
+
+// the detailed models (?models=glb) carry their pictures inside the file, and the loader hands each to the browser as a
+// temporary address that it takes back only when the picture loads
+test("a model whose pictures can't be read leaves none of their temporary addresses behind", async () => {
+  const three = require("../vendor/three.min.js"), file = fs.readFileSync(path.join(ROOT, "assets/models/hero-coupe-1.glb"));
+  const live = new Set();
+  let made = 0;
+  const urls = {
+    createObjectURL() { const u = "blob:test/" + made++; live.add(u); return u; },
+    revokeObjectURL(u) { live.delete(u); },
+  };
+  class Unreadable extends three.TextureLoader {
+    load(url, ok, progress, fail) { setImmediate(() => fail(new Error("unreadable picture"))); return new three.Texture(); }
+  }
+  const ctx = vm.createContext({ THREE: { ...three, TextureLoader: Unreadable }, self: { URL: urls }, URL: urls, Blob, TextDecoder });
+  vm.runInContext(read("vendor/GLTFLoader.js"), ctx);
+  const loader = vm.runInContext(extractFunction(read("index.html"), "function modelReader(L)") + ";modelReader(THREE.GLTFLoader)", ctx);
+  await assert.rejects(new Promise((ok, no) => loader.parse(Uint8Array.from(file).buffer, "", ok, no)), /unreadable picture/);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(made > 0, "the model has pictures inside it");
+  assert.deepEqual([...live], []);
+});

@@ -845,6 +845,51 @@ test.describe("instant replay", () => {
     expect(pausedCheck.sceneryAfter.boats).toEqual(pausedCheck.before.boats);
   });
 
+  // narrow and short at once: the rule for short screens put everything back on one row, which ran off the right edge
+  test("every replay control stays on screen and clear of the others on small screens, upright and sideways", async ({ game, page }) => {
+    await startDriving(game);
+    await recordDrive(game, 2);
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await page.locator("#pReplay").click();
+    await game.waitState("REPLAY");
+    const wrong = {};
+    for (const [width, height] of [[480, 320], [533, 320], [560, 360], [568, 320], [640, 360], [667, 375], [320, 480], [320, 568], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      const found = await page.evaluate(() => {
+        const box = (id) => ({ id, r: document.getElementById(id).getBoundingClientRect() });
+        const all = ["rpExit", "rpPlay", "rpScrub", "rpTime", "rpSpd", "rpCam", "rpPhoto"].map(box), out = [];
+        for (const { id, r } of all) if (r.width < 1 || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(id + " off screen");
+        all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+          if (a.r.left < b.r.right - 1 && a.r.right > b.r.left + 1 && a.r.top < b.r.bottom - 1 && a.r.bottom > b.r.top + 1) out.push(a.id + " over " + b.id);
+        }));
+        return out;
+      });
+      if (found.length) wrong[width + "x" + height] = found;
+    }
+    expect(wrong).toEqual({});
+  });
+
+  // 9.97 s was padded as a one-digit number and then rounded up to 10.0: "0:010.0"
+  test("the replay's clock never shows an extra digit when tenths round up to ten seconds", async ({ game, page }) => {
+    await startDriving(game);
+    await recordDrive(game, 12, false);
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await page.locator("#pReplay").click();
+    await game.waitState("REPLAY");
+    const shown = await game.eval(() => {
+      const R = __T.RPL, at = (k) => R.t[(R.head - 1 - k + R.cap) % R.cap], dur = at(0) - at(R.len - 1), bar = document.getElementById("rpScrub");
+      R.playing = false;
+      return [9.9, 9.975, 10.1].map((s) => {
+        bar.value = String(Math.round((s / dur) * 1000));
+        bar.dispatchEvent(new Event("input"));
+        return document.getElementById("rpTime").textContent.split(" / ")[0];
+      });
+    });
+    expect(shown).toEqual(["0:09.9", "0:10.0", "0:10.1"]);
+  });
+
   for (const vp of [
     { name: "desktop", width: 1280, height: 720, landscapeBar: true },
     { name: "phone portrait", width: 390, height: 844, landscapeBar: false },

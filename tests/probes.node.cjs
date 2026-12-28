@@ -51,6 +51,24 @@ test("a one-event listener can still be removed by hand, counts once if added tw
     assert.deepEqual([obj.n, count()], [1, 0]);
   }));
 
+test("a listener whose signal is aborted, before or after it is added, isn't counted and doesn't block a later one", () =>
+  withProbes((count) => {
+    const t = new EventTarget(), early = new AbortController(), late = new AbortController();
+    let calls = 0;
+    const fn = () => calls++;
+    early.abort();
+    t.addEventListener("x", fn, { signal: early.signal });
+    assert.equal(count(), 0);
+    t.addEventListener("x", fn, { signal: late.signal });
+    // Node, unlike a browser, listens to the signal with a listener of its own, which is counted too
+    assert.ok(count() >= 1);
+    late.abort();
+    assert.equal(count(), 0);
+    t.addEventListener("x", fn);
+    t.dispatchEvent(new Event("x"));
+    assert.deepEqual([calls, count()], [1, 1]);
+  }));
+
 test("a listener that is left behind is still counted", () =>
   withProbes((count) => {
     const t = new EventTarget(), fn = () => {};
