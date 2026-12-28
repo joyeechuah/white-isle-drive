@@ -4790,7 +4790,8 @@ function updateTraffic(dt){
 
 /* ================================================================ STREAK
    Free-ride points: speed, near misses, oncoming lane and drifts
-   build a chain. It banks as credits once you go 4 s without a new action,
+   build a chain. It banks as credits once you go without a new action for 4 s
+   after a near miss, or 3.2 s after the others,
    or when you leave free driving (map travel, the dealership, a race, a contract,
    going home). A crash loses it, and so does being put back on the road. */
 const FR={pts:0,mult:1,timer:0,label:"",flash:0};

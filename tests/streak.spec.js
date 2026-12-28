@@ -1,5 +1,6 @@
-// The free-ride streak: points for speed, near misses, the oncoming lane and drifts, paid as credits once 4 s pass
-// without a new action, or when you leave free driving. Only a crash, or being put back on the road, loses them.
+// The free-ride streak: points for speed, near misses, the oncoming lane and drifts, paid as credits once no
+// new action comes for a few seconds, or when you leave free driving. Only a crash, or being put
+// back on the road, loses them.
 const { test, expect } = require("./support/game");
 
 const START = 120000;
@@ -20,10 +21,26 @@ const paid = async (game) => ({
 });
 const ONCE = { credits: 4321, saved: 4321, points: 0, messages: ["STREAK BANKED | +4,321 CR"] };
 
-test("4 s without a new action pays the streak, once", async ({ game }) => {
+test("going without a new action pays the streak, once", async ({ game }) => {
   await withStreak(game);
   await game.steps(400);
   expect(await paid(game)).toEqual(ONCE);
+});
+
+test("a streak is paid 4 s after a near miss, and 3.2 s after speed, the oncoming lane or a drift", async ({ game }) => {
+  await game.open();
+  await game.driveOut();
+  await game.park();
+  const seconds = await game.eval(() => Object.fromEntries([["NEAR MISS", true], ["SPEED", false], ["ONCOMING", false], ["DRIFT", false]].map(([what, discrete]) => {
+    const T = __T, before = T.save.cr;
+    let n = 0;
+    T.streakReset();
+    T.streakAction(what, 100, discrete);
+    while (T.save.cr === before && n < 600) { T.driveUpdate(1 / 60); n++; }
+    return [what, n / 60];
+  })));
+  expect(seconds["NEAR MISS"]).toBeCloseTo(4, 1);
+  for (const what of ["SPEED", "ONCOMING", "DRIFT"]) expect(seconds[what], what).toBeCloseTo(3.2, 1);
 });
 
 // map travel, the dealership and a race used to throw the points away without a word, and going home left them unpaid
