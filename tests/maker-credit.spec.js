@@ -7,7 +7,7 @@ test("the start screen says who makes the game and where, clear of everything el
   await game.open({ autostart: false });
   await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
   const credit = page.locator("#lby");
-  await expect(credit).toHaveText("Made in Malaysia by joyeechuah");
+  await expect(credit).toHaveText("Made by joyeechuah · George Town, Penang, Malaysia");
   // the fullest the start screen gets: the cloud save button and its line show too, as on the game's own site
   await page.evaluate(() => {
     document.getElementById("lcloud").classList.remove("hide");
