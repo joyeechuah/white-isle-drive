@@ -12,6 +12,8 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
 - **Controller:** the D-pad and A work the pause menu and the screens opened from it.
 - **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free. Quitting a race gives the car its damage back too.
+- **Free-ride streak:** travelling from the map, opening the dealership, starting a race or going home pays the points you have built up, as starting a contract already did. The first three threw them away.
+- **Instant replay:** every control fits on very small screens, and the clock no longer shows an extra digit just before ten seconds.
 - **Championships:** opening a finished cup with AGAIN and cancelling, or quitting its first round, keeps the last score.
 - **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
 - **Safari:** pressing APPLY straight after typing a number plate works the first time.

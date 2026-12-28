@@ -582,7 +582,7 @@ body.touch #phExit kbd,body.touch #rpExit kbd{display:none}
 @media (max-height:520px){
   #rpTop{top:calc(6px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr))}
   #rpLow{padding:4px max(8px,var(--sr)) calc(6px + var(--sb)) max(8px,var(--sl))}
-  #rpBar{flex-wrap:nowrap;gap:6px;padding:4px 8px}
+  #rpBar{gap:6px;padding:4px 8px}
   #rpBar .chip{padding:0 10px;font-size:10px;letter-spacing:.1em}
   #rpTime{min-width:78px;font-size:12px}
 }
@@ -1176,8 +1176,10 @@ function modelLoader(){
 }
 function modelReader(L){
   const ld=new L();
-  ld.register(p=>({name:"wid_img_textures",loadTexture:i=>{const t=p.json.textures[i];
-    return p.loadTextureImage(i,p.json.images[t.source],new THREE.TextureLoader(p.options.manager))}}));
+  ld.register(p=>({name:"wid_img_textures",loadTexture:i=>{const t=p.json.textures[i],tl=new THREE.TextureLoader(p.options.manager),load=tl.load;
+    // the loader takes back a picture's temporary address only when the picture loads: here, when it can't be read
+    tl.load=(url,ok,prog,no)=>load.call(tl,url,ok,prog,e=>{if(url.startsWith("blob:"))URL.revokeObjectURL(url);if(no)no(e)});
+    return p.loadTextureImage(i,p.json.images[t.source],tl)}}));
   return ld}
 const matPictures=m=>new Set(Object.values(m).filter(t=>t&&t.isTexture));
 function modelFree(root){
@@ -4789,7 +4791,8 @@ function updateTraffic(dt){
 /* ================================================================ STREAK
    Free-ride points: speed, near misses, oncoming lane and drifts
    build a chain. It banks as credits once you go 4 s without a new action,
-   and a crash loses it. */
+   or when you leave free driving (map travel, the dealership, a race, a contract,
+   going home). A crash loses it, and so does being put back on the road. */
 const FR={pts:0,mult:1,timer:0,label:"",flash:0};
 function streakAction(label,pts,discrete){
   if(ev||testDrive||job||state!=="DRIVE")return;
@@ -4797,6 +4800,7 @@ function streakAction(label,pts,discrete){
   if(discrete){FR.mult=Math.min(5,FR.mult+.25);FR.timer=4}else FR.timer=Math.max(FR.timer,3.2);
 }
 function streakReset(){FR.pts=0;FR.mult=1;FR.timer=0}
+function streakBank(){const cr=Math.round(FR.pts);streakReset();if(cr>0){earn(cr);toast("STREAK BANKED","+"+fmtCr(cr)+" CR","gold")}}
 function streakCrash(){if(FR.pts>200)toast("STREAK LOST","Crashed with "+fmtCr(FR.pts)+" pts on the line","bad");streakReset()}
 function updateStreak(dt){
   if(ev||job){streakReset();return}
@@ -4809,7 +4813,7 @@ function updateStreak(dt){
   }
   const vF=speedF(),vS=P.vx*-Math.cos(P.h)+P.vz*Math.sin(P.h),ang=Math.abs(Math.atan2(vS,Math.abs(vF)))*57.3;
   if(ang>12&&kph>40&&!P.air)streakAction("DRIFT",ang*4*dt,false);
-  if(FR.timer>0){FR.timer-=dt;if(FR.timer<=0&&FR.pts>0){const cr=Math.round(FR.pts);earn(cr);toast("STREAK BANKED","+"+fmtCr(cr)+" CR","gold");FR.pts=0;FR.mult=1}}
+  if(FR.timer>0){FR.timer-=dt;if(FR.timer<=0)streakBank()}
   FR.flash=Math.max(0,FR.flash-dt*2);
 }
 /* ================================================================ EVENTS (time trials and races with AI rivals) */
@@ -4972,7 +4976,7 @@ function startEvent(E,cup){
     }
   }
   evDirs=routeDirs(R);clearOncoming();
-  streakReset();snapCam();
+  streakBank();snapCam();
 }
 function endEvent(){ev=null;evDirs=null;ghostHide();AIM.forEach(m=>m&&(m.G.visible=false));AIM.length=0;gates.forEach(g=>g.g.visible=false);$("evhud").classList.add("hide");$("wrong").classList.add("hide");$("count").classList.add("hide");locked=false}
 function updateEvent(dt){
@@ -6163,7 +6167,8 @@ function replayCamApply(dt){
   }
   camera.updateProjectionMatrix();
 }
-function fmtRpl(s){const a=Math.max(0,s),m=Math.floor(a/60),r=a-m*60;return m+":"+(r<10?"0":"")+r.toFixed(1)}
+// in tenths, rounded first and then split up: 9.97 s used to be padded for one digit and then rounded to "0:010.0"
+function fmtRpl(s){const t=Math.round(Math.max(0,s)*10);return Math.floor(t/600)+":"+String(Math.floor(t/10)%60).padStart(2,"0")+"."+t%10}
 function replaySyncButtons(){
   const spd=RPL_SPEEDS[RPL.speedIdx],cam=RPL_CAMS[RPL.camIdx],play=RPL.playing?"PAUSE":"PLAY";
   const spdTxt=spd+"×",meta=cam+" · "+spdTxt,ui=RPL.ui;
@@ -6461,7 +6466,7 @@ function jobBlocked(){if(job)return "Finish or abandon your current contract fir
 function jobStart(J){
   if(!J||jobBlocked()||(state!=="DRIVE"&&state!=="PAUSE"))return false;
   // a free-ride streak in progress is paid out now (streaks don't score during a contract, as in a race)
-  if(FR.pts>0){const cr=Math.round(FR.pts);earn(cr);toast("STREAK BANKED","+"+fmtCr(cr)+" CR","gold")}streakReset();
+  streakBank();
   job={def:J,stop:0,left:J.type==="courier"?J.limit:null,timing:false,ended:false,t:0};
   save.jobActive={id:J.id};persist();
   jobAim();show("jobhud",true);
@@ -6720,7 +6725,7 @@ function resetToRoad(fade){
   fadeThen(420,go);
 }
 function fastTravel(m){
-  closeMap();
+  closeMap();streakBank();
   fadeThen(420,()=>{
     if(m.act==="home"){goGarage(true);return}
     if(m.act==="event"){const p=edgePos(m.E.route,6);P.x=p.x;P.z=p.z;P.h=Math.atan2(p.dx,p.dz)}
@@ -6996,6 +7001,7 @@ document.querySelectorAll("#cuViews [data-v]").forEach(b=>b.onclick=()=>goView(b
 $("cuSpin").onclick=()=>goSpin(!GO.spin);
 $("cuMin").onclick=()=>{const m=$("cust").classList.toggle("mini");$("cuMin").innerHTML=m?"&#9652;":"&#9662;";$("cuMin").setAttribute("aria-pressed",String(m));$("cuMin").setAttribute("aria-label",m?"Make the panel bigger":"Make the panel smaller")};$("cuApply").onclick=()=>custClose(true);$("cuCancel").onclick=()=>custClose(false);
 function goGarage(fromFade){
+  streakBank();
   const doIt=()=>{
     clearResRivals();replayReset();
     endEvent();if(testDrive)finishTestDrive(false);
@@ -7054,7 +7060,7 @@ function exitSeq(dt){
 /* ================================================================ DEALERSHIP */
 let dSel=0,dAng=0,dPaint=0,dPitch=0,dZoom=1,dDragId=null,dDragX=0,dDragY=0,dIdle=0;
 function openDealer(selId){
-  clearResRivals();replayReset();
+  clearResRivals();replayReset();streakBank();
   setState("DEALER");hudOn(false);show("dealer",true);audioOn(false);
   dPitch=0;dZoom=1;dDragId=null;dIdle=0;
   dSel=selId?CARS.findIndex(c=>c.id===selId):CARS.findIndex(c=>!save.owned.includes(c.id));if(dSel<0)dSel=0;
@@ -7465,6 +7471,10 @@ tabHello();
    memory) and usually gives them back a moment later. Until then nothing can be drawn, so nothing runs either: the car
    and a race's clock used to carry on unseen. Afterwards the pause menu waits for RESUME */
 renderer.domElement.addEventListener("webglcontextlost",()=>{glLost=true;
+  // what was on the graphics card is gone. three.js starts new records when it comes back, so it lets go of the old
+  // ones here; each loss used to leave a clean-up listener, and the records behind it, on every shape and picture
+  scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();
+    for(const m of [].concat(o.material||[]))for(const t of matPictures(m))t.dispose()});
   if(state==="DRIVE")pauseOn();clearInput();audioOn(false);
   // the message itself takes the focus, not its button: a key held down for the car would press it
   show("glGone",true);try{$("ggCard").focus({preventScroll:true})}catch(e){}});

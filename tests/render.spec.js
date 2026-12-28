@@ -120,7 +120,19 @@ test.describe("rendering (real WebGL, software GPU) @webgl", () => {
       }
       return out;
     });
-    const before = await look();
+    // three.js leaves a "clean up" listener on every shape and picture it sends to the graphics card. It starts afresh
+    // when the graphics come back, and used to add a second one, which kept its old records in memory
+    const cleanUps = () => game.eval(() => {
+      const seen = new Set();
+      __T.scene.traverse((o) => {
+        if (o.isInstancedMesh) seen.add(o);
+        if (o.geometry) seen.add(o.geometry);
+        for (const m of [].concat(o.material || [])) for (const t of Object.values(m)) if (t && t.isTexture) seen.add(t);
+      });
+      const n = [...seen].map((x) => (x._listeners && x._listeners.dispose ? x._listeners.dispose.length : 0));
+      return { once: n.filter((k) => k === 1).length, more: n.filter((k) => k > 1).length };
+    });
+    const before = await look(), kept = await cleanUps();
     await game.eval(async () => {
       const cv = __T.renderer.domElement, ext = __T.renderer.getContext().getExtension("WEBGL_lose_context");
       const on = (t) => new Promise((r) => cv.addEventListener(t, r, { once: true }));
@@ -130,7 +142,10 @@ test.describe("rendering (real WebGL, software GPU) @webgl", () => {
     });
     await expect(page.locator("#glGone")).toBeHidden({ timeout: 120_000 });
     await game.frames(3);
-    const after = await look();
+    const after = await look(), keptAfter = await cleanUps();
+    test.info().annotations.push({ type: "clean-up listeners", description: JSON.stringify({ kept, keptAfter }) });
+    expect(kept.once, "shapes and pictures on the graphics card").toBeGreaterThan(100);
+    expect(keptAfter.more, "shapes and pictures with a left-over listener").toBe(0);
     expect(Math.max(...before), "the scene was drawn at all").toBeGreaterThan(30);
     expect(Math.max(...after.map((v, i) => Math.abs(v - before[i]))), "largest change in any of 24 parts of the picture, of 255").toBeLessThan(8);
     expect(await game.eval(() => __T.renderer.getContext().getError())).toBe(0);

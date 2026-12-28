@@ -61,7 +61,7 @@ The pause menu opens photo mode, Instant Replay, the Island Passport, the Contra
 - Photo mode: a free camera around your car, a lens and a roll control, front wheels you can pose, three looks (Golden Hour, Night Drive, Coastal Sunset) and a PNG of the scene without the game's on-screen display
 - An Island Passport of 18 landmarks to find by driving to them, from the highest road to the far capes and the villages, each paying credits once, with a bonus for finding them all
 - Contracts: parcel deliveries, timed courier runs and scenic tours between the towns, with the GPS guiding you and a reward on completion
-- Speed radars, plus a free-ride points streak for speed, near misses, oncoming-lane driving and drifts that you bank as credits
+- Speed radars, plus a free-ride points streak for speed, near misses, oncoming-lane driving and drifts, paid as credits after 4 seconds without a new one or when you go and do something else; a crash loses it
 - Traffic on the roads, keeping to the left by default or to the right (DRIVE ON in the pause menu), a GPS minimap that draws the route to any marker or waypoint, and a full map with fast travel
 - Collision damage with impact-based momentum transfer, engine-power penalties and smoke; rear-view control on keyboard, touch and gamepad; **free garage repairs or optional credit-paid roadside repairs** via an interactive condition panel
 - Improved driving session lifecycle & reliability: finished AI rivals coast to a stop, inactive tabs stop simulation/audio, traffic vehicles recover from failed placements, NPC collision speeds are clamped, and Firestore rules & expired session handling are hardened for optional cloud saves
@@ -112,6 +112,7 @@ The tests run against the real `index.html`, read fresh on every run. For tests 
 - **Driving**: throttle, brakes (same at any frame rate), the brake holding the car after a stop and a fresh press reversing, pulling away after braking, gentle corner-assist slowing, steering, handbrake, the sea reset, R to reset, map travel, keys held while menus are open.
 - **Garage and dealership**: buying (charged once), not enough credits, the 12-car limit, selling, test drives, paint.
 - **Races and time trials**: rewards paid once, checkpoints in order, the finish line, quitting and restarting, no oncoming traffic on any event route, rivals never driving through each other or through traffic, difficulty (pace, rewards, remembered), and the car braking to a stop past the line before the result.
+- **Free-ride streak**: paid once, after 4 seconds or on leaving free driving (map travel, the dealership, a race, a contract, going home); a crash loses it.
 - **Map and GPS**: waypoints and routes, mouse and touch zoom and pan, turning a phone, travelling from a marker.
 - **Photo Mode**: where it opens, the world standing still, camera and looks, a real PNG capture, everything restored.
 - **Island Passport** and **Contracts**: every landmark and all 9 contracts, each paid once, failures and cancellations.

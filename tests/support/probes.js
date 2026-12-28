@@ -13,7 +13,9 @@ function installProbes() {
   const once = new WeakMap();
   const standIn = (t, k, fn) => once.get(t)?.get(k)?.get(fn);
   EventTarget.prototype.addEventListener = function (type, fn, opt) {
-    if (fn) {
+    const signal = opt && typeof opt === "object" ? opt.signal : null;
+    // with a signal already aborted, the browser adds nothing
+    if (fn && !(signal && signal.aborted)) {
       let m = live.get(this);
       if (!m) live.set(this, (m = new Map()));
       const k = key(type, fn, opt);
@@ -23,6 +25,11 @@ function installProbes() {
       if (s.has(fn)) return undefined;
       s.add(fn);
       listeners++;
+      // aborting the signal later takes the listener away, without removeEventListener
+      if (signal) add.call(signal, "abort", () => {
+        if (s.delete(fn)) listeners--;
+        once.get(this)?.get(k)?.delete(fn);
+      }, { once: true });
       if (opt && typeof opt === "object" && opt.once) {
         const run = function (e) {
           if (s.delete(fn)) listeners--;
