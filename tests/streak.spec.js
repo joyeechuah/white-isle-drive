@@ -48,6 +48,14 @@ test("a crash still loses the streak", async ({ game }) => {
   expect(await paid(game)).toEqual({ credits: 0, saved: 0, points: 0, messages: ["STREAK LOST | Crashed with 4,321 pts on the line"] });
 });
 
+test("being put back on the road loses the streak and says so, like a crash", async ({ game }) => {
+  await withStreak(game);
+  await game.key("r");
+  await game.waitState("DRIVE");
+  await expect.poll(() => game.eval(() => __T.FR.pts)).toBe(0);
+  expect(await paid(game)).toEqual({ credits: 0, saved: 0, points: 0, messages: ["STREAK LOST | Put back on the road with 4,321 pts on the line"] });
+});
+
 test("a streak worth less than half a credit ends without a +0 CR message", async ({ game }) => {
   await withStreak(game);
   await game.eval(() => (__T.FR.pts = 0.2));

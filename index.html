@@ -4801,7 +4801,8 @@ function streakAction(label,pts,discrete){
 }
 function streakReset(){FR.pts=0;FR.mult=1;FR.timer=0}
 function streakBank(){const cr=Math.round(FR.pts);streakReset();if(cr>0){earn(cr);toast("STREAK BANKED","+"+fmtCr(cr)+" CR","gold")}}
-function streakCrash(){if(FR.pts>200)toast("STREAK LOST","Crashed with "+fmtCr(FR.pts)+" pts on the line","bad");streakReset()}
+function streakLost(how){if(FR.pts>200)toast("STREAK LOST",how+" with "+fmtCr(FR.pts)+" pts on the line","bad");streakReset()}
+function streakCrash(){streakLost("Crashed")}
 function updateStreak(dt){
   if(ev||job){streakReset();return}
   const kph=kphNow();
@@ -6710,7 +6711,7 @@ function updateLampLights(){
 function placeOnRoad(nr,dirSign){
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
   P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.air=false;
-  P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakReset();autoHold=true;
+  P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakLost("Put back on the road");autoHold=true;
 }
 // fade to black and run fn in the dark. Meanwhile the game is in state FADE, which takes no input and
 // moves nothing, so a key or tap in that half second can't open a menu over it or start something twice
