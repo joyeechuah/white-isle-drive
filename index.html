@@ -5558,7 +5558,8 @@ function beep(fq){if(!AU||!save.sound)return;const o=AC.createOscillator(),g=AC.
 
 /* ================================================================ MUSIC
    The recordings in audio/ (SONGS, below) are what normally plays. These two original tracks, composed here
-   and played live through Web Audio, stand in for them until they load, or if they can't:
+   and played live through Web Audio, stand in for them on a computer until they load, or if they can't
+   (a phone waits in silence: see musicInit):
      "Cala Lounge"  92 BPM, a slow electric-piano groove for the garage and the dealership
      "Coast Road"  118 BPM, sunny Balearic house for driving, in a 32-bar arrangement
    A small step sequencer schedules sixteenth notes a fraction of a second ahead of the audio
@@ -5693,10 +5694,13 @@ let titleUntil=0;
 let MUSIC=null,songOut=null;
 function musicInit(){if(MUSIC||!AC)return;try{
   // mixed to sit just under the engine on the road; the garage music a little fuller, with no engine to compete with
-  const g=AC.createGain();g.gain.value=.32;g.connect(AC.destination);MUSIC=makeMusic(AC,g);
+  // On a phone the composed backup isn't built at all: playing it live overloads an Android phone's audio thread, heard as
+  // the whole sound breaking up (measured in Port Meridien). There, only the engine and effects play until a song starts
+  const g=AC.createGain();g.gain.value=.32;g.connect(AC.destination);
+  MUSIC=isTouch?{set(){},tone(){},tick(){},playing(){return []}}:makeMusic(AC,g);
   songOut=AC.createGain();songOut.connect(AC.destination)}catch(e){MUSIC=null}}
 function songFailed(S){
-  S.st="failed";S.bytes=null;
+  S.st="failed";S.bytes=S.parts=null;
   S.retryDelay=Math.min(30,(S.retryDelay||1)*3);
   S.retryAt=performance.now()+S.retryDelay*1000;
   if(S.online){S.online=false;S.retryDelay=0;S.retryAt=performance.now()}
@@ -5715,34 +5719,52 @@ function songFetch(n){const S=SONGS[n];
         // without progress to watch, the whole response gets two minutes, as before
         clearTimeout(timer);timer=setTimeout(()=>controller.abort(),120000);return r.arrayBuffer()
       }
-      const rd=r.body.getReader(),parts=[];let got=0;
-      const next=()=>rd.read().then(({done,value})=>{if(done){const b=new Uint8Array(got);let o=0;for(const p of parts){b.set(p,o);o+=p.length}return b.buffer}
-        watch();parts.push(value);got+=value.length;return next()});
+      const rd=r.body.getReader(),parts=S.parts=[];S.got=0;
+      const next=()=>rd.read().then(({done,value})=>{if(done)return songJoin(parts);
+        watch();parts.push(value);S.got+=value.length;return next()});
       return next()})
-    .then(b=>{S.bytes=b;S.st="fetched"})
+    .then(b=>{S.bytes=b;S.parts=null;S.st="fetched"})
     .catch(()=>songFailed(S))
     .finally(()=>clearTimeout(timer))}
 // back online: a song that failed is tried again at the next ask, its wait started afresh; one whose request was
 // still out when the connection came back starts afresh if that request fails
 addEventListener("online",()=>{for(const n of Object.keys(SONGS)){const S=SONGS[n];
   if(S.st==="failed"){S.retryDelay=0;S.retryAt=performance.now()}else if(S.st==="loading")S.online=true}});
+function songJoin(parts){let n=0,o=0;for(const p of parts)n+=p.length;const b=new Uint8Array(n);for(const p of parts){b.set(p,o);o+=p.length}return b.buffer}
+// A song starts from its first 20 s as soon as those have arrived, instead of after the whole 2.7 MB (half a minute or
+// more on a slow phone connection). S.head is that first part, decoded; while it plays and is about to run out, a longer
+// one is made from what has arrived since. The full song (S.buf) then takes over in the same place, in songTick
+const SONG_HEAD=320000,SONG_MORE=96000;   // bytes: 16,000 to a second
+function songHead(n,now){const S=SONGS[n],P=S.p;if(S.st!=="loading"||!S.parts||S.heading||S.headBad)return;
+  if(S.head?!P||P.end||P.t0+S.head.duration-now>8||S.got<S.headGot+SONG_MORE:S.got<SONG_HEAD)return;
+  const got=S.got;S.heading=true;
+  AC.decodeAudioData(songJoin(S.parts),buf=>{S.heading=false;if(!S.buf){S.head=buf;S.headGot=got}},()=>{S.heading=false;S.headBad=true})
+    ?.catch(()=>{})}
 function songDecode(n){const S=SONGS[n];if(S.st!=="fetched")return;S.st="decoding";
-  AC.decodeAudioData(S.bytes.slice(0),buf=>{S.buf=buf;S.st="ready";S.retryDelay=0;S.retryAt=null;S.idle=AC.currentTime},()=>songFailed(S))
+  AC.decodeAudioData(S.bytes.slice(0),buf=>{S.buf=buf;S.head=null;S.st="ready";S.retryDelay=0;S.retryAt=null;S.idle=AC.currentTime},()=>songFailed(S))
     // browsers report a failure both ways: through the callback above and through the promise
     ?.catch(()=>{})}
 const equalPower=(up)=>{const c=new Float32Array(64);for(let i=0;i<64;i++){const t=i/63;c[i]=up?Math.sin(t*Math.PI/2):Math.cos(t*Math.PI/2)}return c};
 const FADE_IN=equalPower(true),FADE_OUT=equalPower(false);
-function songStart(n,now){const S=SONGS[n],P={bus:AC.createGain(),tone:AC.createBiquadFilter(),srcs:[],want:-1};
+function songStart(n,now){const S=SONGS[n],P={buf:S.buf||S.head,t0:now+.05,bus:AC.createGain(),tone:AC.createBiquadFilter(),srcs:[],want:-1};
   P.tone.type="lowpass";P.tone.frequency.value=18000;P.bus.gain.value=0;P.bus.connect(P.tone);P.tone.connect(songOut);
   // first pass from the very beginning, so the opening is heard once
-  const t0=now+.05,src=AC.createBufferSource(),g=AC.createGain();src.buffer=S.buf;src.connect(g);g.connect(P.bus);src.start(t0);
+  const src=AC.createBufferSource(),g=AC.createGain();src.buffer=P.buf;src.connect(g);g.connect(P.bus);src.start(P.t0);
   P.srcs.push({src,g});
-  P.next=S.once?Infinity:t0+S.offset+S.L;S.p=P;return P}
+  P.next=S.once?Infinity:P.t0+S.offset+S.L;S.p=P;return P}
+// more of the song has arrived: carry on from the same place in the longer recording, with a 40 ms crossfade. If the
+// first part ran out before then, from where it stopped
+function songSwap(S,P,buf,now){const t=now+.08,pos=Math.min(t-P.t0,P.buf.duration-.05),old=P.srcs[0];
+  const src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;src.connect(g);g.connect(P.bus);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.04);src.start(t,pos);
+  old.g.gain.setValueAtTime(1,t);old.g.gain.linearRampToValueAtTime(0,t+.04);old.src.stop(t+.05);
+  P.buf=buf;P.t0=t-pos;P.srcs=[{src,g}];if(!S.once)P.next=P.t0+S.offset+S.L}
 function songStop(n,now){const S=SONGS[n],P=S.p;if(!P||P.end)return;P.want=0;P.bus.gain.setTargetAtTime(0,now,.45);P.end=now+2.5}
 function songTick(n,now){const S=SONGS[n],P=S.p;if(!P)return;
   if(P.end&&now>P.end){P.srcs.forEach(o=>{try{o.src.stop()}catch(e){}o.g.disconnect()});P.bus.disconnect();P.tone.disconnect();S.p=null;S.idle=now;return}
-  // the next repeat, a second before it is due
-  if(!P.end&&P.next<now+1){
+  const best=S.buf||S.head;if(!P.end&&best&&best!==P.buf)songSwap(S,P,best,now);
+  // the next repeat, a second before it is due (the whole song is needed for it)
+  if(!P.end&&S.buf&&P.next<now+1){
     if(P.next<now){P.next=now+.05}   // came back from a suspended tab: just carry on
     const src=AC.createBufferSource(),g=AC.createGain(),prev=P.srcs[P.srcs.length-1];src.buffer=S.buf;src.connect(g);g.connect(P.bus);
     g.gain.value=0;g.gain.setValueCurveAtTime(FADE_IN,P.next,S.X);src.start(P.next,S.offset);
@@ -5773,13 +5795,15 @@ function musicTick(){
   if(want==="title")preload="lounge";
   else if(want==="lounge")preload=cruiseSong();
   else if(want&&state==="INTRO")preload="race";
-  if(want){songFetch(want);songDecode(want)}
-  if(preload){songFetch(preload);songDecode(preload)}
+  if(want){songFetch(want);songHead(want,now);songDecode(want)}
+  if(preload){songFetch(preload);songHead(preload,now);songDecode(preload)}
   // the recorded song if it's ready; otherwise keep whichever recorded song is already playing, or fall back
   // to the composed track
   let file=null,comp=null;
   if(want){
-    if(SONGS[want].st==="ready")file=want;
+    // (a first part that ran out after the download failed is over: the song starts again once it loads)
+    const F=SONGS[want];if(F.head&&F.st==="failed"&&F.p&&now>F.p.t0+F.head.duration)F.head=null;
+    if(F.buf||F.head)file=want;
     else{const W=SONGS[want],cur=Object.keys(SONGS).find(n=>!SONGS[n].once&&SONGS[n].p&&!SONGS[n].p.end);
       if(W.askT==null)W.askT=now;
       if(cur&&W.st!=="failed")file=cur;
@@ -5792,7 +5816,7 @@ function musicTick(){
     else if(S.p)songStop(n,now);
     songTick(n,now);if(S.p)S.idle=now;
     // free the decoded audio of a song that hasn't played for half a minute
-    if(!S.p&&S.buf&&n!==file&&n!==preload&&now-(S.idle||0)>30){S.buf=null;S.st="fetched"}
+    if(!S.p&&(S.buf||S.head)&&n!==file&&n!==preload&&now-(S.idle||0)>30){S.head=null;if(S.buf){S.buf=null;S.st="fetched"}}
     if(S.p&&n!=="lounge"&&n!=="title")S.p.tone.frequency.setTargetAtTime(lerp(18000,2600,worldNight),now,1.5);
   }
   MUSIC.set(comp,lv,now);

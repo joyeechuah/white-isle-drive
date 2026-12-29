@@ -34,6 +34,7 @@
   "chromium/save-system.spec.js": 97,
   "chromium/session-edge-cases.spec.js": 41,
   "chromium/smoke.spec.js": 10,
+  "chromium/soundtrack-slow.spec.js": 60,
   "chromium/soundtrack.spec.js": 48,
   "chromium/stability.spec.js": 104,
   "chromium/traffic.spec.js": 25,
