@@ -4473,7 +4473,15 @@ function stepPlayer(dt){
         P.turnBrk=angle?HD.csLate:HD.csTurn;
         if(angle){P.turnJ=jx;P.turnIn=Math.min(20,radius*Math.tan(angle/2))}
       }
-      if(P.turnJ)turnScale=1-smooth(P.turnIn-3,P.turnIn+3,ahead);
+      // Give the driver the initial steering movement immediately. Only ease a sustained
+      // press on a clear approach. A car in our path needs the full wheel for a dodge.
+      if(P.turnJ&&ahead>P.turnIn-3&&P.holdT>.2){
+        const blocked=TRAFFIC.some(t=>{
+          const dx=t.wx-P.x,dz=t.wz-P.z,along=dx*fx+dz*fz;
+          return along>0&&along<ahead+5&&Math.abs(dx*rx+dz*rz)<3;
+        });
+        if(!blocked)turnScale=1-smooth(.2,.35,P.holdT)*smooth(P.turnIn-3,P.turnIn+3,ahead);
+      }
       over=Math.max(over,vF-vCorner(1/P.turnRoom,aC));brkMax=P.turnBrk;
     }else P.turnRoom=null;
   }

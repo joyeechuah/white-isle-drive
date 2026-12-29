@@ -272,6 +272,48 @@ test.describe("driving", () => {
     for (const x of r) expect(x.made, `${x.turn}° turn, steering at ${x.early} of the usual distance`).toBe(true);
   });
 
+  for (const traffic of [false, true]) {
+    test(`steering responds within 250 ms before a T-junction ${traffic ? "and clears a stopped car" : "on an empty road"}`, async ({ game }) => {
+      const result = await game.eval((traffic) => {
+        const T = __T, P = T.P, n = T.NODES[1];
+        const e = n.adj.find(a => a.e.type === "country").e;
+        const d = e.b === n ? 1 : -1, q = T.edgePos(e, d > 0 ? e.len - 45 : 45);
+        const x = q.dx * d, z = q.dz * d, lane = T.RT[e.type].lanes[0];
+        T.attachCar("gtr");
+        T.save.assist = true;
+        T.save.auto = false;
+        T.save.side = "R";
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.lost = false;
+          t.wx = t.wz = 1e6;
+        }
+        const h = Math.atan2(x, z);
+        Object.assign(P, { x: q.x - z * lane, z: q.z + x * lane, h, vx: 25 * x, vz: 25 * z,
+          r: 0, steer: 0, steerS: 0, thr: 1, laneT: null, damage: 0 });
+        // Keep the NPC stationary while using its normal collision box.
+        const car = T.TRAFFIC[0], cx = P.x + 23 * x, cz = P.z + 23 * z;
+        if (traffic) Object.assign(car, { wx: cx, wz: cz, yaw: h, v: 0, hitT: 0 });
+        T.keys.a = T.keys.w = true;
+        for (let i = 0; i < 15; i++) T.driveUpdate(1 / 60);
+        const response = Math.sin(P.h - h);
+        const ahead = () => (cx - P.x) * x + (cz - P.z) * z;
+        for (let i = 0; traffic && i < 120 && ahead() > -5; i++) {
+          if ((P.x - cx) * z - (P.z - cz) * x > 3) T.keys.a = false;
+          T.driveUpdate(1 / 60);
+        }
+        T.keys.a = T.keys.w = false;
+        return { response, ahead: ahead(), damage: P.damage, moved: car.v };
+      }, traffic);
+      expect(result.response).toBeGreaterThan(0.005);
+      if (traffic) {
+        expect(result.ahead).toBeLessThanOrEqual(-5);
+        expect(result.damage).toBe(0);
+        expect(result.moved).toBe(0);
+      }
+    });
+  }
+
   for (const scenario of [
     { id: 5, side: "R", angle: 48, distance: 5.5 },
     { id: 7, side: "L", angle: 137, distance: 23.5 },
