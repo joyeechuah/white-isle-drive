@@ -334,7 +334,9 @@ body.touch #toasts{top:calc(196px + var(--st))}
   body.touch #prompt{bottom:calc(76px + var(--sb));font-size:11.5px;letter-spacing:.04em}
   /* there's no room for a panel, a message under it and the prompt: the prompt comes back when the message has gone */
   body.touch #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide)):has(>#toasts>*) #prompt{visibility:hidden}
-  /* nor for two messages under a panel, where the older one ran onto BRAKE: only the newest shows */
+  /* nor for two messages under a panel, where the older one ran onto BRAKE: only the newest shows, and it is a little
+     less tall, so it's clear of the pedal under WRONG WAY too */
+  body.touch .toast{padding:4px 10px}
   body.touch #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide),>#streak:not(.off)) .toast~.toast{display:none}
 }
 /* and so do they in a small window on a computer */
@@ -391,6 +393,8 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #hud:has(>#evhud:not(.hide)) #toasts{top:calc(318px + var(--st) + var(--tlx,0px))}
   #count{top:44%;font-size:96px}
   #wrong{top:max(48%,calc(380px + var(--st) + var(--tlx,0px)))}
+  /* there's room for one message above WRONG WAY: an older one still showing makes way for the newest */
+  body.touch #hud:has(>#wrong:not(.hide)) .toast~.toast{display:none}
   #prompt,body.touch #prompt{bottom:calc(250px + var(--sb));white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 32px)}
   #gtitle .t,#dTitle .t{font-size:21px}
   #gtitle .k,#ghint{max-width:calc(100vw - 196px);letter-spacing:.24em;line-height:1.45}
@@ -427,6 +431,8 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #hud:has(>#evhud:not(.hide)) #toasts{top:calc(318px + var(--st))}
   /* one message fits between that panel and BRAKE: an older one still showing makes way for the newest, which is on top */
   body.touch #hud:has(>#evhud:not(.hide)) .toast~.toast{display:none}
+  /* clear of a message of three lines above it */
+  #wrong{top:max(48%,calc(387px + var(--st) + var(--tlx,0px)))}
 }
 @media (max-width:340px){#pads{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}#bH{width:52px;height:52px}}
 .sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;max-width:280px}

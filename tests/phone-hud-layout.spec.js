@@ -180,7 +180,8 @@ test.describe("phone screens outside driving", () => {
 });
 
 // On the shortest phone screens one message fits between a panel and BRAKE. An older one still showing under it (a missed
-// checkpoint, then a hit from another car) ran down over the pedal
+// checkpoint, then a hit from another car) ran down over the pedal. WRONG WAY can be up at the same time, and takes some
+// of that room: the check above met it only when another car happened to hit the player's just then
 for (const [name, sizes] of [
   ["upright", [[320, 568], [360, 560], [360, 640], [375, 553], [375, 667], [390, 664], [430, 932]]],
   ["sideways", [[640, 360], [667, 331], [780, 284], [844, 390]]],
@@ -192,6 +193,7 @@ for (const [name, sizes] of [
       await game.driveOut();
       const bad = [], start = {
         race: () => { const T = __T; T.startEvent(T.EVENTS.find((E) => E.type === "race")); T.ev.phase = "run"; T.ev.t = 72; T.show("count", false); },
+        "race, WRONG WAY": () => {},
         contract: () => { __T.endEvent(); __T.jobStart(__T.JOBS[0]); },
       };
       for (const [what, begin] of Object.entries(start)) {
@@ -201,16 +203,17 @@ for (const [name, sizes] of [
             await page.setViewportSize({ width: w, height: h });
             await game.eval((damage) => { __T.P.damage = damage; __T.P.vx = __T.P.vz = 0; }, damage);
             await game.frames(3);
-            const r = await game.eval(() => {
+            const r = await game.eval((wrong) => {
               document.getElementById("toasts").innerHTML = "";
+              document.getElementById("wrong").classList.toggle("hide", !wrong); // the game sets it again next frame
               __T.toast("MISSED CHECKPOINT", "Drive back through gate 3 to continue", "bad");
               __T.toast("VEHICLE DAMAGED", "Tap DAMAGE for repair options. Garage repairs are free.");
               const box = (e) => { const b = e.getBoundingClientRect(); return b.width && b.height ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null; };
               return {
                 messages: [...document.querySelectorAll("#toasts .toast")].map((e) => ({ text: e.firstChild.textContent, box: box(e) })).filter((m) => m.box),
-                parts: ["bB", "bG", "bH", "bL", "bR", "evhud", "jobhud", "speedo", "mini"].map((id) => [id, box(document.getElementById(id))]),
+                parts: ["bB", "bG", "bH", "bL", "bR", "evhud", "jobhud", "speedo", "mini", "wrong"].map((id) => [id, box(document.getElementById(id))]),
               };
-            });
+            }, what.includes("WRONG"));
             const at = `${what} ${w}x${h}${damage ? ", damaged" : ""}`;
             if (r.messages[0]?.text !== "VEHICLE DAMAGED") bad.push(`${at}: the newest message isn't shown`);
             for (const { text, box: m } of r.messages) {
