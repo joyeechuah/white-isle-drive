@@ -55,6 +55,8 @@ test.describe("driving assist sign", () => {
             Object.assign(document.getElementById("assistCue").style, font ? { fontFamily: font, letterSpacing: ".2em" } : {}); // about 150 px on one line
             __T.toast("A MESSAGE", "Two lines of text, as long as the game's own ones are");
             __T.show("assistCue", true);
+            // the longest place name: the game writes it every 0.4 s, so after park() it could be the last place's or this one's
+            document.getElementById("zone").textContent = "SANTA EULÀRIA";
             const box = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
             return { sign: box("#assistCue"), speedo: box("#speedo"), others: Object.fromEntries(["#toasts .toast", "#bG", "#bB", "#minWrap", "#tl"].map((s) => [s, box(s)])) };
           }, font);
