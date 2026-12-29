@@ -34,6 +34,39 @@ const compare = (picked) => {
 };
 const check = (page) => page.evaluate(`(${compare})((k) => k === 0 || k % 6 === 3)`);
 
+// how far the ground rises above the asphalt, in cm, on every junction's paving and along every road (below 0: it's under
+// it), and whether the terrain drawn is the one meshH gives, which cars, plants and verges stand on
+const through = () => {
+  const T = __T, out = { junctions: { cm: -1e9 }, roads: { cm: -1e9 }, drawnOff: 0 };
+  const look = (kind, x, z, where) => {
+    const cm = Math.round((T.meshH(x, z) - T.surfH(x, z)) * 1000) / 10;
+    if (cm > out[kind].cm) out[kind] = { cm, ...where() };
+  };
+  const inside = (H, x, z) => H.every((p, i) => { const q = H[(i + 1) % H.length]; return (q.x - p.x) * (z - p.z) - (q.z - p.z) * (x - p.x) >= 0; });
+  for (const n of T.NODES) {
+    if (!n.pad) continue;
+    for (let x = n.x - n.padR; x <= n.x + n.padR; x += 0.5) for (let z = n.z - n.padR; z <= n.z + n.padR; z += 0.5)
+      if (inside(n.pad, x, z)) look("junctions", x, z, () => ({ junction: n.id, dx: Math.round(x - n.x), dz: Math.round(z - n.z) }));
+  }
+  T.EDGES.forEach((e, road) => {
+    for (let s = 0; s <= e.len; s += 2) {
+      const p = T.edgePos(e, s);
+      for (let o = 0.1 - e.half; o < e.half; o += 1) look("roads", p.x - p.dz * o, p.z + p.dx * o, () => ({ road, type: e.type, s, len: Math.round(e.len) }));
+    }
+  });
+  const g = T.scene.children.find((m) => m.isMesh && m.geometry.type === "PlaneGeometry" && m.geometry.parameters.width === 2800 && m.receiveShadow).geometry.attributes.position;
+  // (just inside the last row and column, past which meshH has no triangle)
+  for (let i = 0; i < g.count; i++) if (Math.abs(g.getX(i)) < 1399 && Math.abs(g.getZ(i)) < 1399) out.drawnOff = Math.max(out.drawnOff, Math.abs(g.getY(i) - T.meshH(g.getX(i), g.getZ(i))));
+  return out;
+};
+// The ground is drawn in triangles up to 15 m wide on a phone (11 m on a computer), and one that crosses a junction or a
+// bend cut through the asphalt: grass 6 cm above the junction by the house, 27 cm at another and 37 cm on a highway
+const clear = (r) => {
+  expect(r.junctions.cm, "ground above a junction's paving, cm: " + JSON.stringify(r.junctions)).toBeLessThan(0);
+  expect(r.roads.cm, "ground above a road, cm: " + JSON.stringify(r.roads)).toBeLessThan(0);
+  expect(r.drawnOff, "m between the ground drawn and the ground things stand on").toBeLessThan(0.001);
+};
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test("round junctions, cars stand on the ground you see", async ({ game, page }) => {
@@ -43,6 +76,10 @@ test.describe("on a phone", () => {
       expect(Math.abs(r.worst[0]?.[0] ?? 0), JSON.stringify(r.worst)).toBeLessThan(0.25);
     expect(r.offPct, "% of points more than 10 cm off").toBeLessThan(1);
   });
+  test("no ground shows through the asphalt", async ({ game }) => {
+    await game.open();
+    clear(await game.eval(through));
+  });
 });
 
 test("round junctions on a computer, cars stand on the ground you see", async ({ game, page }) => {
@@ -51,4 +88,9 @@ test("round junctions on a computer, cars stand on the ground you see", async ({
   const r = await check(page);
   expect(Math.abs(r.worst[0]?.[0] ?? 0), JSON.stringify(r.worst)).toBeLessThan(0.25);
   expect(r.offPct, "% of points more than 10 cm off").toBeLessThan(1);
+});
+
+test("no ground shows through the asphalt on a computer", async ({ game }) => {
+  await game.open();
+  clear(await game.eval(through));
 });
