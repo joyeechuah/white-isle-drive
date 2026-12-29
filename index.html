@@ -1872,16 +1872,33 @@ function groundH(x,z){
 }
 // junction whose paved area contains (x,z), if any
 function junctionAt(x,z){for(const n of NODES)if(n.r&&Math.abs(n.x-x)<n.r*1.25&&Math.abs(n.z-z)<n.r*1.25&&Math.hypot(n.x-x,n.z-z)<n.r*1.15)return n;return null}
-// drivable surface: road top on the asphalt, easing down to the ground just past the edge
+// the junction paving nearest (x,z), and how far outside its drawn outline (n.pad) that is: 0 on it, null past the verge
+function padAt(x,z){
+  let best=null;
+  for(const n of NODES){const H=n.pad;if(!H||Math.abs(n.x-x)>n.padR+VERGE_W||Math.abs(n.z-z)>n.padR+VERGE_W)continue;
+    let out=false,d=1e9;
+    for(let i=0;i<H.length;i++){const p=H[i],q=H[(i+1)%H.length],sx=q.x-p.x,sz=q.z-p.z,t=clamp(((x-p.x)*sx+(z-p.z)*sz)/(sx*sx+sz*sz||1),0,1);
+      if(sx*(z-p.z)-sz*(x-p.x)<0)out=true;d=Math.min(d,Math.hypot(x-p.x-sx*t,z-p.z-sz*t))}
+    const ex=out?d:0;if(ex<VERGE_W&&(!best||ex<best.ex))best={n,ex}}
+  return best;
+}
+// height of the verge ex metres out from asphalt whose bed is at the height bed, over ground at the height g: down from
+// the asphalt within 1.2 m, then on to the ground by 2 m, and never under it. The drawn verges and the cars both use it
+const VERGE_W=2;
+const vergeH=(bed,g,ex)=>{const low=Math.max(g,bed-.06);return Math.max(g,ex<1.2?lerp(bed+YO,low,ex/1.2):lerp(low,g,Math.min(1,(ex-1.2)/(VERGE_W-1.2))))};
+// a town road has its pavement along the stretches between its points that are clear of the junctions
+const walkAt=(e,i)=>edgeFree(e,e.cum[i],3)&&edgeFree(e,e.cum[i+1],3);
+// drivable surface, as it is drawn: road top on the asphalt, easing down over the verge to the ground
 function surfH(x,z,nr){
   if(nr===undefined)nr=nearestRoad(x,z,24);
-  const jn=junctionAt(x,z);if(jn)return jn.y+YO;
-  const g=meshH(x,z);if(!nr)return g;
-  const ex=nr.d-nr.e.half,r=edgeY(nr.e,nr.s)+YO;
-  if(ex<=0)return r;
-  // town pavement: the kerb then the footway, both standing above the road
-  if(nr.e.type==="town"&&ex<=WALK_W&&edgeFree(nr.e,nr.s,3))return r+(ex<.25?.13:.14);
-  if(ex<1.2)return lerp(r,Math.max(g,r-YO-.06),ex/1.2);return g;
+  const pd=padAt(x,z);if(pd&&pd.ex<=0)return pd.n.y+YO;
+  const g=meshH(x,z);let ex=1e9,bed=0;
+  if(nr){ex=nr.d-nr.e.half;bed=edgeY(nr.e,nr.s);
+    if(ex<=0)return bed+YO;
+    // town pavement: the kerb then the footway, both standing above the road
+    if(nr.e.type==="town"&&ex<=WALK_W&&walkAt(nr.e,nr.i))return bed+YO+(ex<.25?.13:.14)}
+  if(pd&&pd.ex<ex){ex=pd.ex;bed=pd.n.y}
+  return ex<VERGE_W?vergeH(bed,g,ex):g;
 }
 
 /* ---------- routing (Dijkstra over the node graph) ---------- */
@@ -2001,7 +2018,23 @@ function roadMat(tex,roughTex,factor,units){
       "float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\nfloat puddle = mix(1.0, texture2D(roughnessMap, vUv * 0.22).g, uWet);\nroughnessFactor *= puddle;\n#endif")};
   ROAD_MATS.push(m);return m;
 }
+// each junction's paving (n.pad): the convex outline of the road ends meeting there, and its reach from the middle (n.padR)
+function buildPads(){
+  const hull=pts=>{pts=pts.slice().sort((a,b)=>a.x-b.x||a.z-b.z);const cr=(o,a,b)=>(a.x-o.x)*(b.z-o.z)-(a.z-o.z)*(b.x-o.x);
+    const lo=[],up=[];for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+    for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+    lo.pop();up.pop();return lo.concat(up)};
+  for(const nd of NODES){
+    if(!nd.r)continue;
+    const pts=[];
+    for(const a of nd.adj){const e=a.e;
+      for(const s of a.end==="a"?[0,Math.min(nd.r,e.len)]:[e.len,Math.max(0,e.len-nd.r)]){const p=edgePos(e,s),rx=-p.dz,rz=p.dx;pts.push({x:p.x+rx*e.half,z:p.z+rz*e.half},{x:p.x-rx*e.half,z:p.z-rz*e.half})}}
+    const H=hull(pts);if(H.length<3)continue;
+    nd.pad=H;nd.padR=Math.max(...H.map(p=>Math.hypot(p.x-nd.x,p.z-nd.z)));
+  }
+}
 function buildRoadMeshes(){
+  buildPads();
   const tex=asphaltTex(),roughTex=puddleRoughTex();
   const asph={};for(const t in RT)asph[t]=roadMat(tex,roughTex,-1,-2-RT[t].prio*2);
   const padM=roadMat(tex,roughTex,-2,-16);
@@ -2021,6 +2054,38 @@ function buildRoadMeshes(){
   for(let i=0;i<9000;i++){const v=Math.random();gx.fillStyle=v<.4?"rgba(70,62,50,.5)":v<.8?"rgba(176,162,138,.55)":"rgba(210,200,182,.6)";gx.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2.4,1+Math.random()*2)}
   const gt=new THREE.CanvasTexture(gc);gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const shoulderM=new THREE.MeshLambertMaterial({map:gt,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  // A verge that lies on the real surface (vergeH, as the cars' wheels follow it): just under the asphalt at the edge, then
+  // easing down to the ground. rows: points along the edge of the asphalt, with the way out from it and the bed's height
+  const verge=(rows,m)=>{
+    const P=[],U=[],I=[],offs=[0,.6,1.2,VERGE_W];let v=0,run=0;
+    for(let i=0;i<rows.length;i++){const w=rows[i];if(i)run+=Math.hypot(w.x-rows[i-1].x,w.z-rows[i-1].z);
+      for(const o of offs){const x=w.x+w.nx*o,z=w.z+w.nz*o;P.push(x,Math.max(vergeH(w.bed,meshH(x,z),o)-(o?-.012:.012),meshH(x,z)+.012),z);U.push(o/3.75,run/6)}
+      if(i&&!w.gap)for(let q=0;q<3;q++){const a=v-4+q,b=a+1,c=v+q,d=c+1;I.push(a,c,b,b,c,d)}
+      v+=4}
+    if(!I.length)return;
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
+    // keep the faces pointing up whichever side of the road this is
+    const nm=g.attributes.normal;let up=0;for(let q=0;q<nm.count;q++)up+=nm.getY(q);
+    if(up<0){for(let q=0;q<I.length;q+=3){const t=I[q+1];I[q+1]=I[q+2];I[q+2]=t}g.setIndex(I);g.computeVertexNormals()}
+    rq(g,m,true)};
+  // both sides of a road from s0 to s1 along it. R: the way right at each of the road's points
+  const vergeAlong=(e,R,s0,s1,m)=>{
+    if(s1-s0<.05)return;
+    const at=[];for(let i=0;i<e.pts.length;i++)if(e.cum[i]>s0+.05&&e.cum[i]<s1-.05)at.push({p:e.pts[i],r:R[i],bed:e.ys[i]});
+    const end=s=>{const p=edgePos(e,s),i=e.cum.findIndex(c=>Math.abs(c-s)<.05);return{p,r:i<0?{x:-p.dz,z:p.dx}:R[i],bed:edgeY(e,s)}};
+    at.unshift(end(s0));at.push(end(s1));
+    for(const sg of [-1,1])verge(at.map(({p,r,bed})=>({x:p.x+r.x*sg*e.half,z:p.z+r.z*sg*e.half,nx:r.x*sg,nz:r.z*sg,bed})),m)};
+  // round a junction's paving, turning the corners, with a gap across each road
+  const vergeRound=(nd,m)=>{
+    const H=nd.pad,N=H.length,rows=/** @type {any[]} */ ([]),nrm=i=>{const p=H[i%N],q=H[(i+1)%N],l=Math.hypot(q.x-p.x,q.z-p.z)||1;return Math.atan2(-(q.x-p.x)/l,(q.z-p.z)/l)};
+    for(let i=0;i<N;i++){const p=H[i],q=H[(i+1)%N],a0=nrm(i+N-1),a1=nrm(i),da=wrapA(a1-a0),k=Math.max(1,Math.ceil(Math.abs(da)/.35)),len=Math.hypot(q.x-p.x,q.z-p.z),m2=Math.max(1,Math.ceil(len/1.5));
+      for(let j=0;j<k;j++){const a=a0+da*j/k;rows.push({x:p.x,z:p.z,nx:Math.cos(a),nz:Math.sin(a)})}
+      for(let j=0;j<=m2;j++)rows.push({x:lerp(p.x,q.x,j/m2),z:lerp(p.z,q.z,j/m2),nx:Math.cos(a1),nz:Math.sin(a1)})}
+    rows.push({...rows[0]});
+    // on a road where it leaves the junction: no verge there
+    const onRoad=w=>{const x=w.x+w.nx*.3,z=w.z+w.nz*.3,nr=nearestRoad(x,z,12);return !!nr&&nr.d<nr.e.half-.05};
+    rows.forEach((w,i)=>{w.bed=nd.y;w.on=onRoad(w);w.gap=i>0&&w.on&&rows[i-1].on});
+    verge(rows,m)};
   for(const e of EDGES){
     const n=e.pts.length,R=[];
     for(let i=0;i<n;i++){const a=e.pts[Math.max(0,i-1)],b=e.pts[Math.min(n-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;R.push({x:-(b.z-a.z)/l,z:(b.x-a.x)/l})}
@@ -2095,43 +2160,25 @@ function buildRoadMeshes(){
           if(i===n-2||!keep(i+1))rq(cap(i+1,s,1),curbM,true);
         }
       }
-    }else if(e.type!=="drive"){
-      // gravel verge that lies on the real surface: just under the asphalt at the edge, then
-      // easing down to the ground over the same 1.2 m the car's wheels follow, out to 2 m
-      for(const sg of [-1,1]){
-        const P=[],U=[],I=[],keep=free(0),offs=[0,.6,1.2,2];let v=0;
-        for(let i=0;i<n-1;i++){if(!keep(i))continue;
-          for(const k of [i,i+1])for(const o of offs){const p=e.pts[k],r=R[k],x=p.x+r.x*sg*(e.half+o),z=p.z+r.z*sg*(e.half+o),bed=e.ys[k],g=meshH(x,z);
-            const y=o===0?bed+YO-.012:o<=1.2?lerp(bed+YO-.012,Math.max(g,bed-.06)+.03,o/1.2):g+.03;
-            P.push(x,y,z);U.push((e.half+o)/3.75,e.cum[k]/6)}
-          for(let q=0;q<3;q++){const a=v+q,b=v+q+1,c=v+4+q,d=v+4+q+1;I.push(a,c,b,b,c,d)}v+=8}
-        if(!I.length)continue;
-        const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
-        // keep the faces pointing up whichever side of the road this is
-        const nm=g.attributes.normal;let up=0;for(let q=0;q<nm.count;q++)up+=nm.getY(q);
-        if(up<0){for(let q=0;q<I.length;q+=3){const t=I[q+1];I[q+1]=I[q+2];I[q+2]=t}g.setIndex(I);g.computeVertexNormals()}
-        rq(g,shoulderM,true)}
     }
+    // the verge beside the asphalt, from one junction's paving to the next; in town, only where the pavement stops short
+    const from=trimA(e,0),to=e.len-trimB(e,0);
+    if(e.type==="town"){let w0=-1,w1=-1;for(let i=0;i<n-1;i++)if(walkAt(e,i)){if(w0<0)w0=i;w1=i+1}
+      if(w0<0)vergeAlong(e,R,from,to,walkM);else{vergeAlong(e,R,from,e.cum[w0],walkM);vergeAlong(e,R,e.cum[w1],to,walkM)}
+    }else vergeAlong(e,R,from,to,shoulderM);
     const t=e.type;if(!ROAD_PATHS[t])ROAD_PATHS[t]=new Path2D();
     const P2=ROAD_PATHS[t];P2.moveTo(e.pts[0].x,e.pts[0].z);for(let i=1;i<n;i++)P2.lineTo(e.pts[i].x,e.pts[i].z);
   }
   for(const side in stops)if(stops[side].length)SIDED[side].add(new THREE.Mesh(quadGeo(stops[side]),zebraM));
-  // junction surfaces: the convex outline of the road ends meeting there, laid flat on the junction plateau
-  const hull=pts=>{pts=pts.slice().sort((a,b)=>a.x-b.x||a.z-b.z);const cr=(o,a,b)=>(a.x-o.x)*(b.z-o.z)-(a.z-o.z)*(b.x-o.x);
-    const lo=[],up=[];for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
-    for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
-    lo.pop();up.pop();return lo.concat(up)};
+  // junction surfaces, laid flat on the junction plateau
   for(const nd of NODES){
-    if(!nd.r)continue;
-    const pts=[];
-    for(const a of nd.adj){const e=a.e;
-      for(const s of a.end==="a"?[0,Math.min(nd.r,e.len)]:[e.len,Math.max(0,e.len-nd.r)]){const p=edgePos(e,s),rx=-p.dz,rz=p.dx;pts.push({x:p.x+rx*e.half,z:p.z+rz*e.half},{x:p.x-rx*e.half,z:p.z-rz*e.half})}}
-    const H=hull(pts);if(H.length<3)continue;
+    const H=nd.pad;if(!H)continue;
     const P=[nd.x,nd.y+YO+.005,nd.z],U=[nd.x/3.75,nd.z/6],I=[];
     H.forEach(h=>{P.push(h.x,nd.y+YO+.005,h.z);U.push(h.x/3.75,h.z/6)});
     for(let i=0;i<H.length;i++)I.push(0,1+(i+1)%H.length,1+i);
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
     rq(g,padM,true);
+    vergeRound(nd,nd.adj.every(a=>a.e.type==="town")?walkM:shoulderM);
   }
   flushRQ();
 }
