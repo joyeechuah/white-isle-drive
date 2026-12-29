@@ -173,6 +173,10 @@ Found a bug or have an idea? I'd love to hear it.
 
 This game uses AI-assisted coding. I directed features and design, tested gameplay, reported issues and reviewed proposed fixes; implementation was developed with AI coding assistance, including Claude, Codex and Gemini. Verification combines Playwright browser tests and hands-on playtesting. Contributions and implementation details are outlined above and in the linked documentation.
 
+## Copyright
+
+Copyright © 2026 joyeechuah. All rights reserved. You are welcome to link to the [live game](https://joyeechuah.github.io/white-isle-drive/) or embed it on your page with credit. Please ask before hosting a copy or reusing the code, artwork or music. The [full notice](LICENSE) has the details; three.js and the Barlow fonts keep their own licences.
+
 ## Disclaimer
 
 This is an unofficial, non-commercial fan project. It is not affiliated with, endorsed by or sponsored by any game publisher or car manufacturer. Car makes and model names are trademarks of their respective owners and are used only to identify the vehicles; the car models are simplified original shapes with no logos. The island is a stylised interpretation and not an accurate map of Ibiza.
