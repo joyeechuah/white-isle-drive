@@ -229,6 +229,9 @@ test.describe("car models", () => {
     await game.open();
     await game.driveOut();
     await game.park();
+    // park() moves the car, and what's drawn follows with the next frame: read before one had passed, on a slow machine,
+    // the mesh was still where the car had come from, 984 m away
+    await game.frames();
     const verts = () =>
       game.eval(() => {
         const T = __T,

@@ -94,9 +94,21 @@ test.describe("no zooming on phones and tablets", () => {
     expect(set.list).toBe("pan-y");
     expect(set.dealer).toBe("pan-x pan-y");
     const cdp = await page.context().newCDPSession(page);
-    const tap = async (x, y) => {
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 1, x, y }] });
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // The game tells a double tap by the time between two touchends (under 0.3 s on performance.now()). However quickly
+    // the taps are sent, a busy machine can deliver them further apart than that, so while a touchend is being handled
+    // the clock says when that tap is meant to have landed. Everything else in the game keeps the real clock.
+    await game.eval(() => {
+      window.addEventListener("touchend", () => { performance.now = () => window.__tapAt; }, true);
+      window.addEventListener("touchend", () => { delete performance.now; });
+    });
+    // two taps in the same place, this many milliseconds apart, and a second or more after the taps before them
+    const tapTwice = async (x, y, apart) => {
+      const first = await game.eval(() => Math.max(performance.now(), (window.__tapAt || 0) + 1000));
+      for (const at of [first, first + apart]) {
+        await game.eval((at) => { window.__tapAt = at; }, at);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 1, x, y }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
     };
     // in the garage: a double tap on NEXT picks two cars on (the second tap isn't lost)
     const g0 = await game.eval(() => __T.gSel);
@@ -104,10 +116,7 @@ test.describe("no zooming on phones and tablets", () => {
       const r = document.getElementById("gnext").getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     });
-    await tap(b.x, b.y);
-    // a quick double tap, well inside Safari's 0.3 s (a longer pause here sometimes ran past it on a busy machine)
-    await page.waitForTimeout(30);
-    await tap(b.x, b.y);
+    await tapTwice(b.x, b.y, 120);
     await game.frames(2);
     expect(await game.eval(() => __T.gSel)).toBe((g0 + 2) % (await game.eval(() => __T.save.owned.length)));
     // on the road: the second tap of a double tap is held back from the browser, so it can't zoom
@@ -117,11 +126,12 @@ test.describe("no zooming on phones and tablets", () => {
       window.__ends = [];
       window.addEventListener("touchend", (e) => window.__ends.push(e.defaultPrevented));
     });
-    await tap(512, 300);
-    // a quick double tap, well inside Safari's 0.3 s (a longer pause here sometimes ran past it on a busy machine)
-    await page.waitForTimeout(30);
-    await tap(512, 300);
+    await tapTwice(512, 300, 290);
     expect(await game.eval(() => window.__ends)).toEqual([false, true]);
+    // two taps further apart than Safari's 0.3 s are no double tap, and are left alone
+    await game.eval(() => { window.__ends.length = 0; });
+    await tapTwice(512, 300, 310);
+    expect(await game.eval(() => window.__ends)).toEqual([false, false]);
     expect(await game.eval(() => window.visualViewport.scale)).toBe(1);
     // a two-finger move is held back too (an iPad zoomed in on one), and so are Safari's own pinch events
     const held = () =>
@@ -170,9 +180,7 @@ test.describe("no zooming on phones and tablets", () => {
     await expect.poll(() => game.eval(() => document.querySelector('meta[name="viewport"]').content)).toBe(meta0);
     // a double tap is the browser's again too (in Safari it zooms back out)
     await game.eval(() => (window.__ends = []));
-    await tap(512, 300);
-    await page.waitForTimeout(30);
-    await tap(512, 300);
+    await tapTwice(512, 300, 120);
     expect(await game.eval(() => window.__ends)).toEqual([false, false]);
     // back at normal size, zooming is stopped again
     expect(await zoom(1)).toBe(false);
