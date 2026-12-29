@@ -1,7 +1,7 @@
 // Driving: the car responds to the controls, the sea puts you back on the road, travel and menus leave the car in
 // a sane state. Simulation steps run inside the page (game.steps), so results don't depend on the machine's speed.
 const { test, expect } = require("./support/game");
-const { measureJunctions } = require("./support/drive-scenarios");
+const { measureJunctions, measureApproaches } = require("./support/drive-scenarios");
 const MIN_TURNS = 8;
 
 test.describe("driving", () => {
@@ -200,6 +200,64 @@ test.describe("driving", () => {
       expect(x.vMin, `T-junction ${x.n}, ${x.turn}°: slowest km/h`).toBeGreaterThanOrEqual(Math.abs(x.turn) > 100 ? 45 : 50);
       expect(x.slow, `T-junction ${x.n}, ${x.turn}°: seconds below 60 km/h`).toBeLessThan(2);
     }
+  });
+
+  test("with driving assist and only W held, no junction takes the car below 70 km/h before a way out is chosen", async ({ game }) => {
+    const r = await game.eval(measureApproaches);
+    test.info().annotations.push({ type: "speed on reaching a junction with W held, km/h", description: JSON.stringify(r) });
+    expect(r.filter((x) => x.from === "country").length, "country roads that end at a junction").toBeGreaterThanOrEqual(6);
+    // it planned for the sharpest way out from far off: 43 km/h at three of them, 48 to 61 at the rest
+    // (Jo Yee's video, 29 Dec 2026)
+    for (const x of r) expect(x.kmh, `junction ${x.n} from the ${x.from} road, ways out at ${x.turns.join("° and ")}°`).toBeGreaterThanOrEqual(x.n === 7 ? 60 : 70);
+    // (junction 7's own road bends 47° in its last 15 m, so the car does slow there: 66 km/h, was 48)
+  });
+
+  test("with driving assist, country roads into the coast road at 90 and 120 km/h: every way out can be taken", async ({ game }) => {
+    test.setTimeout(300_000);
+    for (const v of [90, 120]) {
+      const r = await game.page.evaluate(`(${measureJunctions})(__T, ${v})`);
+      test.info().annotations.push({ type: `country junction turns from ${v} km/h`, description: JSON.stringify(r) });
+      expect(r.length).toBeGreaterThanOrEqual(4);
+      for (const x of r) expect(x.made, `junction ${x.n}, ${x.turn}°, from ${v} km/h`).toBe(true);
+    }
+  });
+
+  test("a nudge to change lanes where the main road passes a side road doesn't slow the car", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T, P = T.P, out = [], S = T.save.side === "R" ? 1 : -1;
+      for (const t of T.TRAFFIC) { t.e = null; t.lost = false; t.c.G.visible = false; t.wx = t.wz = 1e6; }
+      T.save.assist = true;
+      T.save.auto = false;
+      T.attachCar("gtr");
+      for (const id of [2, 4, 6]) { // coast and highway junctions with the main road straight on
+        const n = T.NODES[id], a = n.adj.find((x) => x.e.type !== "country" && x.e.len > 200), e = a.e, toB = n === e.b, d = toB ? 1 : -1;
+        const lose = (nudge) => {
+          const q = T.edgePos(e, toB ? e.len - 60 : 60), lane = T.RT[e.type].lanes[0];
+          P.x = q.x - q.dz * d * lane * S;
+          P.z = q.z + q.dx * d * lane * S;
+          P.h = Math.atan2(q.dx * d, q.dz * d);
+          P.vx = q.dx * d * 25;
+          P.vz = q.dz * d * 25;
+          P.vy = P.r = P.steer = P.steerS = P.brkT = P.holdT = P.holdDir = 0;
+          P.thr = 1;
+          P.laneT = P.turnRoom = null;
+          for (const k in T.keys) T.keys[k] = false;
+          let low = 999;
+          for (let i = 0; i < 150; i++) {
+            T.keys.w = true;
+            T.keys.a = nudge && i >= 66 && i < 76; // 0.17 s, about 30 m before the junction
+            T.driveUpdate(1 / 60);
+            low = Math.min(low, Math.hypot(P.vx, P.vz) * 3.6);
+          }
+          T.keys.w = T.keys.a = false;
+          return Math.round(low);
+        };
+        out.push({ n: id, straight: lose(false), nudged: lose(true) });
+      }
+      return out;
+    });
+    test.info().annotations.push({ type: "slowest km/h past a side road", description: JSON.stringify(r) });
+    for (const x of r) expect(x.nudged, `junction ${x.n}`).toBeGreaterThanOrEqual(x.straight - 3);
   });
 
   test("holding only W through bends at speed, the assist keeps the GT-R in its lane, on either side of the road", async ({

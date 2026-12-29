@@ -92,4 +92,64 @@ function measureJunctions(T = globalThis.__T, countrySpeed = 0) {
   return out;
 }
 
-module.exports = { measureJunctions };
+// With driving assist and only W held (no steering), every road that ends at a junction met from 106 km/h: how fast the
+// car still is when it gets there. Self-contained too, for page.evaluate
+function measureApproaches(T = globalThis.__T) {
+  const P = T.P,
+    out = [],
+    ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  for (const t of T.TRAFFIC) {
+    t.e = null;
+    t.lost = false;
+    t.c.G.visible = false;
+    t.wx = t.wz = 1e6;
+  }
+  T.save.assist = true;
+  T.save.auto = false;
+  T.attachCar("gtr");
+  const S = T.save.side === "R" ? 1 : -1;
+  for (const n of T.NODES) {
+    if (n.adj.length < 3) continue;
+    for (const a of n.adj) {
+      const e = a.e,
+        toB = n === e.b,
+        dirS = toB ? 1 : -1,
+        run = Math.min(200, e.len - 10),
+        at = (d) => T.edgePos(e, toB ? e.len - d : d);
+      if (e.type === "drive" || run < 60) continue;
+      const q = at(run),
+        q0 = at(12),
+        h0 = Math.atan2(q0.dx * dirS, q0.dz * dirS),
+        turns = n.adj.filter((b) => b !== a).map((b) => {
+          const p = T.edgePos(b.e, b.end === "a" ? 12 : b.e.len - 12);
+          return Math.round((ang(Math.atan2(p.x - n.x, p.z - n.z) - h0) * 180) / Math.PI);
+        });
+      // the road goes on across the junction: nothing to slow for
+      if (turns.some((t) => Math.abs(t) < 45)) continue;
+      const ux = q.dx * dirS,
+        uz = q.dz * dirS,
+        lane = T.RT[e.type].lanes[0];
+      P.x = q.x - uz * lane * S;
+      P.z = q.z + ux * lane * S;
+      P.h = Math.atan2(ux, uz);
+      P.vx = ux * 29.4;
+      P.vz = uz * 29.4;
+      P.vy = P.r = P.steer = P.steerS = P.brkT = P.holdT = P.holdDir = 0;
+      P.thr = 1;
+      P.laneT = P.turnRoom = null;
+      P.air = false;
+      for (const k in T.keys) T.keys[k] = false;
+      let kmh = null;
+      for (let i = 0; i < 1800 && kmh === null; i++) {
+        T.keys.w = true;
+        T.driveUpdate(1 / 60);
+        if (Math.hypot(P.x - n.x, P.z - n.z) < n.r + 2) kmh = Math.round(Math.hypot(P.vx, P.vz) * 3.6);
+      }
+      out.push({ n: T.NODES.indexOf(n), from: e.type, turns, kmh });
+    }
+  }
+  for (const k in T.keys) T.keys[k] = false;
+  return out;
+}
+
+module.exports = { measureJunctions, measureApproaches };

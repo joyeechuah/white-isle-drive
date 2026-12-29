@@ -165,6 +165,10 @@ body.touch #lhint{display:none}
 #gpsTxt{font-size:11px;font-weight:700;letter-spacing:.12em;background:var(--panel);padding:3px 10px;border-radius:3px;white-space:nowrap}
 #gpsTxt:empty{display:none}
 #speedo{position:absolute;right:calc(14px + var(--sr));bottom:calc(10px + var(--sb))}
+/* the driving assist is holding the car back with GAS held: said across the foot of the speedometer, inside its box so
+   it never meets a message or a panel, and the GAS pad dims */
+#assistCue{position:absolute;right:calc(14px + var(--sr) + var(--speedo-w,220px)/2);bottom:calc(12px + var(--sb));transform:translateX(50%);white-space:nowrap;background:rgba(8,13,18,.92);border:1px solid var(--acc);border-radius:999px;color:var(--acc-hi);font-family:var(--f-num);font-weight:700;font-size:13px;line-height:16px;letter-spacing:.06em;padding:1px 8px;pointer-events:none}
+#bG.held{opacity:.55;border-color:var(--acc)}
 #prompt{position:absolute;left:50%;bottom:calc(120px + var(--sb));transform:translateX(-50%);background:var(--panel2);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:10px 18px;font-size:13px;font-weight:700;letter-spacing:.08em;pointer-events:auto;cursor:pointer;white-space:nowrap}
 #prompt:hover{border-color:#fff}
 #keys{position:absolute;left:50%;bottom:calc(16px + var(--sb));transform:translateX(-50%);font-size:11px;color:rgba(245,247,250,.92);white-space:nowrap;transition:opacity 1s;text-shadow:0 1px 2px #000;background:rgba(8,12,18,.74);border:1px solid rgba(255,255,255,.14);padding:5px 14px;border-radius:999px;backdrop-filter:blur(8px)}
@@ -284,6 +288,7 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
 
 body.touch #minWrap{bottom:auto;top:calc(150px + var(--st) + var(--tlx,0px));left:calc(14px + var(--sl))}
 body.touch #speedo{bottom:auto;top:calc(60px + var(--st))}
+body.touch #assistCue{bottom:auto;top:calc(40px + var(--st) + var(--speedo-w,128px));font-size:12px}
 body.touch #toasts{top:calc(196px + var(--st))}
 /* short landscape phones: keep chips tall for touch without crowding speedo, and keep toasts off the centre road */
 @media (max-height:520px){body.touch #chips{top:calc(8px + var(--st))}body.touch #toasts{top:calc(58px + var(--st));right:calc(136px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(220px,32vw)}}
@@ -363,6 +368,7 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #chips .chip{flex:1;min-width:0;padding:4px 1px;min-height:44px;letter-spacing:.08em}
   #tl{top:calc(56px + var(--st))}
   body.touch #speedo{top:calc(56px + var(--st))}
+  body.touch #assistCue{top:calc(36px + var(--st) + var(--speedo-w,128px))}
   body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px));align-items:flex-start}
   #streak,#hud #tdPill{top:calc(318px + var(--st) + var(--tlx,0px))}
   /* the race panel (position, time, checkpoint) goes in a small column under the speedometer, so it no longer
@@ -732,6 +738,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="toasts"></div>
   <div id="minWrap"><canvas id="mini"></canvas><div id="gpsTxt"></div></div>
   <canvas id="speedo"></canvas>
+  <div id="assistCue" class="hide">ASSIST: SLOWING</div>
   <button id="prompt" class="hide"><kbd>E</kbd> <span id="promptTxt"></span></button>
   <div id="keys"><kbd>W</kbd><kbd>S</kbd> gas / brake, reverse &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>M</kbd> map &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>B</kbd> hold to look behind &nbsp; <kbd>V</kbd> photo &nbsp; <kbd>R</kbd> back to road &nbsp; <kbd>Esc</kbd> pause</div>
 </div>
@@ -4336,9 +4343,13 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // Out of the tightest hairpin that stronger pull (and the throttle) still took the car across the centre line, 2 m
 // off its lane, because the tyres were already at their limit: now, while the assist is turning as hard as grip
 // allows and the road wants more (satAt), the car lifts off and brakes gently (satLift) instead. Worst case 0.8 m
+// Junctions (Jo Yee's video, 29 Dec 2026): with only GAS held the car fell from 106 to 43 km/h where a country road meets
+// the coast. The assist planned for the sharpest way out long before the driver had chosen one. Now, until a steering key
+// says which way, it plans no junction slower than jRoll (72 km/h), and never one on a GPS route slower than the turn
+// itself is driven. A steering key slows the car for the turn at once (jHold), and harder the later it comes (csTurn to csLate)
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
-  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10};
+  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10,csLate:14,jHold:.08,jRoll:20,jSharp:1.15};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -4347,26 +4358,34 @@ const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rM
 // turn). Counted as the kink it was, a right-angle turn asked for about 22 km/h, and the car braked from 130 km/h to
 // a crawl 120 m before a T-junction with only the throttle held (found in Port Meridien, 24 Nov 2026; ported here in
 // Dec 2026, where turned in good time the car slowed to 43 km/h at every town T-junction)
-function limitFromAngles(ang,sp,aC,jn){
+// jMinV: the slowest a junction is planned at
+function limitFromAngles(ang,sp,aC,jn,jMinV=0){
   let lim=1e9;
   for(let i=1;i<ang.length-1;i++){
-    let k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4;
+    let k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4,vMin=0;
     if(jn&&jn.length)for(const j of jn)if(i>=j-1&&i<=j+2){
       const turn=Math.abs(wrapA(ang[Math.min(ang.length-1,j+3)]-ang[Math.max(0,j-2)]));
-      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);break}
-    const vc=vCorner(k,aC),dd=i*8;
+      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);vMin=jMinV;break}
+    const vc=Math.max(vMin,vCorner(k,aC)),dd=i*8;
     lim=Math.min(lim,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,dd-sp*.35)));
   }
   return lim;
 }
 // Include reaction travel and braking distance. The cap bounds each plan to 63 eight-metre samples.
 const lookAhead=sp=>Math.min(480,Math.max(24+sp*2.4,sp*.35+sp*sp/(2*HD.csPlan)));
+// the radius to turn at out of road e at junction n, steering to side (1 = right): HD.jR for a right angle or less, tighter
+// for a way out that turns back sharper than that
+function turnRadius(e,n,side){
+  const q=n===e.b?edgePos(e,e.len-12):edgePos(e,12),hx=n.x-q.x,hz=n.z-q.z;let turn=9;
+  for(const a of n.adj)if(a.e!==e){const p=edgePos(a.e,a.end==="a"?12:a.e.len-12),x=p.x-n.x,z=p.z-n.z,t=Math.atan2(hx*z-hz*x,hx*x+hz*z)*side;if(t>.4)turn=Math.min(turn,t)}
+  return turn===9?HD.jR:Math.min(HD.jR,HD.jSharp*HD.jR/Math.tan(turn/2));
+}
 function cornerLimit(nr,dir,sp,aC){
   // the fastest speed at which the car can still take the bends coming up,
   // braking at a comfortable rate before each one. The look-ahead carries on
   // through junctions along the straightest way out (at a T-junction that is
   // the turn itself). Also reports how far ahead the next junction is.
-  const look=lookAhead(sp),ang=[],jn=[];let e=nr.e,s=nr.s,d=0,jD=1e9,jN=null,jLimit=1e9;
+  const look=lookAhead(sp),ang=[],jn=[];let e=nr.e,s=nr.s,d=0,jD=1e9,jN=null,jEnd=false;
   while(d<=look+16){
     const q=edgePos(e,s),h=Math.atan2(q.dx*dir,q.dz*dir);ang.push(h);
     let ns=s+dir*8;d+=8;
@@ -4377,34 +4396,20 @@ function cornerLimit(nr,dir,sp,aC){
       for(const a of node.adj){if(a.e===e||(a.e.type==="drive"&&e.type!=="drive"))continue;
         const d2=a.end==="a"?1:-1,q2=edgePos(a.e,d2>0?0:a.e.len),dd=Math.abs(wrapA(Math.atan2(q2.dx*d2,q2.dz*d2)-h));
         if(dd<bd){bd=dd;best={e:a.e,dir:d2}}}
-      // A country approach can meet the coast at an oblique T. Until the driver
-      // chooses an exit, allow enough room for the tighter of the two arcs.
-      if(node.adj.length===3&&e.type==="country"){
-        const inPos=edgePos(e,dir>0?e.len-12:12),incoming=Math.atan2(node.x-inPos.x,node.z-inPos.z);
-        let minTurn=Infinity,maxTurn=0;
-        for(const arm of node.adj)if(arm.e!==e){
-          const out=edgePos(arm.e,arm.end==="a"?12:arm.e.len-12);
-          const turn=Math.abs(wrapA(Math.atan2(out.x-node.x,out.z-node.z)-incoming));
-          minTurn=Math.min(minTurn,turn);maxTurn=Math.max(maxTurn,turn);
-        }
-        if(minTurn>Math.PI/4){
-          const radius=HD.jR/Math.max(1,Math.tan(maxTurn/2));
-          const vc=vCorner(1/radius,aC);
-          jLimit=Math.min(jLimit,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,d-over-HD.jR-sp*.35)));
-        }
-      }
+      // the road ends at the next junction: every way out is a turn
+      if(jN===node&&bd>Math.PI/4)jEnd=true;
       if(!best)break;
       e=best.e;dir=best.dir;s=dir>0?Math.min(over,e.len):Math.max(0,e.len-over);
     }else s=ns;
   }
-  return{lim:Math.min(jLimit,limitFromAngles(ang,sp,aC,jn)),jD,jN};
+  return{lim:limitFromAngles(ang,sp,aC,jn,HD.jRoll),jD,jN,jEnd};
 }
 // the same along a known route (an event, or the GPS line), which knows which way it turns at junctions
-function pathLimit(R,s0,sp,aC){
+function pathLimit(R,s0,sp,aC,jMinV){
   const look=lookAhead(sp),ang=[],jn=[];let last=null;
   for(let d=0;d<=look+16&&s0+d<=R.len;d+=8){const q=edgePos(R,s0+d);ang.push(Math.atan2(q.dx,q.dz));
     const n=junctionAt(q.x,q.z);if(n&&n!==last&&n.adj.length>2)jn.push(ang.length-1);last=n}
-  return limitFromAngles(ang,sp,aC,jn);
+  return limitFromAngles(ang,sp,aC,jn,jMinV);
 }
 // the middle of the nearest lane, on either side of the road, for a position across it (0 = the centre line);
 // a position beyond the road's edge is left as it is
@@ -4435,28 +4440,35 @@ function stepPlayer(dt){
   // and holding a steering key into a junction slows the car enough to make the turn
   const si=steerIn(),tgt0=Math.abs(si)>.5?Math.sign(si):0;
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
-  let over=0,brkMax=HD.csBrake;P.aBrk=false;
-  if(!P.holdT)P.turnRoom=null;
+  let over=0,brkMax=HD.csBrake;P.aBrk=false;P.aCut=false;
+  if(!P.holdT)P.turnRoom=P.turnJ=null;
   if(save.assist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
-    const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,path=null,ps=0;
+    const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,jEnd=false,path=null,ps=0;
     if(ev&&ev.phase==="run"&&ev.d<14){path=ev.R;ps=ev.sNow}
     else if(!ev&&gps.route&&gps.route.len>40){const tr=trackRoute(gps.route,P.x,P.z,0);if(tr.d<14){path=gps.route;ps=tr.s}}
     if(path){const q=edgePos(path,ps);if(q.dx*f0.x+q.dz*f0.z<.5)path=null}
-    if(path)over=vF-pathLimit(path,ps,vF,aC);
-    else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD;jN=c.jN}
+    if(path)over=vF-pathLimit(path,ps,vF,aC,ev?0:vCorner(1/HD.jR,aC));
+    else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD;jN=c.jN;jEnd=c.jEnd}
     // a steering key held into a junction: slow enough to make the turn from where it began. Begun about a turning
     // circle out, the car goes round on an arc of HD.jR m; begun later it needs a tighter one, so it brakes harder,
-    // up to HD.csTurn, since the junction ahead was planned for that arc and a late turn has more speed to lose.
+    // from HD.csTurn up to HD.csLate, since the car arrives at HD.jRoll and a late turn has more speed to lose.
     // It was a 16 m arc wherever the turn began: late turns ran wide, so the plan ahead had to be a crawl
-    const jx=P.holdT>.2&&Math.abs(P.steer)>.7?junctionAt(P.x,P.z)||(jD<32?jN:null):null;
+    // Where the road ends at the junction any press is the turn; where it goes on, it takes a firm one, since a nudge
+    // to change lanes must not slow the car
+    // (P.turnJ: a sharper turn than a right angle is kept until the key is let go. Once the car had turned 35° from its
+    // road the assist forgot it, and powered wide in the middle of it)
+    if(P.turnJ&&Math.hypot(P.turnJ.x-P.x,P.turnJ.z-P.z)>45)P.turnJ=null;
+    const jx=P.turnJ||((jEnd?P.holdT>HD.jHold&&Math.abs(P.steer)>.3:P.holdT>.2&&Math.abs(P.steer)>.7)?junctionAt(P.x,P.z)||(jD<32?jN:null):null);
     if(jx){
-      if(P.turnRoom==null)P.turnRoom=clamp((jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z+HD.jIn,HD.jMin,HD.jR);
-      over=Math.max(over,vF-vCorner(1/P.turnRoom,aC));brkMax=HD.csTurn;
+      if(P.turnRoom==null){const room=(jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z+HD.jIn,R=jEnd?turnRadius(nr.e,jx,tgt0):HD.jR;P.turnRoom=clamp(room,HD.jMin,R);P.turnBrk=R<HD.jR?HD.csLate:jEnd?lerp(HD.csLate,HD.csTurn,smooth(20,30,room)):HD.csTurn;if(R<HD.jR)P.turnJ=jx}
+      over=Math.max(over,vF-vCorner(1/P.turnRoom,aC));brkMax=P.turnBrk;
     }else P.turnRoom=null;
   }
   // the assist is already turning the car as hard as the tyres allow and the road wants more: lift off rather than
   // accelerate wide (out of a hairpin the car used to power across the centre line)
   if(save.assist&&P.asSat&&!brake)over=Math.max(over,HD.satLift);
+  // the assist is holding the car back with GAS held: the HUD says so, or the car looks broken
+  P.aCut=save.assist&&gas&&!brake&&over>0;
   // throttle comes in over a fraction of a second instead of all at once (quicker pulling away, 0.1 s, than at speed).
   // Near the speed the assist allows for the bend ahead it eases off gradually over the last csBand m/s instead of
   // cutting out and coming back each step (Nov 2026: the car lost 50-70 km/h before bends with W held)
@@ -5250,7 +5262,8 @@ function hudStack(){
 }
 if(window.ResizeObserver)new ResizeObserver(hudStack).observe($("tl"));addEventListener("resize",hudStack);
 function layoutHUD(){const small=isTouch||W<700,up=W<=560,short=isTouch&&(H<=400||W<=340||up&&H<=650),tiny=isTouch&&!up&&H<360;
-  SPS=small?(short?104:128):220;MMS=small?(tiny?88:short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS)}
+  SPS=small?(short?104:128):220;MMS=small?(tiny?88:short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS);
+  document.documentElement.style.setProperty("--speedo-w",SPS+"px")}
 const RATIOS=[0,.2,.36,.52,.68,.84,1.05];
 function gearInfo(kph,top,rev){
   if(rev)return{g:"R",n:1,rpm:clamp(kph/40,.12,.9)};
@@ -7750,6 +7763,8 @@ let hudT=0,waterT=0;
 // the on-screen brake also reverses when pressed again once the car has stopped, so its label says which it will do; the first time
 // it reverses in a session, a message says so
 let padRevShown=false;
+// how long ASSIST: SLOWING stays up after the assist lets go, so it doesn't flicker as the limit comes and goes
+let assistCueT=0;
 function updateHUD(dt){
   const damage=$("damageHud"),pct=$("dmgPct"),amount=damagePct();
   show("damageHud",amount>0);
@@ -7760,6 +7775,8 @@ function updateHUD(dt){
   const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
+  assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
+  const cue=assistCueT>0;if($("assistCue").classList.contains("hide")===cue){show("assistCue",cue);$("bG").classList.toggle("held",cue)}
   if(camMode===3&&!lookingBehind){
     GAUGE.acc+=dt;
     if(GAUGE.acc>=GAUGE.step){GAUGE.acc=GAUGE.acc>GAUGE.step*2?0:GAUGE.acc-GAUGE.step;drawGauges(kph,gi.rpm*8,gi.g)}
