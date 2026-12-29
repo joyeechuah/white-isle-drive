@@ -272,6 +272,61 @@ test.describe("driving", () => {
     for (const x of r) expect(x.made, `${x.turn}° turn, steering at ${x.early} of the usual distance`).toBe(true);
   });
 
+  for (const scenario of [
+    { id: 5, side: "R", angle: 48, distance: 5.5 },
+    { id: 7, side: "L", angle: 137, distance: 23.5 },
+  ]) {
+    test(`late turn at junction ${scenario.id} from ${scenario.distance} m on the ${scenario.side} side`, async ({ game }) => {
+      const result = await game.eval(({ id, side, angle, distance }) => {
+        const T = __T, P = T.P, n = T.NODES[id];
+        T.attachCar("gtr");
+        T.save.side = side;
+        T.save.assist = true;
+        T.save.auto = false;
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.lost = false;
+          t.wx = t.wz = 1e6;
+        }
+        // Find the approach by its exit angle, independent of the order of the roads.
+        for (const a of n.adj) {
+          const e = a.e, d = e.b === n ? 1 : -1;
+          const at = (s) => T.edgePos(e, d > 0 ? e.len - s : s);
+          const h = Math.atan2(at(12).dx * d, at(12).dz * d);
+          for (const b of n.adj) {
+            if (b === a) continue;
+            const exit = T.edgePos(b.e, b.end === "a" ? 12 : b.e.len - 12);
+            const target = Math.atan2(exit.x - n.x, exit.z - n.z);
+            const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+            if (Math.round(wrap(target - h) * 180 / Math.PI) !== angle) continue;
+            const q = at(Math.min(160, e.len - 6)), lane = T.RT[e.type].lanes[0] * (side === "R" ? 1 : -1);
+            const ux = q.dx * d, uz = q.dz * d;
+            Object.assign(P, {
+              x: q.x - uz * lane, z: q.z + ux * lane, h: Math.atan2(ux, uz),
+              vx: ux * 106 / 3.6, vz: uz * 106 / 3.6, vy: 0, thr: 1, r: 0,
+              steer: 0, steerS: 0, laneT: null, damage: 0, air: false,
+            });
+            let started = false, done = false, made = false;
+            T.keys.w = true;
+            for (let i = 0; i < 840 && !made; i++) {
+              const forward = (n.x - P.x) * Math.sin(h) + (n.z - P.z) * Math.cos(h);
+              if (forward < distance) started = true;
+              if (started && Math.abs(wrap(P.h - target)) < 0.2) done = true;
+              T.keys.a = started && !done;
+              T.driveUpdate(1 / 60);
+              const road = T.nearestRoad(P.x, P.z, 12);
+              made = done && road?.e === b.e && road.d < b.e.half && Math.hypot(P.x - n.x, P.z - n.z) > 30;
+            }
+            T.keys.w = T.keys.a = false;
+            return { made, damage: P.damage };
+          }
+        }
+        throw new Error("Missing exit at junction " + id);
+      }, scenario);
+      expect(result).toEqual({ made: true, damage: 0 });
+    });
+  }
+
   test("a nudge to change lanes where the main road passes a side road doesn't slow the car", async ({ game }) => {
     const r = await game.eval(() => {
       const T = __T, P = T.P, out = [], S = T.save.side === "R" ? 1 : -1;

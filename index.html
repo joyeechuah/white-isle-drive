@@ -4379,19 +4379,24 @@ function limitFromAngles(ang,sp,aC,jn,jMinV=0,sharp=false){
 const lookAhead=sp=>Math.min(480,Math.max(24+sp*2.4,sp*.35+sp*sp/(2*HD.csPlan)));
 // the radius to turn through an angle at a junction: HD.jR for a right angle or less, tighter for a sharper turn
 const sharpRadius=turn=>Math.min(HD.jR,HD.jSharp*HD.jR/Math.tan(Math.min(turn,3)/2));
-// the radius to turn at out of road e at junction n, steering to side (1 = right): HD.jR for a right angle or less, tighter
-// for a way out that turns back sharper than that
-function turnRadius(e,n,side){
-  const q=n===e.b?edgePos(e,e.len-12):edgePos(e,12),hx=n.x-q.x,hz=n.z-q.z;let turn=9;
-  for(const a of n.adj)if(a.e!==e){const p=edgePos(a.e,a.end==="a"?12:a.e.len-12),x=p.x-n.x,z=p.z-n.z,t=Math.atan2(hx*z-hz*x,hx*x+hz*z)*side;if(t>.4)turn=Math.min(turn,t)}
-  return turn===9?HD.jR:sharpRadius(turn);
+// Measure from the current heading: on a curved approach the last chord can hide a sharp exit.
+// A straight exit means a lane change is possible, so keep the normal steering threshold.
+function turnAngle(n,f,side){
+  let turn=Math.PI;
+  for(const a of n.adj){
+    const p=edgePos(a.e,a.end==="a"?12:a.e.len-12),x=p.x-n.x,z=p.z-n.z;
+    const t=Math.atan2(f.x*z-f.z*x,f.x*x+f.z*z)*side;
+    if(Math.abs(t)<.7)return 0;
+    if(t>0)turn=Math.min(turn,t);
+  }
+  return turn===Math.PI?0:turn;
 }
 function cornerLimit(nr,dir,sp,aC){
   // the fastest speed at which the car can still take the bends coming up,
   // braking at a comfortable rate before each one. The look-ahead carries on
   // through junctions along the straightest way out (at a T-junction that is
   // the turn itself). Also reports how far ahead the next junction is.
-  const look=lookAhead(sp),ang=[],jn=[];let e=nr.e,s=nr.s,d=0,jD=1e9,jN=null,jEnd=false;
+  const look=lookAhead(sp),ang=[],jn=[];let e=nr.e,s=nr.s,d=0,jD=1e9,jN=null;
   while(d<=look+16){
     const q=edgePos(e,s),h=Math.atan2(q.dx*dir,q.dz*dir);ang.push(h);
     let ns=s+dir*8;d+=8;
@@ -4402,13 +4407,11 @@ function cornerLimit(nr,dir,sp,aC){
       for(const a of node.adj){if(a.e===e||(a.e.type==="drive"&&e.type!=="drive"))continue;
         const d2=a.end==="a"?1:-1,q2=edgePos(a.e,d2>0?0:a.e.len),dd=Math.abs(wrapA(Math.atan2(q2.dx*d2,q2.dz*d2)-h));
         if(dd<bd){bd=dd;best={e:a.e,dir:d2}}}
-      // the road ends at the next junction: every way out is a turn
-      if(jN===node&&bd>Math.PI/4)jEnd=true;
       if(!best)break;
       e=best.e;dir=best.dir;s=dir>0?Math.min(over,e.len):Math.max(0,e.len-over);
     }else s=ns;
   }
-  return{lim:limitFromAngles(ang,sp,aC,jn,HD.jRoll),jD,jN,jEnd};
+  return{lim:limitFromAngles(ang,sp,aC,jn,HD.jRoll),jD,jN};
 }
 // the same along a known route (an event, or the GPS line), which knows which way it turns at junctions
 function pathLimit(R,s0,sp,aC,jMinV){
@@ -4446,27 +4449,31 @@ function stepPlayer(dt){
   // and holding a steering key into a junction slows the car enough to make the turn
   const si=steerIn(),tgt0=Math.abs(si)>.5?Math.sign(si):0;
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
-  let over=0,brkMax=HD.csBrake;P.aBrk=false;P.aCut=false;
+  let over=0,brkMax=HD.csBrake,turnScale=1;P.aBrk=false;P.aCut=false;
   if(!P.holdT)P.turnRoom=P.turnJ=null;
   if(save.assist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
-    const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,jEnd=false,path=null,ps=0;
+    const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,path=null,ps=0;
     if(ev&&ev.phase==="run"&&ev.d<14){path=ev.R;ps=ev.sNow}
     else if(!ev&&gps.route&&gps.route.len>40){const tr=trackRoute(gps.route,P.x,P.z,0);if(tr.d<14){path=gps.route;ps=tr.s}}
     if(path){const q=edgePos(path,ps);if(q.dx*f0.x+q.dz*f0.z<.5)path=null}
     if(path)over=vF-pathLimit(path,ps,vF,aC,ev?0:vCorner(1/HD.jR,aC));
-    else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD;jN=c.jN;jEnd=c.jEnd}
-    // a steering key held into a junction: slow enough to make the turn from where it began. Begun about a turning
-    // circle out, the car goes round on an arc of HD.jR m; begun later it needs a tighter one, so it brakes harder,
-    // from HD.csTurn up to HD.csLate, since the car arrives at HD.jRoll and a late turn has more speed to lose.
-    // It was a 16 m arc wherever the turn began: late turns ran wide, so the plan ahead had to be a crawl
-    // Where the road ends at the junction any press is the turn; where it goes on, it takes a firm one, since a nudge
-    // to change lanes must not slow the car
-    // (P.turnJ: a sharper turn than a right angle is kept until the key is let go. Once the car had turned 35° from its
-    // road the assist forgot it, and powered wide in the middle of it)
-    if(P.turnJ&&Math.hypot(P.turnJ.x-P.x,P.turnJ.z-P.z)>45)P.turnJ=null;
-    const jx=P.turnJ||((jEnd?P.holdT>HD.jHold&&Math.abs(P.steer)>.3:P.holdT>.2&&Math.abs(P.steer)>.7)?junctionAt(P.x,P.z)||(jD<32?jN:null):null);
+    else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD;jN=c.jN}
+    // Keep the selected arc while the driver holds the wheel, even as the nearest road changes.
+    // The tangent distance for an arc of radius r is r * tan(angle / 2). Brake on commitment,
+    // then ease into the turn near that distance to avoid cutting across the inside verge.
+    if(P.turnJ&&Math.hypot(P.turnJ.x-P.x,P.turnJ.z-P.z)>55)P.turnJ=P.turnRoom=null;
+    const near=junctionAt(P.x,P.z),next=near||(jD<50?jN:null);
+    const angle=!P.turnJ&&!path&&!ev&&next&&tgt0?turnAngle(next,f0,tgt0):0;
+    const jx=P.turnJ||(angle?P.holdT>=HD.jHold&&next:P.holdT>.2&&Math.abs(P.steer)>.7&&(near||(jD<32?jN:null)));
     if(jx){
-      if(P.turnRoom==null){const room=(jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z+HD.jIn,R=jEnd?turnRadius(nr.e,jx,tgt0):HD.jR;P.turnRoom=clamp(room,HD.jMin,R);P.turnBrk=R<HD.jR?HD.csLate:jEnd?lerp(HD.csLate,HD.csTurn,smooth(20,30,room)):HD.csTurn;if(R<HD.jR)P.turnJ=jx}
+      const ahead=(jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z;
+      if(P.turnRoom==null){
+        const radius=angle?Math.min(HD.jR,25/Math.tan(angle/2)):HD.jR;
+        P.turnRoom=clamp(ahead+HD.jIn,HD.jMin,radius);
+        P.turnBrk=angle?HD.csLate:HD.csTurn;
+        if(angle){P.turnJ=jx;P.turnIn=Math.min(20,radius*Math.tan(angle/2))}
+      }
+      if(P.turnJ)turnScale=1-smooth(P.turnIn-3,P.turnIn+3,ahead);
       over=Math.max(over,vF-vCorner(1/P.turnRoom,aC));brkMax=P.turnBrk;
     }else P.turnRoom=null;
   }
@@ -4514,7 +4521,7 @@ function stepPlayer(dt){
   // at low speed a full key press would spin the car on the spot, so the
   // tightest circle grows with speed (about 12 m at 30 km/h, 20 m at 60 km/h)
   const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
-  let rT=s*rCap*dirV;
+  let rT=s*rCap*dirV*turnScale;
   if(hb&&sp>6)rT=s*Math.min(rGeo,rLat*2)*dirV;
   // steering assist: follows the road and holds your line. With no key pressed
   // it keeps the car at the spot across the road where you last let go of
