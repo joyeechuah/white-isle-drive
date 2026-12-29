@@ -25,12 +25,56 @@ test.describe("driving assist sign", () => {
     await game.driveOut();
     await game.park();
     expect(await sign(game)).toEqual({ sign: false, held: false });
+    // the words are only up for 1.5 s, so every change is noted in the page: looked at from here, a slow machine could miss them
+    await game.eval(() => {
+      const cue = document.getElementById("assistCue"), pad = document.getElementById("bG"), seen = (window.__cue = []);
+      const o = new MutationObserver(() => seen.push({ sign: !cue.classList.contains("hide"), held: pad.classList.contains("held") }));
+      for (const e of [cue, pad]) o.observe(e, { attributes: true, attributeFilter: ["class"] });
+    });
     expect(await game.eval(untilCut, true), "the assist held the car back within 20 s at 200 km/h").not.toBeNull();
-    await expect.poll(() => sign(game)).toEqual({ sign: true, held: true });
+    await expect.poll(() => game.eval(() => window.__cue)).toContainEqual({ sign: true, held: true });
     await expect(page.locator("#assistCue")).toHaveText("ASSIST: SLOWING");
     // let go of GAS: the assist no longer holds anything back, and the sign goes after its short hold
     await game.eval(() => { __T.keys.w = false; __T.P.aCut = false; });
     await expect.poll(() => sign(game)).toEqual({ sign: false, held: false });
+  });
+
+  // GAS held in a fast car, the assist slows it for one bend after another: the sign was up for 57% of the time on the
+  // island's roads (Dec 2026). It says so at the start of each slowdown; the pad shows how long it lasts
+  test("the words show for the first 1.5 s of each slowdown, and the GAS pad stays dim until it ends", async ({ game }) => {
+    await game.open({ save: { v: 3, assist: true, auto: false } });
+    await game.driveOut();
+    await game.park();
+    // the HUD's own steps, in one go, so the time is the game's and not the machine's: seconds of words and of dimmed pad
+    const r = await game.eval(() => {
+      const T = __T, cue = document.getElementById("assistCue"), pad = document.getElementById("bG");
+      const run = (cut, seconds) => {
+        const o = { words: 0, dim: 0, from: null };
+        for (let i = 0; i < Math.round(seconds * 60); i++) {
+          T.P.aCut = cut;
+          T.updateHUD(1 / 60);
+          if (!cue.classList.contains("hide")) { o.words += 1 / 60; o.from ??= i / 60; }
+          if (pad.classList.contains("held")) o.dim += 1 / 60;
+        }
+        T.P.aCut = false;
+        return o;
+      };
+      run(false, 1);
+      const out = { long: run(true, 5), gap: run(false, 0.3), again: run(true, 2), after: run(false, 2), next: run(true, 1), ended: run(false, 2), brief: run(true, 0.1), hold: run(false, 2) };
+      return out;
+    });
+    const near = (o, words, dim, what) => { expect(o.words, `${what}: words, ${JSON.stringify(r)}`).toBeCloseTo(words, 1); expect(o.dim, `${what}: dimmed pad, ${JSON.stringify(r)}`).toBeCloseTo(dim, 1); };
+    near(r.long, 1.5, 5, "a slowdown of 5 s");
+    expect(r.long.from, "the words are there from its first frame").toBe(0);
+    // the limit comes and goes in a bend: a gap this short is the same slowdown, so the words don't come back
+    near(r.gap, 0, 0.3, "the assist lets go for 0.3 s");
+    near(r.again, 0, 2, "and holds on");
+    near(r.after, 0, 0.6, "then lets go: the pad's short hold");
+    near(r.next, 1, 1, "the next slowdown says so again");
+    near(r.ended, 0.5, 0.6, "and its words end with it");
+    // a touch of it still shows long enough to read
+    near(r.brief, 0.1, 0.1, "a slowdown of 0.1 s");
+    near(r.hold, 0.6, 0.6, "and its short hold");
   });
 
   test("with the assist off it never holds the car back, so the sign never shows", async ({ game }) => {
