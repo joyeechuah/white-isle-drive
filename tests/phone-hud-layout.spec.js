@@ -88,6 +88,8 @@ async function everySituation(game, page, sizes) {
     await game.eval((type) => { const T = __T; T.startEvent(T.EVENTS.find((E) => E.type === type)); T.ev.phase = "run"; T.ev.t = 72; T.show("count", false); }, type);
     if (type === "tt") await game.eval(() => { const E = __T.ev.E, R = E.route, d = []; for (let k = 0; k * 3 < R.len; k++) { const q = __T.edgePos(R, k * 3); d.push(q.x, q.z, 0, k * 3); } __T.ev.ghost = { c: "golf", t: R.len / 30, d }; });
     await at(type === "race" ? "race" : "time trial with a ghost", { wrong: true, message: ["MISSED CHECKPOINT", "Drive back through gate 3 to continue", "bad"] });
+    // another car can hit the player's at any moment, here too: the longest of the damage warnings
+    await at(type + ", hit by another car", { message: ["VEHICLE DAMAGED", "Tap DAMAGE for repair options. Garage repairs are free."] });
     await game.eval(() => __T.endEvent());
   }
   await game.eval(() => { const T = __T; T.openDealer(); T.dPick(T.CARS.findIndex((c) => !T.save.owned.includes(c.id))); T.startTestDrive(T.CARS[T.dSel].id); });

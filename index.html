@@ -420,6 +420,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 @media (max-width:560px) and (max-height:650px){
   #prompt,body.touch #prompt{bottom:calc(186px + var(--sb))}
   #damageHud:not(.hide)+.lvl{display:none}
+  /* in a race, messages stay right under the race panel, which doesn't move for the damage pill either: moved down with
+     the minimap, a two or three line damage warning ran onto BRAKE */
+  #hud:has(>#evhud:not(.hide)) #toasts{top:calc(318px + var(--st))}
 }
 @media (max-width:340px){#pads{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}#bH{width:52px;height:52px}}
 .sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;max-width:280px}
