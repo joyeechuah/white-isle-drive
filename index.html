@@ -370,6 +370,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #chips{top:calc(6px + var(--st));left:calc(8px + var(--sl));right:calc(8px + var(--sr));gap:4px}
   #chips .chip{flex:1;min-width:0;padding:4px 1px;min-height:44px;letter-spacing:.08em}
   #tl{top:calc(56px + var(--st))}
+  /* this column never grows into the dial beside it: a long place name is cut short instead */
+  body.touch #tl{max-width:calc(100vw - 34px - var(--sl) - var(--sr) - var(--speedo-w,128px))}
+  #zone{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .loc .num{flex:none}
   body.touch #speedo{top:calc(56px + var(--st))}
   body.touch #assistCue{top:calc(56px + var(--st) + var(--speedo-w,128px))}
   body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px));align-items:flex-start}
