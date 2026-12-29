@@ -16,6 +16,7 @@
   "chromium/environment-graphics.spec.js": 10,
   "chromium/garage-showroom.spec.js": 16,
   "chromium/garage.spec.js": 79,
+  "chromium/gears.spec.js": 60,
   "chromium/ghost.spec.js": 53,
   "chromium/graphics.spec.js": 41,
   "chromium/input-handoffs.spec.js": 28,

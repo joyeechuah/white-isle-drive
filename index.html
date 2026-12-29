@@ -5292,10 +5292,27 @@ function layoutHUD(){const small=isTouch||W<700,up=W<=560,short=isTouch&&(H<=400
   SPS=small?(short?104:128):220;MMS=small?(tiny?88:short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS);
   document.documentElement.style.setProperty("--speedo-w",SPS+"px")}
 const RATIOS=[0,.2,.36,.52,.68,.84,1.05];
-function gearInfo(kph,top,rev){
-  if(rev)return{g:"R",n:1,rpm:clamp(kph/40,.12,.9)};
-  if(kph<3)return{g:"N",n:0,rpm:.11};
-  for(let g=1;g<=6;g++){const hi=top*RATIOS[g];if(kph<=hi||g===6){const lo=g===1?0:top*RATIOS[g-1]*.72;return{g:String(g),n:g,rpm:clamp((kph-lo)/(hi-lo),.12,1)}}}
+// how far through gear g's band a speed is: 0 at the bottom, 1 where the next gear takes over. The dials are red from .86
+function gearRpm(g,kph,top){const hi=top*RATIOS[g],lo=g===1?0:top*RATIOS[g-1]*.72;return(kph-lo)/(hi-lo)}
+// The gear on the dials and in the engine's sound; it never changes how the car drives. Picked from the speed alone, a car
+// slowing down dropped straight to the top of the gear below, and one held there by the assist sat at the redline
+// (phone recording, 29 Dec 2026). So a gear is kept until the one below would sit at GEAR_DOWN of its band or less (as in
+// Port Meridien, 11 Dec 2026), and a car past GEAR_HIGH of its gear that has stopped gaining speed (2 km/h in GEAR_WAIT s)
+// changes up. The gap between the two marks keeps it from hunting at a steady speed.
+// Only updateHUD moves the gearbox on, once a frame: anything else that wants the gear reads gearbox.n
+const GEAR_DOWN=.75,GEAR_HIGH=.82,GEAR_WAIT=.6,gearbox={n:0,kph:0,t:0};
+function gearReset(){gearbox.n=0;gearbox.t=0}
+function gearInfo(kph,top,rev,dt){
+  const B=gearbox;
+  if(rev){gearReset();return{g:"R",n:1,rpm:clamp(kph/40,.12,.9)}}
+  if(kph<3){gearReset();return{g:"N",n:0,rpm:.11}}
+  let g=1;while(g<6&&kph>top*RATIOS[g])g++;
+  if(g<B.n){g=B.n;while(g>1&&gearRpm(g-1,kph,top)<=GEAR_DOWN)g--}
+  const r=gearRpm(g,kph,top);
+  if(g!==B.n||g===6||r<GEAR_DOWN||kph>B.kph+2){B.kph=kph;B.t=0}
+  else{B.kph=Math.min(B.kph,kph);if(r>GEAR_HIGH&&(B.t+=dt)>GEAR_WAIT){g++;B.t=0}}
+  B.n=g;
+  return{g:String(g),n:g,rpm:clamp(gearRpm(g,kph,top),.12,1)};
 }
 function drawSpeedo(kph,rpm,gear){
   const S=SPS,c=spx,cx=S/2,cy=S/2,R=S*.42;c.setTransform(spD,0,0,spD,0,0);c.clearRect(0,0,S,S);
@@ -6084,8 +6101,8 @@ function replayWriteSample(sampleT){
   const idx=RPL.head,N=RPL.trN;
   RPL.t[idx]=sampleT;
   const fx=Math.sin(P.h),fz=Math.cos(P.h),vF=P.vx*fx+P.vz*fz,vS=P.vx*-fz+P.vz*fx;
-  const kph=Math.abs(vF)*3.6,gi=gearInfo(kph,curCar().top,vF<-.5);
-  const gear=gi.g==="R"?-1:gi.n,brake=(kB()||P.aBrk)&&vF>.5?1:0;
+  // the gear the dials have just shown
+  const gear=vF<-.5?-1:gearbox.n,brake=(kB()||P.aBrk)&&vF>.5?1:0;
   const slip=Math.abs(vS)+(kB()&&vF>12?4:0)+(kH()&&Math.abs(vF)>8?5:0);
   const po=idx*RPL_P_STRIDE,pp=RPL.p;
   pp[po]=pc.G.position.x;pp[po+1]=pc.G.position.y;pp[po+2]=pc.G.position.z;
@@ -6707,7 +6724,7 @@ function carLights(){
   scene.add(headLight);scene.add(headLight.target);scene.add(fillLight);
 }
 function attachCar(id,temp){
-  if(id!==curId){replayReset();if(pc)showDamageSmoke(pc,0);P.damage=P.damageT=0;repairWarnLevel=0}
+  if(id!==curId){replayReset();gearReset();if(pc)showDamageSmoke(pc,0);P.damage=P.damageT=0;repairWarnLevel=0}
   curId=id;if(!temp)save.cur=id;
   pc=getCar(id);pc.G.visible=true;
   carLights();
@@ -6774,6 +6791,7 @@ function updateLampLights(){
     l.position.set(L.x,L.y-.4,L.z);l.intensity=night*1.9*(1-smooth(9,21,Math.sqrt(d2)))});
 }
 function placeOnRoad(nr,dirSign){
+  gearReset();
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
   P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.air=false;
   P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakLost("Put back on the road");autoHold=true;
@@ -7822,7 +7840,7 @@ function updateHUD(dt){
   if(pct.textContent!==String(amount)){pct.textContent=String(amount);
     damage.classList.toggle("high",amount>=60);damage.classList.toggle("critical",amount>=90);
     damage.setAttribute("aria-label","Vehicle damage "+amount+" percent. Open repair options.");}
-  const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5);
+  const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5,dt);
   const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
