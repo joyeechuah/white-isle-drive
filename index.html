@@ -7863,8 +7863,10 @@ let hudT=0,waterT=0;
 // the on-screen brake also reverses when pressed again once the car has stopped, so its label says which it will do; the first time
 // it reverses in a session, a message says so
 let padRevShown=false;
-// how long ASSIST: SLOWING stays up after the assist lets go, so it doesn't flicker as the limit comes and goes
-let assistCueT=0;
+// a slowdown by the assist: it lasts until the assist has let go for 0.6 s (assistCueT), so the sign doesn't flicker as the
+// limit comes and goes. The GAS pad is dim for all of it. ASSIST: SLOWING shows for its first CUE_SHOW s (assistCueS): on
+// winding roads the assist rightly slows a fast car for over half the time, and the words were up for all of that
+const CUE_SHOW=1.5;let assistCueT=0,assistCueS=0;
 function updateHUD(dt){
   const damage=$("damageHud"),pct=$("dmgPct"),amount=damagePct();
   show("damageHud",amount>0);
@@ -7876,7 +7878,9 @@ function updateHUD(dt){
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
   assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
-  const cue=assistCueT>0;if($("assistCue").classList.contains("hide")===cue){show("assistCue",cue);$("bG").classList.toggle("held",cue)}
+  const slowing=assistCueT>0,cue=slowing&&assistCueS<CUE_SHOW-1e-6;assistCueS=slowing?assistCueS+dt:0;
+  if($("bG").classList.contains("held")!==slowing)$("bG").classList.toggle("held",slowing);
+  if($("assistCue").classList.contains("hide")===cue)show("assistCue",cue);
   if(camMode===3&&!lookingBehind){
     GAUGE.acc+=dt;
     if(GAUGE.acc>=GAUGE.step){GAUGE.acc=GAUGE.acc>GAUGE.step*2?0:GAUGE.acc-GAUGE.step;drawGauges(kph,gi.rpm*8,gi.g)}
