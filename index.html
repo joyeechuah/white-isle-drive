@@ -334,6 +334,8 @@ body.touch #toasts{top:calc(196px + var(--st))}
   body.touch #prompt{bottom:calc(76px + var(--sb));font-size:11.5px;letter-spacing:.04em}
   /* there's no room for a panel, a message under it and the prompt: the prompt comes back when the message has gone */
   body.touch #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide)):has(>#toasts>*) #prompt{visibility:hidden}
+  /* nor for two messages under a panel, where the older one ran onto BRAKE: only the newest shows */
+  body.touch #hud:has(>:is(#jobhud,#evhud,#tdPill):not(.hide),>#streak:not(.off)) .toast~.toast{display:none}
 }
 /* and so do they in a small window on a computer */
 @media (min-width:561px) and (max-width:1070px){
@@ -423,6 +425,8 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   /* in a race, messages stay right under the race panel, which doesn't move for the damage pill either: moved down with
      the minimap, a two or three line damage warning ran onto BRAKE */
   #hud:has(>#evhud:not(.hide)) #toasts{top:calc(318px + var(--st))}
+  /* one message fits between that panel and BRAKE: an older one still showing makes way for the newest, which is on top */
+  body.touch #hud:has(>#evhud:not(.hide)) .toast~.toast{display:none}
 }
 @media (max-width:340px){#pads{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}#bH{width:52px;height:52px}}
 .sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;max-width:280px}
