@@ -1,7 +1,7 @@
 // Driving: the car responds to the controls, the sea puts you back on the road, travel and menus leave the car in
 // a sane state. Simulation steps run inside the page (game.steps), so results don't depend on the machine's speed.
 const { test, expect } = require("./support/game");
-const { measureJunctions } = require("./support/drive-scenarios");
+const { measureJunctions, measureApproaches } = require("./support/drive-scenarios");
 const MIN_TURNS = 8;
 
 test.describe("driving", () => {
@@ -200,6 +200,211 @@ test.describe("driving", () => {
       expect(x.vMin, `T-junction ${x.n}, ${x.turn}°: slowest km/h`).toBeGreaterThanOrEqual(Math.abs(x.turn) > 100 ? 45 : 50);
       expect(x.slow, `T-junction ${x.n}, ${x.turn}°: seconds below 60 km/h`).toBeLessThan(2);
     }
+  });
+
+  test("with driving assist and only W held, no junction takes the car below 70 km/h before a way out is chosen", async ({ game }) => {
+    const r = await game.eval(measureApproaches);
+    test.info().annotations.push({ type: "speed on reaching a junction with W held, km/h", description: JSON.stringify(r) });
+    expect(r.filter((x) => x.from === "country").length, "country roads that end at a junction").toBeGreaterThanOrEqual(6);
+    // it planned for the sharpest way out from far off: 43 km/h at three of them, 48 to 61 at the rest
+    // (Jo Yee's video, 29 Dec 2026)
+    for (const x of r) expect(x.kmh, `junction ${x.n} from the ${x.from} road, ways out at ${x.turns.join("° and ")}°`).toBeGreaterThanOrEqual(x.n === 7 ? 60 : 70);
+    // (junction 7's own road bends 47° in its last 15 m, so the car does slow there: 66 km/h, was 48)
+  });
+
+  test("with driving assist, country roads into the coast road at 90 and 120 km/h: every way out can be taken", async ({ game }) => {
+    test.setTimeout(300_000);
+    for (const v of [90, 120]) {
+      const r = await game.page.evaluate(`(${measureJunctions})(__T, ${v})`);
+      test.info().annotations.push({ type: `country junction turns from ${v} km/h`, description: JSON.stringify(r) });
+      expect(r.length).toBeGreaterThanOrEqual(4);
+      for (const x of r) expect(x.made, `junction ${x.n}, ${x.turn}°, from ${v} km/h`).toBe(true);
+    }
+  });
+
+  test("on a GPS route the assist slows in time for a turn that doubles back", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T, P = T.P, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), out = [];
+      for (const t of T.TRAFFIC) { t.e = null; t.lost = false; t.c.G.visible = false; t.wx = t.wz = 1e6; }
+      T.save.assist = true;
+      T.save.auto = false;
+      T.attachCar("gtr");
+      // junction 7: the country road meets the coast road and the route turns back at 137°
+      const n = T.NODES[7], a = n.adj.find((x) => x.e.type === "country"), e = a.e, toB = n === e.b, d = toB ? 1 : -1;
+      const at = (x) => T.edgePos(e, toB ? e.len - x : x), q = at(200), q0 = at(12), h0 = Math.atan2(q0.dx * d, q0.dz * d);
+      const ex = n.adj.filter((b) => b !== a).map((b) => {
+        const p = T.edgePos(b.e, b.end === "a" ? 12 : b.e.len - 12);
+        return { b, e: b.e, turn: ang(Math.atan2(p.x - n.x, p.z - n.z) - h0) };
+      }).sort((x, y) => Math.abs(y.turn) - Math.abs(x.turn))[0];
+      const hx = h0 + ex.turn, lane = T.RT[e.type].lanes[0] * (T.save.side === "R" ? 1 : -1);
+      const g = Math.min(120, ex.e.len * 0.6), to = T.edgePos(ex.e, ex.b.end === "a" ? g : ex.e.len - g);
+      for (const early of [1.1, 1, 0.9, 0.8]) { // when the driver starts to steer
+        P.x = q.x - q.dz * d * lane;
+        P.z = q.z + q.dx * d * lane;
+        P.h = Math.atan2(q.dx * d, q.dz * d);
+        P.vx = q.dx * d * 29;
+        P.vz = q.dz * d * 29;
+        P.vy = P.r = P.steer = P.steerS = P.brkT = P.holdT = P.holdDir = 0;
+        P.thr = 1;
+        P.laneT = P.turnRoom = P.turnJ = null;
+        for (const k in T.keys) T.keys[k] = false;
+        T.gps.t = { x: to.x, z: to.z };
+        T.gps.route = T.routeBetween(P.x, P.z, to.x, to.z);
+        let key = null, done = false, made = false;
+        for (let i = 0; i < 720 && !made; i++) {
+          const v = Math.hypot(P.vx, P.vz), away = Math.hypot(P.x - n.x, P.z - n.z);
+          const fwd = (n.x - P.x) * Math.sin(h0) + (n.z - P.z) * Math.cos(h0);
+          if (!key && !done && away < 90 && fwd < early * (5 + 0.7 * v) * Math.tan(Math.abs(ex.turn) / 2))
+            key = Math.sin(hx) * -Math.cos(P.h) + Math.cos(hx) * Math.sin(P.h) > 0 ? "d" : "a";
+          if (key && Math.abs(ang(P.h - hx)) < 0.2) { T.keys[key] = false; key = null; done = true; }
+          T.keys.w = true;
+          if (key) T.keys[key] = true;
+          T.driveUpdate(1 / 60);
+          const nr = T.nearestRoad(P.x, P.z, 12);
+          made = done && !!nr && nr.e === ex.e && nr.d < nr.e.half && Math.hypot(P.x - n.x, P.z - n.z) > 30;
+        }
+        out.push({ early, turn: Math.round(ex.turn * 57.3), made });
+      }
+      for (const k in T.keys) T.keys[k] = false;
+      T.clearGPS();
+      return out;
+    });
+    for (const x of r) expect(x.made, `${x.turn}° turn, steering at ${x.early} of the usual distance`).toBe(true);
+  });
+
+  for (const traffic of [false, true]) {
+    test(`steering responds within 250 ms before a T-junction ${traffic ? "and clears a stopped car" : "on an empty road"}`, async ({ game }) => {
+      const result = await game.eval((traffic) => {
+        const T = __T, P = T.P, n = T.NODES[1];
+        const e = n.adj.find(a => a.e.type === "country").e;
+        const d = e.b === n ? 1 : -1, q = T.edgePos(e, d > 0 ? e.len - 45 : 45);
+        const x = q.dx * d, z = q.dz * d, lane = T.RT[e.type].lanes[0];
+        T.attachCar("gtr");
+        T.save.assist = true;
+        T.save.auto = false;
+        T.save.side = "R";
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.lost = false;
+          t.wx = t.wz = 1e6;
+        }
+        const h = Math.atan2(x, z);
+        Object.assign(P, { x: q.x - z * lane, z: q.z + x * lane, h, vx: 25 * x, vz: 25 * z,
+          r: 0, steer: 0, steerS: 0, thr: 1, laneT: null, damage: 0 });
+        // Keep the NPC stationary while using its normal collision box.
+        const car = T.TRAFFIC[0], cx = P.x + 23 * x, cz = P.z + 23 * z;
+        if (traffic) Object.assign(car, { wx: cx, wz: cz, yaw: h, v: 0, hitT: 0 });
+        T.keys.a = T.keys.w = true;
+        for (let i = 0; i < 15; i++) T.driveUpdate(1 / 60);
+        const response = Math.sin(P.h - h);
+        const ahead = () => (cx - P.x) * x + (cz - P.z) * z;
+        for (let i = 0; traffic && i < 120 && ahead() > -5; i++) {
+          if ((P.x - cx) * z - (P.z - cz) * x > 3) T.keys.a = false;
+          T.driveUpdate(1 / 60);
+        }
+        T.keys.a = T.keys.w = false;
+        return { response, ahead: ahead(), damage: P.damage, moved: car.v };
+      }, traffic);
+      expect(result.response).toBeGreaterThan(0.005);
+      if (traffic) {
+        expect(result.ahead).toBeLessThanOrEqual(-5);
+        expect(result.damage).toBe(0);
+        expect(result.moved).toBe(0);
+      }
+    });
+  }
+
+  for (const scenario of [
+    { id: 5, side: "R", angle: 48, distance: 5.5 },
+    { id: 7, side: "L", angle: 137, distance: 23.5 },
+  ]) {
+    test(`late turn at junction ${scenario.id} from ${scenario.distance} m on the ${scenario.side} side`, async ({ game }) => {
+      const result = await game.eval(({ id, side, angle, distance }) => {
+        const T = __T, P = T.P, n = T.NODES[id];
+        T.attachCar("gtr");
+        T.save.side = side;
+        T.save.assist = true;
+        T.save.auto = false;
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.lost = false;
+          t.wx = t.wz = 1e6;
+        }
+        // Find the approach by its exit angle, independent of the order of the roads.
+        for (const a of n.adj) {
+          const e = a.e, d = e.b === n ? 1 : -1;
+          const at = (s) => T.edgePos(e, d > 0 ? e.len - s : s);
+          const h = Math.atan2(at(12).dx * d, at(12).dz * d);
+          for (const b of n.adj) {
+            if (b === a) continue;
+            const exit = T.edgePos(b.e, b.end === "a" ? 12 : b.e.len - 12);
+            const target = Math.atan2(exit.x - n.x, exit.z - n.z);
+            const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+            if (Math.round(wrap(target - h) * 180 / Math.PI) !== angle) continue;
+            const q = at(Math.min(160, e.len - 6)), lane = T.RT[e.type].lanes[0] * (side === "R" ? 1 : -1);
+            const ux = q.dx * d, uz = q.dz * d;
+            Object.assign(P, {
+              x: q.x - uz * lane, z: q.z + ux * lane, h: Math.atan2(ux, uz),
+              vx: ux * 106 / 3.6, vz: uz * 106 / 3.6, vy: 0, thr: 1, r: 0,
+              steer: 0, steerS: 0, laneT: null, damage: 0, air: false,
+            });
+            let started = false, done = false, made = false;
+            T.keys.w = true;
+            for (let i = 0; i < 840 && !made; i++) {
+              const forward = (n.x - P.x) * Math.sin(h) + (n.z - P.z) * Math.cos(h);
+              if (forward < distance) started = true;
+              if (started && Math.abs(wrap(P.h - target)) < 0.2) done = true;
+              T.keys.a = started && !done;
+              T.driveUpdate(1 / 60);
+              const road = T.nearestRoad(P.x, P.z, 12);
+              made = done && road?.e === b.e && road.d < b.e.half && Math.hypot(P.x - n.x, P.z - n.z) > 30;
+            }
+            T.keys.w = T.keys.a = false;
+            return { made, damage: P.damage };
+          }
+        }
+        throw new Error("Missing exit at junction " + id);
+      }, scenario);
+      expect(result).toEqual({ made: true, damage: 0 });
+    });
+  }
+
+  test("a nudge to change lanes where the main road passes a side road doesn't slow the car", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T, P = T.P, out = [], S = T.save.side === "R" ? 1 : -1;
+      for (const t of T.TRAFFIC) { t.e = null; t.lost = false; t.c.G.visible = false; t.wx = t.wz = 1e6; }
+      T.save.assist = true;
+      T.save.auto = false;
+      T.attachCar("gtr");
+      for (const id of [2, 4, 6]) { // coast and highway junctions with the main road straight on
+        const n = T.NODES[id], a = n.adj.find((x) => x.e.type !== "country" && x.e.len > 200), e = a.e, toB = n === e.b, d = toB ? 1 : -1;
+        const lose = (nudge) => {
+          const q = T.edgePos(e, toB ? e.len - 60 : 60), lane = T.RT[e.type].lanes[0];
+          P.x = q.x - q.dz * d * lane * S;
+          P.z = q.z + q.dx * d * lane * S;
+          P.h = Math.atan2(q.dx * d, q.dz * d);
+          P.vx = q.dx * d * 25;
+          P.vz = q.dz * d * 25;
+          P.vy = P.r = P.steer = P.steerS = P.brkT = P.holdT = P.holdDir = 0;
+          P.thr = 1;
+          P.laneT = P.turnRoom = null;
+          for (const k in T.keys) T.keys[k] = false;
+          let low = 999;
+          for (let i = 0; i < 150; i++) {
+            T.keys.w = true;
+            T.keys.a = nudge && i >= 66 && i < 76; // 0.17 s, about 30 m before the junction
+            T.driveUpdate(1 / 60);
+            low = Math.min(low, Math.hypot(P.vx, P.vz) * 3.6);
+          }
+          T.keys.w = T.keys.a = false;
+          return Math.round(low);
+        };
+        out.push({ n: id, straight: lose(false), nudged: lose(true) });
+      }
+      return out;
+    });
+    test.info().annotations.push({ type: "slowest km/h past a side road", description: JSON.stringify(r) });
+    for (const x of r) expect(x.nudged, `junction ${x.n}`).toBeGreaterThanOrEqual(x.straight - 3);
   });
 
   test("holding only W through bends at speed, the assist keeps the GT-R in its lane, on either side of the road", async ({
