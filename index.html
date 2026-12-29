@@ -165,7 +165,7 @@ body.touch #lhint{display:none}
 #gpsTxt{font-size:11px;font-weight:700;letter-spacing:.12em;background:var(--panel);padding:3px 10px;border-radius:3px;white-space:nowrap}
 #gpsTxt:empty{display:none}
 #speedo{position:absolute;right:calc(14px + var(--sr));bottom:calc(10px + var(--sb))}
-/* the driving assist is holding the car back with GAS held: said across the foot of the speedometer, inside its box so
+/* the driving assist is holding the car back with GAS held: said across the foot of the speedometer, under its KM/H, so
    it never meets a message or a panel, and the GAS pad dims */
 #assistCue{position:absolute;right:calc(14px + var(--sr) + var(--speedo-w,220px)/2);bottom:calc(12px + var(--sb));transform:translateX(50%);white-space:nowrap;background:rgba(8,13,18,.92);border:1px solid var(--acc);border-radius:999px;color:var(--acc-hi);font-family:var(--f-num);font-weight:700;font-size:13px;line-height:16px;letter-spacing:.06em;padding:1px 8px;pointer-events:none}
 #bG.held{opacity:.55;border-color:var(--acc)}
@@ -288,8 +288,11 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
 
 body.touch #minWrap{bottom:auto;top:calc(150px + var(--st) + var(--tlx,0px));left:calc(14px + var(--sl))}
 body.touch #speedo{bottom:auto;top:calc(60px + var(--st))}
-/* as wide as the dial, whatever the font: it wraps up over the dial's foot rather than run off the screen */
-body.touch #assistCue{bottom:auto;top:calc(60px + var(--st) + var(--speedo-w,128px));right:calc(14px + var(--sr));width:var(--speedo-w,128px);box-sizing:border-box;padding:1px 3px;transform:translateY(-100%);white-space:normal;text-align:center;font-size:12px}
+/* on the small dial it starts right under KM/H, which ends .855 of the way down (drawSpeedo), and is one line. As wide as
+   the dial, whatever the font: a wider one wraps down off the dial's foot rather than run off the screen */
+body.touch #assistCue{bottom:auto;top:calc(60px + var(--st) + var(--speedo-w,128px)*.865);right:calc(14px + var(--sr));width:var(--speedo-w,128px);box-sizing:border-box;padding:0 2px;transform:none;white-space:normal;text-align:center;font-size:11px;line-height:11.5px;letter-spacing:.02em}
+/* a narrow window on a computer has the small dial too (layoutHUD), at the bottom of the screen */
+@media (max-width:699.98px){body:not(.touch) #assistCue{bottom:calc(10px + var(--sb) + var(--speedo-w,128px)*.135);transform:translate(50%,100%);padding:0 8px;font-size:11px;line-height:11.5px;letter-spacing:.02em}}
 body.touch #toasts{top:calc(196px + var(--st))}
 /* short landscape phones: keep chips tall for touch without crowding speedo, and keep toasts off the centre road */
 @media (max-height:520px){body.touch #chips{top:calc(8px + var(--st))}body.touch #toasts{top:calc(58px + var(--st));right:calc(136px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(220px,32vw)}}
@@ -374,7 +377,7 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   body.touch #tl{max-width:calc(100vw - 34px - var(--sl) - var(--sr) - var(--speedo-w,128px))}
   #zone{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .loc .num{flex:none}
   body.touch #speedo{top:calc(56px + var(--st))}
-  body.touch #assistCue{top:calc(56px + var(--st) + var(--speedo-w,128px))}
+  body.touch #assistCue{top:calc(56px + var(--st) + var(--speedo-w,128px)*.865)}
   body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px));align-items:flex-start}
   #streak,#hud #tdPill{top:calc(318px + var(--st) + var(--tlx,0px))}
   /* the race panel (position, time, checkpoint) goes in a small column under the speedometer, so it no longer
