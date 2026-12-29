@@ -18,6 +18,7 @@
   "chromium/garage.spec.js": 79,
   "chromium/ghost.spec.js": 53,
   "chromium/graphics.spec.js": 41,
+  "chromium/ground-height.spec.js": 110,
   "chromium/input-handoffs.spec.js": 28,
   "chromium/lifecycle-regressions.spec.js": 30,
   "chromium/line-endings.spec.js": 1,
