@@ -220,7 +220,12 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
    it switched off, as it is the rest of the time, an iPad that had zoomed in couldn't be pinched back */
 html.zoomed,html.zoomed body,html.zoomed *{touch-action:manipulation!important}
 #iDiff{display:flex;gap:6px;margin-top:12px}#iDiff .mbtn{flex:1;margin:0}#iDiff .mbtn.on{background:#fff;color:#0b0c0e;border-color:#fff}
-/* How to play, over the garage once PLAY is pressed. Keyboard rows (.kb) on a computer, touch rows (.tc) on a phone */
+/* A hint naming keys is written twice, for the keyboard (.kb) and for a controller (.gp). body.padon (padHints) shows the
+   controller's */
+.gp,body.padon .kb{display:none}
+body.padon .gp{display:revert}
+/* How to play, over the garage once PLAY is pressed. Keyboard rows (.kb) on a computer, touch rows (.tc) on a phone, and
+   on both the controller's (.gp) while one is used */
 #howto{z-index:64;padding:max(12px,var(--st)) max(12px,var(--sr)) max(12px,var(--sb)) max(12px,var(--sl))}
 #howPanel{width:min(960px,100%);display:flex;flex-direction:column;overflow:hidden;padding:clamp(14px,2.2vw,26px);border-top:3px solid var(--acc)}
 #howPanel section h3,#howNew h3{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--acc-hi);text-transform:uppercase}
@@ -238,9 +243,12 @@ html.zoomed,html.zoomed body,html.zoomed *{touch-action:manipulation!important}
 #howGrid ul{margin:0;padding-left:16px;display:grid;gap:5px;color:#d3dae2}
 #howGrid #howNew ul{padding:0}
 #howGo{flex:none;margin-top:12px;align-self:flex-end;min-width:min(260px,100%);min-height:46px}
-#howto .tc,body.touch #howto .kb{display:none}
+#howto :is(.tc,.gp),body.touch #howto .kb{display:none}
 body.touch #howto .tc{display:revert}
 body.touch #howto dl div.tc{display:grid}
+body.padon #howto :is(.kb,.tc,dl div.tc){display:none}
+body.padon #howto .gp{display:revert}
+body.padon #howto dl div.gp{display:grid}
 @media(max-width:700px){#howGrid,#howNew ul{grid-template-columns:1fr}#howGo{align-self:stretch}}
 @media(max-height:500px){#howPanel{padding:10px 14px}#howPanel>h3{display:none}#howPanel h2{font-size:22px;margin:0 0 6px}#howGrid{gap:6px}#howGrid>section{padding:7px 10px}#howGo{margin-top:8px}}
 .card .acts{margin-top:18px}
@@ -350,6 +358,7 @@ body.touch #toasts{top:calc(196px + var(--st))}
 }
 body.touch #prompt{bottom:calc(150px + var(--sb))}
 body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
+body.touch.padon #prompt kbd.gp{display:revert}
 @media (max-width:980px){#evhud,#streak,#hud #tdPill{top:calc(60px + var(--st))}}
 @media (max-width:700px){
   .cname .md{font-size:24px} #gbar,#dBar{padding-top:50px;gap:12px}
@@ -653,7 +662,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button id="lstart" class="btn gold hide">PLAY AS GUEST</button>
   <button id="lcloud" class="btn gold hide">SAVE MY PROGRESS</button>
   <div id="lcl"></div>
-  <div id="lhint" class="hide">or press any key to play</div>
+  <div id="lhint" class="hide"><span class="kb">or press any key to play</span><span class="gp">or press A to play</span></div>
   <div id="lby">Made by joyeechuah · George Town, Penang, Malaysia</div>
 </div>
 
@@ -676,6 +685,12 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
       <div class="kb"><dt><kbd>C</kbd><kbd>B</kbd></dt><dd>Change camera, hold to look behind</dd></div>
       <div class="kb"><dt><kbd>R</kbd></dt><dd>Back onto the road</dd></div>
       <div class="kb"><dt><kbd>M</kbd><kbd>V</kbd><kbd>Esc</kbd></dt><dd>Map, photo, pause</dd></div>
+      <div class="gp"><dt><kbd>RT</kbd><kbd>LT</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
+      <div class="gp"><dt><kbd>Left stick</kbd></dt><dd>Steer</dd></div>
+      <div class="gp"><dt><kbd>A</kbd></dt><dd>Handbrake</dd></div>
+      <div class="gp"><dt><kbd>X</kbd></dt><dd>Accept a prompt on screen</dd></div>
+      <div class="gp"><dt><kbd>Y</kbd><kbd>LB</kbd></dt><dd>Change camera, hold to look behind</dd></div>
+      <div class="gp"><dt><kbd>View</kbd><kbd>Start</kbd></dt><dd>Map, pause (photo mode is in there)</dd></div>
       <div class="tc"><dt>&#9664; &#9654;</dt><dd>Steer</dd></div>
       <div class="tc"><dt>GAS</dt><dd>Hold to drive</dd></div>
       <div class="tc"><dt>BRAKE</dt><dd>Stop, let go, and it turns to REVERSE</dd></div>
@@ -685,7 +700,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     </dl></section>
     <section><h3>On the island</h3><ul>
       <li>Pick a car in the garage, then press DRIVE</li>
-      <li>Slow down at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span></li>
+      <li>Slow down at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="gp">press <kbd>X</kbd></span><span class="tc">tap the prompt</span></li>
       <li>Open the map and pick a marker for directions or fast travel</li>
       <li>Earn credits in races, at speed radars, by finding landmarks and from CONTRACTS in the pause menu</li>
       <li>Buy cars and take test drives at the Auto Gallery</li>
@@ -697,7 +712,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 </div></div>
 
 <div id="gui" class="hide">
-  <div id="gtitle"><div class="k">HOME · SANTA EULÀRIA HILLS · <span id="gcount"></span><span id="gcups"></span></div><div class="t">MY GARAGE</div><div id="ghint">Click a car to select it, click it again to drive</div></div>
+  <div id="gtitle"><div class="k">HOME · SANTA EULÀRIA HILLS · <span id="gcount"></span><span id="gcups"></span></div><div class="t">MY GARAGE</div><div id="ghint"><span class="kb">Click a car to select it, click it again to drive</span><span class="gp">D-pad to choose a car, A to drive it</span></div></div>
   <div id="gcr" class="pill">Credits<b class="num" id="gcrv">0</b></div>
   <button id="gMus" class="pill">MUSIC: ON</button>
   <button id="gCloud" class="pill">SAVE MY PROGRESS</button>
@@ -748,8 +763,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="minWrap"><canvas id="mini"></canvas><div id="gpsTxt"></div></div>
   <canvas id="speedo"></canvas>
   <div id="assistCue" class="hide">ASSIST: SLOWING</div>
-  <button id="prompt" class="hide"><kbd>E</kbd> <span id="promptTxt"></span></button>
-  <div id="keys"><kbd>W</kbd><kbd>S</kbd> gas / brake, reverse &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>M</kbd> map &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>B</kbd> hold to look behind &nbsp; <kbd>V</kbd> photo &nbsp; <kbd>R</kbd> back to road &nbsp; <kbd>Esc</kbd> pause</div>
+  <button id="prompt" class="hide"><kbd class="kb">E</kbd><kbd class="gp">X</kbd> <span id="promptTxt"></span></button>
+  <div id="keys"><span class="kb"><kbd>W</kbd><kbd>S</kbd> gas / brake, reverse &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>M</kbd> map &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>B</kbd> hold to look behind &nbsp; <kbd>V</kbd> photo &nbsp; <kbd>R</kbd> back to road &nbsp; <kbd>Esc</kbd> pause</span><span class="gp"><kbd>RT</kbd><kbd>LT</kbd> gas / brake, reverse &nbsp; <kbd>Left stick</kbd> steer &nbsp; <kbd>A</kbd> handbrake &nbsp; <kbd>View</kbd> map &nbsp; <kbd>Y</kbd> camera &nbsp; <kbd>LB</kbd> hold to look behind &nbsp; <kbd>Start</kbd> pause</span></div>
 </div>
 
 <div id="chips" class="hide">
@@ -822,7 +837,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <button class="mbtn" id="mapPass">ISLAND PASSPORT</button>
     <p>Drag to move. Scroll, pinch or use + and − to zoom. Click a marker to set the GPS or travel there, or click a road to drop a waypoint.</p>
   </div>
-  <button class="btn ghost" id="mapClose">CLOSE <kbd>M</kbd></button>
+  <button class="btn ghost" id="mapClose">CLOSE <kbd class="kb">M</kbd><kbd class="gp">B</kbd></button>
   <div id="mapZoom"><button class="btn ghost" id="mapIn" aria-label="Zoom in">+</button><button class="btn ghost" id="mapOut" aria-label="Zoom out">&minus;</button><button class="btn ghost" id="mapMe">ME</button></div>
   <div id="mapPop" class="hide"></div>
 </div>
@@ -918,8 +933,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="phPad"></div>
   <div id="phThirds" class="hide" aria-hidden="true"></div>
   <div id="phTop">
-    <div><div class="k">PHOTO MODE</div><div id="phHint">Drag or arrows orbit &middot; scroll/+&minus; distance &middot; [ ] lens &middot; Q/E roll &middot; F wheels &middot; G grid &middot; T traffic &middot; Enter capture, Esc closes.</div></div>
-    <button class="btn ghost" id="phExit">EXIT <kbd>V</kbd></button>
+    <div><div class="k">PHOTO MODE</div><div id="phHint"><span class="kb">Drag or arrows orbit &middot; scroll/+&minus; distance &middot; [ ] lens &middot; Q/E roll &middot; F wheels &middot; G grid &middot; T traffic &middot; Enter capture, Esc closes.</span><span class="gp">Left stick orbit &middot; triggers distance &middot; right stick lens and roll &middot; D-pad wheels and traffic &middot; Y grid &middot; LB/RB look &middot; X reset &middot; A&nbsp;capture, B&nbsp;closes.</span></div></div>
+    <button class="btn ghost" id="phExit">EXIT <kbd class="kb">V</kbd><kbd class="gp">B</kbd></button>
   </div>
   <div id="phLow">
     <div id="phBar">
@@ -949,7 +964,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="rpPad"></div>
   <div id="rpTop">
     <div><div class="k">INSTANT REPLAY</div><div id="rpMeta">HELICOPTER &middot; 1&times;</div></div>
-    <button class="btn ghost" id="rpExit">EXIT <kbd>Esc</kbd></button>
+    <button class="btn ghost" id="rpExit">EXIT <kbd class="kb">Esc</kbd><kbd class="gp">B</kbd></button>
   </div>
   <div id="rpLow">
     <div id="rpBar">
@@ -4204,6 +4219,8 @@ function clearInput(){for(const k in keys)keys[k]=false;for(const k in pad)pad[k
 let locked=false,autoHold=false;
 // a game controller (the first one connected, standard layout): left stick steers, right trigger is the gas, left
 // trigger the brake, A the handbrake; Start pauses, View/Back opens the map, Y changes camera, X is the prompt key
+// the on-screen hints name the controller's buttons from when one connects, and the keys again from the next key pressed
+const padHints=on=>document.body.classList.toggle("padon",on);
 const GP={on:false,index:null,steer:0,gas:0,brake:0,hb:false,rear:false,prev:[],menuA:false};
 // screens opened from the pause menu, and how each closes
 /** @type {[string, () => void][]} */
@@ -4233,13 +4250,14 @@ function padMenu(id,hit){
 }
 function pollPad(){
   let g=null;try{const l=navigator.getGamepads?navigator.getGamepads():[];for(const x of l)if(x&&x.connected){g=x;break}}catch(e){}
-  if(!g){if(GP.on)GP.prev=[];GP.on=false;GP.index=null;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=false;GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0);return}
+  if(!g){if(GP.on){GP.prev=[];padHints(false)}GP.on=false;GP.index=null;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=false;GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0);return}
   const ax=g.axes[0]||0,b=i=>g.buttons[i]||{pressed:false,value:0},v=i=>{const q=b(i);return typeof q.value==="number"&&q.value>0?q.value:q.pressed?1:0};
-  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.rear=b(4).pressed;
+  const fresh=!GP.on;GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.rear=b(4).pressed;
   // A pressed in a menu is that menu's until it's let go: resuming with it mustn't pull the handbrake
   GP.menuA=b(0).pressed&&(GP.menuA||state!=="DRIVE");GP.hb=b(0).pressed&&!GP.menuA;
   // buttons pressed since the last frame
   const now=g.buttons.map(q=>!!(q&&q.pressed)),was=g.index===GP.index?GP.prev:[],hit=i=>now[i]&&!was[i];GP.index=g.index;GP.prev=now;
+  if(fresh||Math.abs(ax)>.5||now.some((_,i)=>hit(i)))padHints(true);
   // the cloud save's screens sit over the garage or the pause menu: B closes them, and nothing behind them reacts
   // a stopped tab, or the cloud save's screens open: the garage view's stick stops too (it kept turning behind them)
   if(tabIdle||clOverlayOpen()){GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0)}
@@ -7117,7 +7135,7 @@ function exitSeq(dt){
     setState("DRIVE");hudOn(true);updateMoney();replayReset();
     $("keys").style.opacity=1;setTimeout(()=>$("keys").style.opacity=0,10000);
     for(const t of TRAFFIC)spawnTraffic(t,60,600,false);
-    toast("FREE RIDE",isTouch?"Ibiza is yours. Tap MAP to plan a route.":"Ibiza is yours. Press M for the map.");
+    toast("FREE RIDE",document.body.classList.contains("padon")?"Ibiza is yours. Press View for the map.":isTouch?"Ibiza is yours. Tap MAP to plan a route.":"Ibiza is yours. Press M for the map.");
     while(jobNotices.length){const[t,s]=jobNotices.shift();toast(t,s,"bad")}
     if(away)pauseOn();
   }
@@ -7413,7 +7431,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInput
 // doesn't change that; focus that arrives after a key (Tab), or before any input at all, is the keyboard's
 let lastPtrT=-1,lastKeyT=0,kbFocusEl=null;
 addEventListener("pointerdown",()=>{lastPtrT=performance.now();document.body.classList.remove("padnav")},true);
-addEventListener("keydown",()=>{lastKeyT=performance.now()},true);
+addEventListener("keydown",()=>{lastKeyT=performance.now();padHints(false)},true);
 document.addEventListener("focusin",e=>{kbFocusEl=lastKeyT>=lastPtrT?e.target:null},true);
 function kbFocusedButton(){const el=document.activeElement;return !!el&&el===kbFocusEl&&(el.tagName==="BUTTON"||el.tagName==="A")}
 addEventListener("keydown",e=>{

@@ -403,3 +403,102 @@ test("the first Start press after reconnecting a controller resumes the game", a
   });
   expect(states).toEqual(["PAUSE", "DRIVE"]);
 });
+
+// Each hint is written twice, for the keyboard (.kb) and for a controller (.gp); the page shows the one for whichever
+// was used last. innerText leaves out what isn't shown
+const hint = (page, id) => page.evaluate((id) => document.getElementById(id).innerText.replace(/\s+/g, " ").trim(), id);
+const pressA = async (page) => {
+  await page.evaluate(() => __press(0, 1));
+  await page.waitForFunction(() => __T.GP.prev[0]);
+  await page.evaluate(() => __press(0, 0));
+  await page.waitForFunction(() => !__T.GP.prev[0]);
+};
+
+test("hints show a controller's buttons once one connects, and the keys again when it goes", async ({ game, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(FAKE_PAD);
+  await page.addInitScript(() => { window.__pad.connected = false; });
+  await game.open({ autostart: false, realFonts: true });
+  await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
+  expect(await hint(page, "lhint")).toBe("or press any key to play");
+  await page.evaluate(() => { __pad.connected = true; });
+  await expect.poll(() => hint(page, "lhint")).toBe("or press A to play");
+
+  await pressA(page);
+  await expect(page.locator("#howto")).toBeVisible();
+  const how = await hint(page, "howGrid");
+  for (const s of ["RT", "LT", "Left stick", "LB", "View", "Start", "press X"]) expect(how).toContain(s);
+  for (const s of ["Space", "Esc", "arrow keys", "press E", "GAS", "tap the prompt"]) expect(how).not.toContain(s);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => { const g = document.getElementById("howGrid"); return g.scrollHeight - g.clientHeight; }), "nothing to scroll").toBeLessThanOrEqual(1);
+
+  await pressA(page);
+  await game.waitState("GARAGE");
+  expect(await hint(page, "ghint")).toMatch(/D-pad/i);
+  await game.driveOut();
+  const bar = await hint(page, "keys");
+  expect(bar).toBe("RTLT gas / brake, reverse Left stick steer A handbrake View map Y camera LB hold to look behind Start pause");
+  expect(await hint(page, "toasts")).toContain("Press View for the map");
+  // (shown and read in one go: away from a prompt, the game hides it again)
+  expect(await game.eval(() => { __T.show("prompt", true); return [...document.querySelectorAll("#prompt kbd")].filter((k) => k.getClientRects().length).map((k) => k.textContent); })).toEqual(["X"]);
+  await game.eval(() => __T.openMap());
+  await game.waitState("MAP");
+  expect(await hint(page, "mapClose")).toBe("CLOSE B");
+  await game.eval(() => __T.closeMap());
+  await game.waitState("DRIVE");
+  await game.eval(() => __T.photoEnter());
+  await game.waitState("PHOTO");
+  expect(await hint(page, "phExit")).toBe("EXIT B");
+  expect(await hint(page, "phHint")).toContain("A capture");
+  await game.eval(() => __T.photoExit());
+
+  await page.evaluate(() => { __pad.connected = false; });
+  await expect.poll(() => hint(page, "keys")).toMatch(/^W ?S gas/);
+});
+
+test("hints follow whichever was used last, a controller or the keyboard", async ({ game, page }) => {
+  await page.addInitScript(FAKE_PAD);
+  await game.open();
+  await game.driveOut();
+  const controller = () => hint(page, "keys").then((s) => s.startsWith("RT"));
+  await expect.poll(controller).toBe(true);
+  await page.keyboard.press("w");
+  expect(await controller(), "after a key").toBe(false);
+  await game.frames(5);
+  expect(await controller(), "a controller lying still doesn't take the hints back").toBe(false);
+  await page.evaluate(() => { __pad.axes[0] = 0.8; });
+  await expect.poll(controller, "after the stick").toBe(true);
+  await page.evaluate(() => { __pad.axes[0] = 0; });
+  await page.keyboard.press("w");
+  expect(await controller()).toBe(false);
+  await page.evaluate(() => __press(7, 1));
+  await expect.poll(controller, "after a trigger").toBe(true);
+});
+
+test.describe("hints on a phone with a controller", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  test("How to play and the prompt name the controller's buttons, and still fit", async ({ game, page }) => {
+    await page.addInitScript(FAKE_PAD);
+    await game.open({ autostart: false, realFonts: true });
+    await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
+    await pressA(page);
+    await expect(page.locator("#howto")).toBeVisible();
+    const how = await hint(page, "howGrid");
+    expect(how).toContain("RT");
+    expect(how).toContain("press X");
+    expect(how).not.toContain("tap the prompt");
+    expect(how).not.toContain("AUTO GAS");
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[390, 844], [844, 390], [568, 320], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const m = await page.evaluate(() => { const g = document.getElementById("howGrid"), b = document.getElementById("howGo").getBoundingClientRect(); return { sideways: g.scrollWidth - g.clientWidth, bottom: b.bottom, h: innerHeight }; });
+      expect.soft(m.sideways, `no sideways scrolling at ${width}x${height}`).toBeLessThanOrEqual(1);
+      expect.soft(m.bottom, `button on screen at ${width}x${height}`).toBeLessThanOrEqual(m.h);
+    }
+    await pressA(page);
+    await game.waitState("GARAGE");
+    await game.driveOut();
+    // (shown and read in one go: away from a prompt, the game hides it again)
+    expect(await game.eval(() => { __T.show("prompt", true); return [...document.querySelectorAll("#prompt kbd")].filter((k) => k.getClientRects().length).map((k) => k.textContent); })).toEqual(["X"]);
+  });
+});
