@@ -1,0 +1,38 @@
+White Isle Drive
+Copyright (c) 2026 joyeechuah. All rights reserved.
+
+This is not an open source licence. The source code is public so that it can be
+read, but no permission to reuse it is given, except as set out below.
+
+You are welcome to:
+
+- play the game at https://joyeechuah.github.io/white-isle-drive/
+- link to that address, or embed it in a frame on your own page, as long as
+  the game is credited to joyeechuah
+- view and fork this repository on GitHub, as GitHub's Terms of Service allow
+
+Please ask first, and wait for a yes, before you:
+
+- host a copy of the game, or of any version of it, anywhere else
+- upload it to a game site, app store or download site
+- publish a changed version of it, or use its code, artwork or music in
+  another project
+- sell it or charge for access to it
+
+To ask, open an issue: https://github.com/joyeechuah/white-isle-drive/issues
+
+If you list the game on a website, please link to the address above rather than
+hosting a copy. A copy misses later fixes, and cloud saves don't work on it.
+
+Work by others
+
+This notice covers only joyeechuah's own rights in the game. These parts belong
+to their authors and stay under their own licences:
+
+- three.js and its GLTFLoader (vendor/): MIT licence, see vendor/three.LICENSE
+- Barlow and Barlow Condensed fonts (fonts/): SIL Open Font License 1.1, see
+  fonts/OFL.txt
+
+Car makes and model names are trademarks of their respective owners.
+
+The game is provided as is, without warranty of any kind.
