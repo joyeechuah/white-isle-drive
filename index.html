@@ -288,7 +288,8 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
 
 body.touch #minWrap{bottom:auto;top:calc(150px + var(--st) + var(--tlx,0px));left:calc(14px + var(--sl))}
 body.touch #speedo{bottom:auto;top:calc(60px + var(--st))}
-body.touch #assistCue{bottom:auto;top:calc(40px + var(--st) + var(--speedo-w,128px));font-size:12px}
+/* as wide as the dial, whatever the font: it wraps up over the dial's foot rather than run off the screen */
+body.touch #assistCue{bottom:auto;top:calc(60px + var(--st) + var(--speedo-w,128px));right:calc(14px + var(--sr));width:var(--speedo-w,128px);box-sizing:border-box;padding:1px 3px;transform:translateY(-100%);white-space:normal;text-align:center;font-size:12px}
 body.touch #toasts{top:calc(196px + var(--st))}
 /* short landscape phones: keep chips tall for touch without crowding speedo, and keep toasts off the centre road */
 @media (max-height:520px){body.touch #chips{top:calc(8px + var(--st))}body.touch #toasts{top:calc(58px + var(--st));right:calc(136px + var(--sr));left:auto;transform:none;align-items:flex-end;width:min(220px,32vw)}}
@@ -322,6 +323,8 @@ body.touch #toasts{top:calc(196px + var(--st))}
 /* shorter still: with its address bar showing, a browser leaves a phone held sideways only 280 to 350 px. The pedals
    stand side by side, clear of the speedometer; the steering buttons and the minimap (layoutHUD) are a little smaller,
    and the GPS line sits beside the minimap */
+/* (the same for the pedals on a phone only 480 px long, where BRAKE sat on the foot of the speedometer) */
+@media (max-height:359px) and (min-width:440px) and (max-width:560px){#pads .ped{flex-direction:row-reverse}}
 @media (max-height:359px) and (min-width:561px){
   #pads{padding-bottom:calc(10px + var(--sb))}
   #pads .ped{flex-direction:row-reverse}
@@ -368,7 +371,7 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #chips .chip{flex:1;min-width:0;padding:4px 1px;min-height:44px;letter-spacing:.08em}
   #tl{top:calc(56px + var(--st))}
   body.touch #speedo{top:calc(56px + var(--st))}
-  body.touch #assistCue{top:calc(36px + var(--st) + var(--speedo-w,128px))}
+  body.touch #assistCue{top:calc(56px + var(--st) + var(--speedo-w,128px))}
   body.touch #minWrap{top:calc(164px + var(--st) + var(--tlx,0px));align-items:flex-start}
   #streak,#hud #tdPill{top:calc(318px + var(--st) + var(--tlx,0px))}
   /* the race panel (position, time, checkpoint) goes in a small column under the speedometer, so it no longer
@@ -4358,14 +4361,15 @@ const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rM
 // turn). Counted as the kink it was, a right-angle turn asked for about 22 km/h, and the car braked from 130 km/h to
 // a crawl 120 m before a T-junction with only the throttle held (found in Port Meridien, 24 Nov 2026; ported here in
 // Dec 2026, where turned in good time the car slowed to 43 km/h at every town T-junction)
-// jMinV: the slowest a junction is planned at
-function limitFromAngles(ang,sp,aC,jn,jMinV=0){
+// jMinV: the slowest a junction is planned at. sharp: the way out is known, and one that turns back sharper than a right
+// angle is planned at the speed of its own tighter arc
+function limitFromAngles(ang,sp,aC,jn,jMinV=0,sharp=false){
   let lim=1e9;
   for(let i=1;i<ang.length-1;i++){
     let k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4,vMin=0;
     if(jn&&jn.length)for(const j of jn)if(i>=j-1&&i<=j+2){
       const turn=Math.abs(wrapA(ang[Math.min(ang.length-1,j+3)]-ang[Math.max(0,j-2)]));
-      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);vMin=jMinV;break}
+      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);vMin=sharp?Math.min(jMinV,vCorner(1/sharpRadius(turn),aC)):jMinV;break}
     const vc=Math.max(vMin,vCorner(k,aC)),dd=i*8;
     lim=Math.min(lim,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,dd-sp*.35)));
   }
@@ -4373,12 +4377,14 @@ function limitFromAngles(ang,sp,aC,jn,jMinV=0){
 }
 // Include reaction travel and braking distance. The cap bounds each plan to 63 eight-metre samples.
 const lookAhead=sp=>Math.min(480,Math.max(24+sp*2.4,sp*.35+sp*sp/(2*HD.csPlan)));
+// the radius to turn through an angle at a junction: HD.jR for a right angle or less, tighter for a sharper turn
+const sharpRadius=turn=>Math.min(HD.jR,HD.jSharp*HD.jR/Math.tan(Math.min(turn,3)/2));
 // the radius to turn at out of road e at junction n, steering to side (1 = right): HD.jR for a right angle or less, tighter
 // for a way out that turns back sharper than that
 function turnRadius(e,n,side){
   const q=n===e.b?edgePos(e,e.len-12):edgePos(e,12),hx=n.x-q.x,hz=n.z-q.z;let turn=9;
   for(const a of n.adj)if(a.e!==e){const p=edgePos(a.e,a.end==="a"?12:a.e.len-12),x=p.x-n.x,z=p.z-n.z,t=Math.atan2(hx*z-hz*x,hx*x+hz*z)*side;if(t>.4)turn=Math.min(turn,t)}
-  return turn===9?HD.jR:Math.min(HD.jR,HD.jSharp*HD.jR/Math.tan(turn/2));
+  return turn===9?HD.jR:sharpRadius(turn);
 }
 function cornerLimit(nr,dir,sp,aC){
   // the fastest speed at which the car can still take the bends coming up,
@@ -4409,7 +4415,7 @@ function pathLimit(R,s0,sp,aC,jMinV){
   const look=lookAhead(sp),ang=[],jn=[];let last=null;
   for(let d=0;d<=look+16&&s0+d<=R.len;d+=8){const q=edgePos(R,s0+d);ang.push(Math.atan2(q.dx,q.dz));
     const n=junctionAt(q.x,q.z);if(n&&n!==last&&n.adj.length>2)jn.push(ang.length-1);last=n}
-  return limitFromAngles(ang,sp,aC,jn,jMinV);
+  return limitFromAngles(ang,sp,aC,jn,jMinV,true);
 }
 // the middle of the nearest lane, on either side of the road, for a position across it (0 = the centre line);
 // a position beyond the road's edge is left as it is

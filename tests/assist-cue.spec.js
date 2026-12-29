@@ -41,7 +41,7 @@ test.describe("driving assist sign", () => {
     await game.eval(() => { __T.keys.w = false; });
   });
 
-  for (const [name, width, height, touch] of [["desktop", 1366, 768, false], ["phone upright", 392, 731, true], ["small phone upright", 320, 568, true], ["phone sideways", 844, 390, true], ["phone sideways with the address bar", 740, 320, true]]) {
+  for (const [name, width, height, touch] of [["desktop", 1366, 768, false], ["phone upright", 392, 731, true], ["small phone upright", 320, 568, true], ["phone sideways", 844, 390, true], ["small phone sideways", 480, 320, true], ["phone sideways with the address bar", 740, 320, true]]) {
     test.describe(name, () => {
       test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
       test("the sign stays on the speedometer, clear of messages, the pads and the screen's edge", async ({ game, page }) => {
@@ -49,17 +49,21 @@ test.describe("driving assist sign", () => {
         await game.driveOut();
         await game.park();
         // measured in one go: the HUD's next frame puts the sign away again, since nothing is slowing the car
-        const r = await game.eval(() => {
-          __T.toast("A MESSAGE", "Two lines of text, as long as the game's own ones are");
-          __T.show("assistCue", true);
-          const box = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-          return { sign: box("#assistCue"), speedo: box("#speedo"), others: Object.fromEntries(["#toasts .toast", "#bG", "#bB", "#minWrap", "#tl"].map((s) => [s, box(s)])) };
-        });
-        const c = r.sign, sp = r.speedo;
-        expect(c.w, "the sign is on screen").toBeGreaterThan(60);
-        expect(c.x >= 0 && c.x + c.w <= width && c.y >= sp.y && c.y + c.h <= sp.y + sp.h, JSON.stringify(r)).toBe(true);
-        for (const [s, o] of Object.entries(r.others))
-          if (o.w) expect(c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h, `${s} overlaps the sign: ${JSON.stringify(r)}`).toBe(false);
+        // in the game's own font, and in a much wider one: the first time, the sign can show before its font has loaded
+        for (const font of ["", "monospace"]) {
+          const r = await game.eval((font) => {
+            Object.assign(document.getElementById("assistCue").style, font ? { fontFamily: font, letterSpacing: ".2em" } : {}); // about 150 px on one line
+            __T.toast("A MESSAGE", "Two lines of text, as long as the game's own ones are");
+            __T.show("assistCue", true);
+            const box = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+            return { sign: box("#assistCue"), speedo: box("#speedo"), others: Object.fromEntries(["#toasts .toast", "#bG", "#bB", "#minWrap", "#tl"].map((s) => [s, box(s)])) };
+          }, font);
+          const c = r.sign, sp = r.speedo;
+          expect(c.w, "the sign is on screen").toBeGreaterThan(60);
+          expect(c.x >= 0 && c.x + c.w <= width && c.y >= sp.y && c.y + c.h <= sp.y + sp.h, JSON.stringify(r)).toBe(true);
+          for (const [s, o] of Object.entries(r.others))
+            if (o.w) expect(c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h, `${s} overlaps the sign: ${JSON.stringify(r)}`).toBe(false);
+        }
       });
     });
   }

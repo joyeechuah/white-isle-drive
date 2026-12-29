@@ -222,6 +222,56 @@ test.describe("driving", () => {
     }
   });
 
+  test("on a GPS route the assist slows in time for a turn that doubles back", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T, P = T.P, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), out = [];
+      for (const t of T.TRAFFIC) { t.e = null; t.lost = false; t.c.G.visible = false; t.wx = t.wz = 1e6; }
+      T.save.assist = true;
+      T.save.auto = false;
+      T.attachCar("gtr");
+      // junction 7: the country road meets the coast road and the route turns back at 137°
+      const n = T.NODES[7], a = n.adj.find((x) => x.e.type === "country"), e = a.e, toB = n === e.b, d = toB ? 1 : -1;
+      const at = (x) => T.edgePos(e, toB ? e.len - x : x), q = at(200), q0 = at(12), h0 = Math.atan2(q0.dx * d, q0.dz * d);
+      const ex = n.adj.filter((b) => b !== a).map((b) => {
+        const p = T.edgePos(b.e, b.end === "a" ? 12 : b.e.len - 12);
+        return { b, e: b.e, turn: ang(Math.atan2(p.x - n.x, p.z - n.z) - h0) };
+      }).sort((x, y) => Math.abs(y.turn) - Math.abs(x.turn))[0];
+      const hx = h0 + ex.turn, lane = T.RT[e.type].lanes[0] * (T.save.side === "R" ? 1 : -1);
+      const g = Math.min(120, ex.e.len * 0.6), to = T.edgePos(ex.e, ex.b.end === "a" ? g : ex.e.len - g);
+      for (const early of [1.1, 1, 0.9, 0.8]) { // when the driver starts to steer
+        P.x = q.x - q.dz * d * lane;
+        P.z = q.z + q.dx * d * lane;
+        P.h = Math.atan2(q.dx * d, q.dz * d);
+        P.vx = q.dx * d * 29;
+        P.vz = q.dz * d * 29;
+        P.vy = P.r = P.steer = P.steerS = P.brkT = P.holdT = P.holdDir = 0;
+        P.thr = 1;
+        P.laneT = P.turnRoom = P.turnJ = null;
+        for (const k in T.keys) T.keys[k] = false;
+        T.gps.t = { x: to.x, z: to.z };
+        T.gps.route = T.routeBetween(P.x, P.z, to.x, to.z);
+        let key = null, done = false, made = false;
+        for (let i = 0; i < 720 && !made; i++) {
+          const v = Math.hypot(P.vx, P.vz), away = Math.hypot(P.x - n.x, P.z - n.z);
+          const fwd = (n.x - P.x) * Math.sin(h0) + (n.z - P.z) * Math.cos(h0);
+          if (!key && !done && away < 90 && fwd < early * (5 + 0.7 * v) * Math.tan(Math.abs(ex.turn) / 2))
+            key = Math.sin(hx) * -Math.cos(P.h) + Math.cos(hx) * Math.sin(P.h) > 0 ? "d" : "a";
+          if (key && Math.abs(ang(P.h - hx)) < 0.2) { T.keys[key] = false; key = null; done = true; }
+          T.keys.w = true;
+          if (key) T.keys[key] = true;
+          T.driveUpdate(1 / 60);
+          const nr = T.nearestRoad(P.x, P.z, 12);
+          made = done && !!nr && nr.e === ex.e && nr.d < nr.e.half && Math.hypot(P.x - n.x, P.z - n.z) > 30;
+        }
+        out.push({ early, turn: Math.round(ex.turn * 57.3), made });
+      }
+      for (const k in T.keys) T.keys[k] = false;
+      T.clearGPS();
+      return out;
+    });
+    for (const x of r) expect(x.made, `${x.turn}° turn, steering at ${x.early} of the usual distance`).toBe(true);
+  });
+
   test("a nudge to change lanes where the main road passes a side road doesn't slow the car", async ({ game }) => {
     const r = await game.eval(() => {
       const T = __T, P = T.P, out = [], S = T.save.side === "R" ? 1 : -1;
