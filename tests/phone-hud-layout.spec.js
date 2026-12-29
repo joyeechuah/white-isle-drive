@@ -2,6 +2,7 @@
 // clear of that column: it moves down as the column grows in portrait, and in landscape the pill sits beside the
 // money so the column keeps its height. A phone video showed the minimap over the place and the clock after a crash.
 const { test, expect } = require("./support/game");
+const { watchDial } = require("./support/dial");
 
 const overlap = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
 
@@ -42,10 +43,17 @@ const PARTS = (o = {}) => {
   for (const id of ["chMap", "chCam", "chRear", "chPhoto", "chPause", "damageHud", "speedo", "mini", "gpsTxt", "evhud", "jobhud", "streak", "tdPill", "wrong", "prompt", "bL", "bR", "bH", "bG", "bB"]) add(id, $(id));
   for (const c of ["money", "lvl", "loc"]) add(c, document.querySelector("#tl ." + c));
   add("message", document.querySelector("#toasts .toast"));
+  // the driving assist's sign can come up at any time. It hangs on the dial's foot, so it's checked against the dial's text
+  $("assistCue").classList.remove("hide");
+  add("sign", $("assistCue"));
+  $("assistCue").classList.add("hide");
+  for (const [n, b] of Object.entries(window["__dial"]())) M[n] = new DOMRect(b.x, b.y, b.w, b.h);
+  const ON = { sign: ["speedo"], speed: ["speedo"], unit: ["speedo"] };
   const bad = [], k = Object.keys(M);
   for (const n of k) if (M[n].left < -1 || M[n].top < -1 || M[n].right > innerWidth + 1 || M[n].bottom > innerHeight + 1) bad.push(n + " off screen");
   for (let i = 0; i < k.length; i++)
     for (let j = i + 1; j < k.length; j++) {
+      if (ON[k[j]]?.includes(k[i])) continue;
       const a = M[k[i]], b = M[k[j]], w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       if (w > 2 && h > 2) bad.push(`${k[i]}/${k[j]} ${Math.round(w)}x${Math.round(h)}`);
     }
@@ -58,6 +66,7 @@ async function everySituation(game, page, sizes) {
   const found = [], seen = new Set();
   await game.open({ realFonts: true });
   await game.driveOut();
+  await game.eval(watchDial);
   await game.eval(() => { const T = __T; T.save.cr = 987654; T.save.xp = 3000 * 14 * 14; T.earn(0); while (T.camMode !== 3) T.cycleCam(); });
   const longest = await game.eval(() => {
     const n = __T.JOBS.flatMap((J) => J.stops.map((s, i) => [J.type === "tour" ? `Stop ${i + 1} of ${J.stops.length}: ${s.name}` : (i ? "Deliver it to " : "Pick up the parcel in ") + s.name, "Slow down to stop at " + s.name])).flat();
@@ -106,14 +115,14 @@ for (const [name, sizes] of [
     test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, isMobile: true, hasTouch: true });
     test(`phone ${name}: no part of the HUD covers another, whatever is on`, async ({ game, page }) => {
       const r = await everySituation(game, page, sizes);
-      for (const part of ["damageHud", "gpsTxt", "evhud", "jobhud", "streak", "tdPill", "message", "wrong", "prompt", "bB"]) expect(r.seen, "the check has looked at every part").toContain(part);
+      for (const part of ["damageHud", "gpsTxt", "evhud", "jobhud", "streak", "tdPill", "message", "wrong", "prompt", "bB", "sign", "speed", "unit"]) expect(r.seen, "the check has looked at every part").toContain(part);
       expect(r.found, r.found.length + " overlaps").toEqual([]);
     });
   });
 
 test("a small window on a computer: no part of the HUD covers another, whatever is on", async ({ game, page }) => {
   const r = await everySituation(game, page, [[600, 700], [700, 600], [860, 600], [1000, 640], [1280, 625]]);
-  for (const part of ["damageHud", "gpsTxt", "evhud", "jobhud", "streak", "tdPill", "message", "wrong", "prompt"]) expect(r.seen, "the check has looked at every part").toContain(part);
+  for (const part of ["damageHud", "gpsTxt", "evhud", "jobhud", "streak", "tdPill", "message", "wrong", "prompt", "sign", "speed", "unit"]) expect(r.seen, "the check has looked at every part").toContain(part);
   expect(r.found, r.found.length + " overlaps").toEqual([]);
 });
 
