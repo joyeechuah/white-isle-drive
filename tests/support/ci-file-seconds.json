@@ -14,6 +14,7 @@
   "chromium/drive-side.spec.js": 44,
   "chromium/driving.spec.js": 164,
   "chromium/environment-graphics.spec.js": 10,
+  "chromium/finish-text.spec.js": 45,
   "chromium/garage-showroom.spec.js": 16,
   "chromium/garage.spec.js": 79,
   "chromium/gears.spec.js": 60,

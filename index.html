@@ -154,6 +154,8 @@ body.touch #lhint{display:none}
 #evGap.ahead{color:#7be08f}#evGap.behind{color:#ff8a7a}
 #wrong{position:absolute;top:max(30%,calc(116px + var(--st)));left:50%;transform:translateX(-50%);background:var(--bad);color:#fff;font-weight:800;letter-spacing:.4em;padding:10px 26px;font-size:14px}
 #count{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-family:var(--f-num);font-size:120px;font-weight:800;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+/* FINISH: the box fits the letters, so what stands clear of it is clear of the word */
+#count.fin{line-height:.8}
 #toasts{position:absolute;top:calc(64px + var(--st));right:calc(14px + var(--sr));display:flex;flex-direction:column;gap:6px;align-items:flex-end;width:min(300px,70vw)}
 .toast{background:var(--panel2);border-left:3px solid #fff;padding:8px 14px;font-size:12px;transition:opacity .35s,transform .35s;max-width:100%}
 .toast b{display:block;font-size:12px;letter-spacing:.18em}
@@ -404,6 +406,9 @@ body.touch.padon #prompt kbd.gp{display:revert}
   /* in a race the panel is there, so messages come up below it, and WRONG WAY below them */
   #hud:has(>#evhud:not(.hide)) #toasts{top:calc(318px + var(--st) + var(--tlx,0px))}
   #count{top:44%;font-size:96px}
+  /* on all but the tallest phones FINISH would run under the time panel: smaller there, and just below it */
+  #count.fin{top:max(44%,346px + var(--st));font-size:min(96px,20vw)}
+  body:not(.touch) #count.fin{top:max(44%,354px)}
   #wrong{top:max(48%,calc(380px + var(--st) + var(--tlx,0px)))}
   /* there's room for one message above WRONG WAY: an older one still showing makes way for the newest */
   body.touch #hud:has(>#wrong:not(.hide)) .toast~.toast{display:none}
@@ -5123,7 +5128,7 @@ function startEvent(E,cup){
   evDirs=routeDirs(R);clearOncoming();
   streakBank();snapCam();
 }
-function endEvent(){ev=null;evDirs=null;ghostHide();AIM.forEach(m=>m&&(m.G.visible=false));AIM.length=0;gates.forEach(g=>g.g.visible=false);$("evhud").classList.add("hide");$("wrong").classList.add("hide");$("count").classList.add("hide");locked=false}
+function endEvent(){ev=null;toastHold=false;evDirs=null;ghostHide();AIM.forEach(m=>m&&(m.G.visible=false));AIM.length=0;gates.forEach(g=>g.g.visible=false);$("evhud").classList.add("hide");$("wrong").classList.add("hide");$("count").classList.add("hide");locked=false}
 function updateEvent(dt){
   const R=ev.R,E=ev.E;
   ev.t+=dt;
@@ -5131,7 +5136,7 @@ function updateEvent(dt){
   if(ev.phase==="finish"){ev.fin.T+=dt;locked=true;if(Math.hypot(P.vx,P.vz)*3.6<5||ev.fin.T>4){showResult();return}}
   if(ev.phase==="count"){
     locked=true;P.vx*=.9;P.vz*=.9;
-    const c=Math.ceil(-ev.t);$("count").classList.remove("hide");$("count").textContent=c>0?c:"GO";
+    const c=Math.ceil(-ev.t);$("count").classList.remove("hide");$("count").classList.remove("fin");$("count").textContent=c>0?c:"GO";
     if(c!==ev.last){ev.last=c;beep(c>0?520:880)}
     if(ev.t>=0){ev.phase="run";locked=false;setTimeout(()=>$("count").classList.add("hide"),600)}
   }
@@ -5251,6 +5256,9 @@ function updateEvent(dt){
 }
 function finishEvent(tx){
   const E=ev.E,t=tx!==undefined?tx:ev.t;let title,rew=0,rows=[],pos=0,medal=0;
+  // FINISH has the screen to itself: what is showing goes, and what comes from here on (a new level, a cup won) waits
+  // until the results are closed
+  $("toasts").textContent="";toastHold=true;
   if(E.type==="race"){
     pos=1+ev.ai.filter(a=>a.fin&&a.fin<t).length;
     title=["1ST PLACE","2ND PLACE","3RD PLACE","4TH PLACE"][pos-1];rew=raceRewards(E,ev.diff)[pos-1]||0;
@@ -5270,7 +5278,7 @@ function finishEvent(tx){
   // the result shows once the car has stopped past the line (updateEvent): it used to show at once, with the car
   // frozen at race speed, which carried on the moment you pressed OK
   ev.phase="finish";ev.fin={t,pos,title,rows,T:0,next:cupRows&&cupRows.next};locked=true;
-  $("count").textContent="FINISH";$("count").classList.remove("hide");beep(990);
+  $("count").textContent="FINISH";$("count").classList.add("fin");$("count").classList.remove("hide");beep(990);
 }
 /** @type {any[]} */
 let resRivals=[];
@@ -5364,7 +5372,11 @@ function updateMoney(){
   $("crv").textContent=fmtCr(save.cr);$("gcrv").textContent=fmtCr(save.cr);$("dcr").textContent=fmtCr(save.cr);
   const l=lvlOf(save.xp),a=(l-1)**2*3000,b=l*l*3000;$("lvv").textContent=l;$("xpf").style.width=clamp((save.xp-a)/(b-a),0,1)*100+"%";
 }
+// messages that came while FINISH was showing, for when driving goes on (setState)
+/** @type {[string, string?, string?][]} */
+const TOAST_HELD=[];let toastHold=false;
 function toast(t,sub,kind){
+  if(toastHold){TOAST_HELD.push([t,sub,kind]);return}
   const box=$("toasts"),d=document.createElement("div");d.className="toast "+(kind||"");
   const b=document.createElement("b");b.textContent=t;d.appendChild(b);
   if(sub){const s=document.createElement("span");s.textContent=sub;d.appendChild(s)}
@@ -6808,7 +6820,7 @@ let headLight=null,fillLight=null,curId=save.cur,testDrive=null;
 const LAMP_LIGHTS=[0,1].map(()=>{const l=new THREE.PointLight(0xffc68a,0,26,1.3);scene.add(l);return l});
 const curCar=()=>carById(curId);
 function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
-function setState(s){if(s!=="PAUSE")hideRepair();state=s;carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
+function setState(s){if(s!=="PAUSE")hideRepair();state=s;if(s==="DRIVE")for(const m of TOAST_HELD.splice(0))toast(...m);carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
 function show(id,on){$(id).classList.toggle("hide",!on)}
 // How to play, between the start screen and the garage. then: what to open once the garage is reached (the cloud save's screen)
 let howOpen=false,howThen=/** @type {(() => void)|null|undefined} */(null);
