@@ -1513,14 +1513,31 @@ function meshH(x,z){
   const u=fx-ix,v=fz-iz,W=TERR.SEG+1,H=TERR.h,h00=H[iz*W+ix],h10=H[iz*W+ix+1],h01=H[(iz+1)*W+ix],h11=H[(iz+1)*W+ix+1];
   return u+v<=1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);
 }
+// The ground is drawn in triangles up to 15 m wide on a phone, and one that crosses a junction or a bend cut up through the
+// asphalt (up to 37 cm of grass on a highway, 6 cm at the junction by the house). Wherever the ground comes within 3 cm
+// of the asphalt, the corners of that triangle go down by as much as it takes. Done before anything is set on the ground,
+// so meshH and the drawn ground stay the same
+function sinkGround(){
+  const st=TERR.SZ/TERR.SEG,W=TERR.SEG+1,H=TERR.h;
+  const under=(x,z,top)=>{
+    const fx=(x+TERR.SZ/2)/st,fz=(z+TERR.SZ/2)/st,ix=Math.floor(fx),iz=Math.floor(fz),d=meshH(x,z)-top+.03;
+    if(d<=0||ix<0||iz<0||ix>=TERR.SEG||iz>=TERR.SEG)return;
+    const k=iz*W+ix;H[k+1]-=d;H[k+W]-=d;H[fx-ix+fz-iz<=1?k:k+W+1]-=d};
+  for(const n of NODES){const P=n.pad;if(!P)continue;
+    for(let x=n.x-n.padR;x<=n.x+n.padR;x++)for(let z=n.z-n.padR;z<=n.z+n.padR;z++){const a=padAt(x,z);if(a&&a.ex<=0)under(x,z,a.n.y+YO)}
+    P.forEach((p,i)=>{const q=P[(i+1)%P.length],m=Math.ceil(Math.hypot(q.x-p.x,q.z-p.z));for(let j=0;j<m;j++)under(lerp(p.x,q.x,j/m),lerp(p.z,q.z,j/m),n.y+YO)})}
+  for(const e of EDGES){const m=Math.ceil(e.half);
+    for(let s=0;s<=e.len;s+=2){const p=edgePos(e,s),top=edgeY(e,s)+YO;for(let j=-m;j<=m;j++){const o=e.half*j/m;under(p.x-p.dz*o,p.z+p.dx*o,top)}}}
+}
 function buildTerrain(){
   const SZ=2800,SEG=isTouch?190:256;
   const g=new THREE.PlaneGeometry(SZ,SZ,SEG,SEG);g.rotateX(-Math.PI/2);
   const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
   TERR.SZ=SZ;TERR.SEG=SEG;TERR.h=new Float32Array(p.count);
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=groundH(x,z);p.setY(i,h);TERR.h[i]=h}
+  for(let i=0;i<p.count;i++)TERR.h[i]=groundH(p.getX(i),p.getZ(i));
+  sinkGround();
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i),h=p.getY(i);
+    const x=p.getX(i),z=p.getZ(i),h=TERR.h[i];p.setY(i,h);
     const sl=Math.hypot(groundH(x+3,z)-groundH(x-3,z),groundH(x,z+3)-groundH(x,z-3))/6;
     terrainColor(x,z,h,sl,c);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;
   }
@@ -2034,7 +2051,6 @@ function buildPads(){
   }
 }
 function buildRoadMeshes(){
-  buildPads();
   const tex=asphaltTex(),roughTex=puddleRoughTex();
   const asph={};for(const t in RT)asph[t]=roadMat(tex,roughTex,-1,-2-RT[t].prio*2);
   const padM=roadMat(tex,roughTex,-2,-16);
@@ -8066,7 +8082,7 @@ function frame(ts){
 /* ================================================================ BOOT (built in steps so the loader can update) */
 /** @type {[string, () => void|Promise<void>][]} */
 const STEPS=[
-  ["Laying the roads",()=>{buildNetwork();buildRoadGrid();buildGroundGrid()}],
+  ["Laying the roads",()=>{buildNetwork();buildRoadGrid();buildGroundGrid();buildPads()}],
   ["Shaping the island",buildTerrain],
   ["Paving",buildRoadMeshes],
   ["Planting pines and palms",buildScenery],

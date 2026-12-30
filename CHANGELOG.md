@@ -18,7 +18,7 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
 - **Safari:** pressing APPLY straight after typing a number plate works the first time.
 - **Easier to read:** the start screen's messages and the replay's title have a dark backing, and on an upright phone the dealership shows the whole car, clear of its name.
-- **Also:** a map popup stays with its marker when the phone is turned or the map is zoomed; the map's key no longer covers the scale on a phone held sideways; replayed traffic no longer floats; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
+- **Also:** a map popup stays with its marker when the phone is turned or the map is zoomed; the map's key no longer covers the scale on a phone held sideways; replayed traffic no longer floats; no grass shows through the road at junctions on a phone; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
 
 ## 2026-12: weather, replay and cockpits
 
