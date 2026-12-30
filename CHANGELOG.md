@@ -10,6 +10,7 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **Phones:** no part of the display covers another any more, held upright or sideways, full screen or with the browser's address bar showing. Messages come up under a contract, race or streak panel, and the test-drive countdown is no longer hidden behind MAP. The repair screen shows all its buttons on a phone held sideways. Small windows on a computer had the same overlaps.
 - **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
 - **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
+- **Driving assist:** the car slows evenly for the end of a road. A short steering press near a junction no longer makes it brake hard, and turning in never brakes harder than the pedal does.
 - **Controller:** the D-pad and A work the pause menu and the screens opened from it.
 - **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free. Quitting a race gives the car its damage back too.
 - **Free-ride streak:** travelling from the map, opening the dealership, starting a race or going home pays the points you have built up, as starting a contract already did. The first three threw them away. Being put back on the road still loses them, and now says so.

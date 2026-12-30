@@ -1,8 +1,10 @@
 // Driving: the car responds to the controls, the sea puts you back on the road, travel and menus leave the car in
 // a sane state. Simulation steps run inside the page (game.steps), so results don't depend on the machine's speed.
 const { test, expect } = require("./support/game");
-const { measureJunctions, measureApproaches } = require("./support/drive-scenarios");
+const { measureJunctions, measureApproaches, measureJunctionBraking } = require("./support/drive-scenarios");
 const MIN_TURNS = 8;
+
+const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 
 test.describe("driving", () => {
   test.beforeEach(async ({ game }) => {
@@ -210,6 +212,41 @@ test.describe("driving", () => {
     // (Jo Yee's video, 29 Dec 2026)
     for (const x of r) expect(x.kmh, `junction ${x.n} from the ${x.from} road, ways out at ${x.turns.join("° and ")}°`).toBeGreaterThanOrEqual(x.n === 7 ? 60 : 70);
     // (junction 7's own road bends 47° in its last 15 m, so the car does slow there: 66 km/h, was 48)
+  });
+
+  // Where a road ends, a steering key near the junction made the assist brake at up to 19 m/s² at once, harder than the
+  // brake pedal held down (13), even for a 0.15 s press to stay in the lane; held, the car then crawled to the turn
+  // (playtest, 30 Dec 2026). It now brakes as hard as the distance left needs
+  test("with driving assist, a short steering press before the end of a road doesn't jolt the car", async ({ game }) => {
+    for (const press of [45, 25]) {
+      const r = await game.page.evaluate(`(${measureJunctionBraking})(__T, ${press})`);
+      test.info().annotations.push({ type: `0.15 s press ${press} m before, m/s²`, description: JSON.stringify(r) });
+      expect(r.length, "ways out tried").toBeGreaterThanOrEqual(20);
+      expect(median(r.map((x) => x.peak)), `hardest slowing after a press ${press} m before, m/s²`).toBeLessThan(8);
+      if (press === 45) for (const x of r) expect(x.peak, `junction ${x.n}, ${x.turn}°, m/s²`).toBeLessThan(9);
+    }
+  });
+
+  test("with driving assist, steering into a turn never slows the car harder than the brake pedal", async ({ game }) => {
+    test.setTimeout(300_000);
+    for (const press of [45, 25]) {
+      const r = await game.page.evaluate(`(${measureJunctionBraking})(__T, ${press}, true)`);
+      test.info().annotations.push({ type: `key held from ${press} m before, m/s²`, description: JSON.stringify(r) });
+      expect(r.length, "turns tried").toBeGreaterThanOrEqual(20);
+      // 13 m/s² and the car's own drag
+      for (const x of r) expect(x.peak, `junction ${x.n}, ${x.turn}°, held from ${press} m, m/s²`).toBeLessThan(15.2);
+      if (press < 45) continue;
+      expect(median(r.map((x) => x.peak)), "hardest slowing with the key held from 45 m, m/s²").toBeLessThan(10);
+      for (const x of r) expect(x.made, `junction ${x.n}, ${x.turn}°, held from ${press} m: turn made`).toBe(true);
+    }
+  });
+
+  test("with driving assist and only W held, the car slows gently for the end of a road", async ({ game }) => {
+    const r = await game.eval(measureJunctionBraking);
+    test.info().annotations.push({ type: "slowing for a junction with W held, m/s²", description: JSON.stringify(r) });
+    expect(r.length, "roads that end at a junction").toBeGreaterThanOrEqual(10);
+    // was 5.7: it planned to slow at 4 m/s², now 3 (a bend just before a junction still counts as a bend)
+    expect(median(r.map((x) => x.peak)), "hardest slowing, m/s²").toBeLessThan(5);
   });
 
   test("with driving assist, country roads into the coast road at 90 and 120 km/h: every way out can be taken", async ({ game }) => {

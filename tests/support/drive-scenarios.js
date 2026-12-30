@@ -152,4 +152,86 @@ function measureApproaches(T = globalThis.__T) {
   return out;
 }
 
-module.exports = { measureJunctions, measureApproaches };
+// With driving assist and W held, every road that ends at a junction, met at the speed the car reaches on it: how hard the
+// car slows (m/s², over a tenth of a second) and whether the turn is made. press: how far before the junction, in metres,
+// a steering key goes down (0 = never), for each way out. hold: until the car points down the new road, or only 0.15 s
+function measureJunctionBraking(T = globalThis.__T, press = 0, hold = false, car = "gtr") {
+  const P = T.P,
+    out = [],
+    ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  for (const t of T.TRAFFIC) {
+    t.e = null;
+    t.lost = false;
+    t.c.G.visible = false;
+    t.wx = t.wz = 1e6;
+  }
+  T.save.assist = true;
+  T.save.auto = false;
+  T.attachCar(car);
+  const S = T.save.side === "R" ? 1 : -1;
+  for (const n of T.NODES) {
+    if (n.adj.length < 3) continue;
+    for (const a of n.adj) {
+      const e = a.e,
+        toB = n === e.b,
+        dirS = toB ? 1 : -1,
+        at = (d) => T.edgePos(e, toB ? e.len - d : d);
+      if (e.type === "drive" || e.len < 90) continue;
+      const q = at(Math.min(e.len - 14, 450)),
+        q0 = at(14),
+        h0 = Math.atan2(q0.dx * dirS, q0.dz * dirS),
+        exits = n.adj.filter((b) => b !== a && b.e.type !== "drive").map((b) => {
+          const p = T.edgePos(b.e, b.end === "a" ? 12 : b.e.len - 12);
+          return { e: b.e, turn: ang(Math.atan2(p.x - n.x, p.z - n.z) - h0) };
+        });
+      // the road goes on across the junction: nothing to turn for
+      if (!exits.length || exits.some((x) => Math.abs(x.turn) < 0.7)) continue;
+      for (const ex of press ? exits : [{ e: null, turn: 0 }]) {
+        const ux = q.dx * dirS,
+          uz = q.dz * dirS,
+          lane = T.RT[e.type].lanes[0],
+          key = ex.turn < 0 ? "d" : "a",
+          v = [];
+        P.x = q.x - uz * lane * S;
+        P.z = q.z + ux * lane * S;
+        P.h = Math.atan2(ux, uz);
+        P.vx = (ux * 60) / 3.6;
+        P.vz = (uz * 60) / 3.6;
+        P.vy = P.r = P.steer = P.steerS = P.brkT = P.holdT = P.holdDir = P.damage = 0;
+        P.thr = 1;
+        P.laneT = P.turnRoom = P.turnJ = null;
+        P.air = false;
+        for (const k in T.keys) T.keys[k] = false;
+        let peak = 0,
+          since = -1,
+          turned = false,
+          near = 1e9,
+          made = false;
+        for (let i = 0; i < 2400; i++) {
+          const away = Math.hypot(P.x - n.x, P.z - n.z);
+          near = Math.min(near, away);
+          if (press && since < 0 && away < press) since = i;
+          if (since >= 0 && Math.abs(ang(P.h - h0 - ex.turn)) < 0.25) turned = true;
+          T.keys.w = true;
+          T.keys[key] = since >= 0 && !turned && (hold || i - since < 9);
+          T.driveUpdate(1 / 60);
+          v.push(P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h));
+          // a crash slows the car too, but that isn't the assist
+          if (P.damage) break;
+          if (i >= 6 && !turned && (press ? since >= 0 : away < 160)) peak = Math.max(peak, (v[i - 6] - v[i]) * 10);
+          if (hold) {
+            const nr = T.nearestRoad(P.x, P.z, 12);
+            made = turned && !!nr && nr.e === ex.e && away > 25;
+            if (made || (since >= 0 && i - since > 420)) break;
+          } else if (away > near + 12) break;
+        }
+        out.push({ n: T.NODES.indexOf(n), from: e.type, turn: Math.round((ex.turn * 180) / Math.PI), peak: +peak.toFixed(1), made });
+      }
+    }
+  }
+  for (const k in T.keys) T.keys[k] = false;
+  P.damage = 0;
+  return out;
+}
+
+module.exports = { measureJunctions, measureApproaches, measureJunctionBraking };
