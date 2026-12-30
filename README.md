@@ -71,6 +71,11 @@ The pause menu opens photo mode, Instant Replay, the Island Passport, the Contra
 - Responsive HUD for desktop and touch screens in landscape or portrait
 - Optional cloud save: play as a guest, or choose SAVE MY PROGRESS to sign in with Google and back up your credits, cars, customisations and achievements, then carry on from another device. A copy always stays in the browser for offline play, the game shows when it last backed up, and if this device and your account have different progress it asks which to keep (see [CLOUD_SETUP.md](CLOUD_SETUP.md))
 
+## Featured
+
+- **[MakaKami](https://makakami.com.my/app/white-isle-drive)**: one of five Malaysian-made products in its random daily selection, 31 December 2026
+- **[Game AI Buatan Malaysia, Ep. 02](https://www.threads.com/share/GmK7GSrge)** by @harmoneerplays: an AI-played video review of the time trials, replay and photo mode, December 2026
+
 ## How it works
 
 The playable game lives in `index.html`: HTML and CSS for the interface, vanilla JavaScript for simulation and game state, and [three.js](https://threejs.org/) r128 (MIT licence) for WebGL graphics. Terrain, roads, buildings, vegetation, vehicle models, many textures and sound effects are generated in code. Five soundtrack files in `audio/` load on demand. A slow initial load falls back to synthesized music after four seconds if no recording is playing. An HTTP download has two minutes to finish, including its response body. Failed HTTP downloads and decodes retry after 3, 9, 27 and then 30 seconds while the track is needed or preloading. A Content Security Policy restricts network connections and embedded resources.
