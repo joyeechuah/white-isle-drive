@@ -2,6 +2,99 @@
 // ones appear), take turns where roads meet, and never wait for good, even behind a parked car.
 const { test, expect } = require("./support/game");
 
+// Minutes of traffic round a parked car, in one go. Traffic is random, so two cars can meet in a way only one run in many
+// does: every random number comes from the seed and the run starts from the same state, so a failure can be run again.
+// Set TRAFFIC_SEED to the seed a failure prints to replay it.
+const simulate = ([seed, seconds]) => {
+  const T = __T,
+    P = T.P,
+    random = Math.random,
+    dur = new Map(),
+    stop = new Map(),
+    out = { seed, overlaps: 0, brushes: 0, longestOverlap: 0, longestStop: 0, where: [], stopped: null, end: "" };
+  let state = seed | 0;
+  Math.random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const car = (t) => ({
+    n: T.TRAFFIC.indexOf(t), road: T.EDGES.indexOf(t.e), type: t.e.type, len: +t.e.len.toFixed(1), s: +t.s.toFixed(1), dir: t.dir, lane: t.lane,
+    off: +t.offCur.toFixed(2), kph: +(t.v * 3.6).toFixed(1), passing: t.passT > 0, damage: Math.round(t.damage || 0), x: +t.wx.toFixed(1), z: +t.wz.toFixed(1),
+  });
+  const near = (x, z) => {
+    const n = T.NODES.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+    return { junction: n.id, away: +Math.hypot(n.x - x, n.z - z).toFixed(1), heldBy: n.res ? T.TRAFFIC.indexOf(n.res) : null, player: Math.round(Math.hypot(P.x - x, P.z - z)) };
+  };
+  const moveTo = (x, z) => {
+    P.x = x;
+    P.z = z;
+    T.resetToRoad(false);
+    P.vx = P.vz = P.thr = 0;
+  };
+  try {
+    // an empty island, nobody holding a junction, and the half-second timer for new cars just started
+    const spot = { x: P.x, z: P.z },
+      home = T.gW(0, -8);
+    for (const n of T.NODES) n.res = null;
+    for (const t of T.TRAFFIC) {
+      Object.assign(t, { e: null, lost: false, hitT: 0, damage: 0, damageT: 0 });
+      t.c.G.visible = false;
+      t.wx = t.wz = 1e6;
+    }
+    T.updateTraffic(1);
+    for (const t of T.TRAFFIC) t.lost = true;
+    // half a minute of it by the house, then the car is moved to its place: some of the cars are still about, as when
+    // you travel from the map
+    moveTo(home.x, home.z);
+    for (let i = 0; i < 1800; i++) T.driveUpdate(1 / 60);
+    moveTo(spot.x, spot.z);
+    for (let i = 0; i < seconds * 60; i++) {
+      T.driveUpdate(1 / 60);
+      for (const t of T.TRAFFIC) {
+        if (!t.e) continue;
+        const s = t.v < 0.5 ? (stop.get(t) || 0) + 1 / 60 : 0;
+        stop.set(t, s);
+        if (s > out.longestStop) {
+          out.longestStop = s;
+          if (s > 30) out.stopped = { at: Math.round(i / 60), car: car(t), ...near(t.wx, t.wz) };
+        }
+      }
+      if (i % 6) continue;
+      const L = T.TRAFFIC.filter((t) => t.e && t.c.G.visible),
+        now = new Set();
+      for (let a = 0; a < L.length; a++)
+        for (let b = a + 1; b < L.length; b++) {
+          // closer than 2.4 m between centres: the bodies (about 4.4 m by 1.9 m) are inside each other
+          if (Math.hypot(L[a].wx - L[b].wx, L[a].wz - L[b].wz) >= 2.4) continue;
+          const k = T.TRAFFIC.indexOf(L[a]) + "-" + T.TRAFFIC.indexOf(L[b]),
+            d = (dur.get(k) || 0) + 0.1;
+          now.add(k);
+          dur.set(k, d);
+          // half a second or more counts; two cars in opposite lanes brushing for a moment at a sharp corner
+          // (their lanes meet at an angle there) is only recorded
+          if (Math.abs(d - 0.5) < 1e-6) {
+            out.overlaps++;
+            if (out.where.length < 3) out.where.push({ at: +(i / 60).toFixed(1), cars: [car(L[a]), car(L[b])], ...near(L[a].wx, L[a].wz) });
+          }
+          out.longestOverlap = Math.max(out.longestOverlap, +d.toFixed(1));
+        }
+      for (const [k, d] of dur)
+        if (!now.has(k)) {
+          if (d < 0.5) out.brushes++;
+          dur.delete(k);
+        }
+    }
+    out.longestStop = Math.round(out.longestStop);
+    // where every car ended up, to compare two runs
+    out.end = T.TRAFFIC.map((t) => (t.e ? T.EDGES.indexOf(t.e) + ":" + t.s.toFixed(3) : "-")).join(" ");
+    return out;
+  } finally {
+    Math.random = random;
+  }
+};
+
 test.describe("traffic", () => {
   test("traffic cars never drive into each other, and none waits for good", async ({ game }) => {
     test.setTimeout(600_000);
@@ -9,48 +102,27 @@ test.describe("traffic", () => {
     await game.driveOut();
     // parked in a lane, so cars also queue behind the car and pull round it
     await game.park();
-    const r = await game.eval(() => {
-      const T = __T,
-        dur = new Map(),
-        stop = new Map(),
-        out = { overlaps: 0, brushes: 0, longestOverlap: 0, longestStop: 0 };
-      for (let i = 0; i < 21600; i++) {
-        T.driveUpdate(1 / 60);
-        for (const t of T.TRAFFIC) {
-          if (!t.e) continue;
-          const s = t.v < 0.5 ? (stop.get(t) || 0) + 1 / 60 : 0;
-          stop.set(t, s);
-          out.longestStop = Math.max(out.longestStop, s);
-        }
-        if (i % 6) continue;
-        const L = T.TRAFFIC.filter((t) => t.e && t.c.G.visible),
-          now = new Set();
-        for (let a = 0; a < L.length; a++)
-          for (let b = a + 1; b < L.length; b++) {
-            // closer than 2.4 m between centres: the bodies (about 4.4 m by 1.9 m) are inside each other
-            if (Math.hypot(L[a].wx - L[b].wx, L[a].wz - L[b].wz) >= 2.4) continue;
-            const k = T.TRAFFIC.indexOf(L[a]) + "-" + T.TRAFFIC.indexOf(L[b]),
-              d = (dur.get(k) || 0) + 0.1;
-            now.add(k);
-            dur.set(k, d);
-            // half a second or more counts; two cars in opposite lanes brushing for a moment at a sharp corner
-            // (their lanes meet at an angle there) is only recorded
-            if (Math.abs(d - 0.5) < 1e-6) out.overlaps++;
-            out.longestOverlap = Math.max(out.longestOverlap, +d.toFixed(1));
-          }
-        for (const [k, d] of dur)
-          if (!now.has(k)) {
-            if (d < 0.5) out.brushes++;
-            dur.delete(k);
-          }
-      }
-      out.longestStop = Math.round(out.longestStop);
-      return out;
-    });
+    const seed = Number(process.env.TRAFFIC_SEED) || Math.floor(Math.random() * 2 ** 31) + 1;
+    const { end, ...r } = await game.eval(simulate, [seed, 360]);
+    const how = `(TRAFFIC_SEED=${seed} replays it) ${JSON.stringify(r)}`;
     test.info().annotations.push({ type: "6 minutes of traffic", description: JSON.stringify(r) });
-    expect(r.overlaps, "times two traffic cars stayed inside each other for half a second or more").toBe(0);
+    expect(r.overlaps, `times two traffic cars stayed inside each other for half a second or more ${how}`).toBe(0);
     // turn-taking at junctions must not leave cars stuck, and the queue behind a parked car clears
-    expect(r.longestStop, "seconds the longest-stopped traffic car waited").toBeLessThan(60);
+    expect(r.longestStop, `seconds the longest-stopped traffic car waited ${how}`).toBeLessThan(60);
+  });
+
+  test("one seed always gives the same traffic, so a failure above can be replayed", async ({ game }) => {
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    const first = await game.eval(simulate, [7, 45]);
+    expect(first.end.split(" ").filter((t) => t !== "-").length, "cars on the road at the end").toBeGreaterThan(10);
+    // the game's own frames go on in between, with random numbers of their own
+    await game.frames(20);
+    await game.park();
+    expect(await game.eval(simulate, [7, 45])).toEqual(first);
+    await game.park();
+    expect((await game.eval(simulate, [8, 45])).end, "another seed gives other traffic").not.toBe(first.end);
   });
 
   test("in town, the streets around you don't fill up with cars; a car waits at a junction for you", async ({ game }) => {
