@@ -75,6 +75,7 @@ The pause menu opens photo mode, Instant Replay, the Island Passport, the Contra
 
 - **[MakaKami](https://makakami.com.my/app/white-isle-drive)**: one of five Malaysian-made products in its random daily selection, 31 December 2026
 - **[Game AI Buatan Malaysia, Ep. 02](https://www.threads.com/share/GmK7GSrge)** by @harmoneerplays: an AI-played video review of the time trials, replay and photo mode, December 2026
+- **Playground Arcade**: listed in its guides to [39 free browser games like GTA](https://playgroundarcade.com/news/5-free-browser-games-like-grand-theft-auto/) and [19 for mobile browsers](https://playgroundarcade.com/news/games-like-gta-for-mobile-browser/), for free-roam island driving, December 2026
 
 ## How it works
 
