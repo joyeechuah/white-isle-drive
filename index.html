@@ -685,10 +685,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <h3>WHITE ISLE DRIVE</h3><h2 id="howTitle">How to play</h2>
   <div id="howGrid" tabindex="0" role="group" aria-labelledby="howTitle">
     <section id="howNew"><h3>What's new</h3><ul>
+      <li><b>31 Dec</b>You can see the rain fall</li>
       <li><b>30 Dec</b>Driving assist slows gently for junctions</li>
       <li><b>25 Dec</b>Clearer phone screens, and a controller works the pause menu</li>
       <li><b>23 Dec</b>Cleaner paintwork, and real cockpits in every open car</li>
-      <li><b>11 Dec</b>Driving assist no longer brakes hard before bends</li>
     </ul></section>
     <section><h3>Driving</h3><dl>
       <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
@@ -1438,6 +1438,69 @@ function applyDayNight(){
   for(const m of TRAFFIC_MATS)m.emissiveIntensity=.35+lampFactor*1.1;
 }
 
+/* ---- falling rain: one mesh of thin quads in an 18 x 12 x 18 m box that goes with the camera, most of it in front.
+   The vertex shader does all the moving, so a frame costs one draw call and a few uniforms. Each drop is a streak along
+   its path as the camera sees it: straight down at a standstill, towards you at speed. Heard and seen from the same
+   amount of rain (see audioUpd) */
+const RAIN_BOX=new V3(18,12,18),RAIN_FALL=new V3(1.2,-9.5,.7),RAIN_MAX=2600;
+// drops drawn, by the graphics setting (AUTO, SHARP, SMOOTH); fewer on a phone
+const rainDrops=()=>Math.round([2000,RAIN_MAX,1000][save.gfx]*(isTouch?.7:1));
+const RAIN=(()=>{
+  const S=new Float32Array(RAIN_MAX*12),C=new Float32Array(RAIN_MAX*8),I=new Uint16Array(RAIN_MAX*6);
+  for(let i=0;i<RAIN_MAX;i++){const a=Math.random(),b=Math.random(),c=Math.random();
+    for(let k=0;k<4;k++){S.set([a,b,c],(i*4+k)*3);C.set([k&1?1:-1,k>1?1:-1],(i*4+k)*2)}
+    I.set([0,1,2,2,1,3].map(k=>i*4+k),i*6)}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(S,3));g.setAttribute("corner",new THREE.BufferAttribute(C,2));g.setIndex(new THREE.BufferAttribute(I,1));
+  // uMid: the middle of the box, from the camera. uShift: how far the drops have fallen, less where that is, within the box. uVel: a drop's speed past the camera.
+  // uNear: none closer than this (in the cockpit, so that it doesn't rain inside). uPx: a pixel's width a metre away
+  const U={uShift:{value:new V3()},uMid:{value:new V3()},uBox:{value:RAIN_BOX},uVel:{value:new V3(0,-9.5,0)},uNear:{value:.8},uPx:{value:.002},uCol:{value:new THREE.Color()},uA:{value:0}};
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,
+    vertexShader:`uniform vec3 uShift,uMid,uBox,uVel;uniform float uNear,uPx;attribute vec2 corner;varying float vA,vDark;
+      void main(){
+        // a third of the drops are dark: pale ones don't show against a pale sky
+        vDark=step(.66,fract(position.x*37.));
+        vec3 off=mod(position*uBox+uShift,uBox)-uBox*.5,at=off+uMid;
+        // what a fortieth of a second of its path covers, no longer than 1.1 m
+        vec3 path=uVel*.025;path*=min(1.,1.1/max(length(path),.001));
+        vec3 a=(viewMatrix*vec4(at-path*.5,0.)).xyz,b=(viewMatrix*vec4(at+path*.5,0.)).xyz,p=corner.y<0.?a:b;
+        float d=length(at),wide=max(.004,d*uPx*.65);
+        vec3 side=cross(b-a,p);side/=max(length(side),.0001);
+        vA=smoothstep(uNear,uNear+.8,d)*(1.-smoothstep(6.5,9.,length(off.xz)))*(corner.y<0.?.35:1.);
+        // too close, or partly behind the camera: not drawn
+        gl_Position=d<uNear||max(a.z,b.z)>-.25?vec4(2.,2.,2.,1.):projectionMatrix*vec4(p+side*corner.x*wide,1.);
+      }`,
+    fragmentShader:`uniform vec3 uCol;uniform float uA;varying float vA,vDark;
+      void main(){gl_FragColor=vec4(uCol*mix(1.,.3,vDark),uA*vA*mix(1.,.8,vDark));
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`}));
+  // its material is what is shown and hidden: three.js then sends the drops to the graphics card in the garage, not on the
+  // first frame of rain
+  m.frustumCulled=false;m.renderOrder=6;m.material.visible=false;m.userData.fx="rain";scene.add(m);
+  return{m,U,t:0,cam:new V3(),vel:new V3(),ok:false};
+})();
+const rainV=new V3();
+// dt: the scenery's own time, 0 while a photo or a paused replay holds the drops still in the air
+function updateRain(dt){
+  const w=smooth(.35,.85,WTH.w[2]),outside=state!=="GARAGE"&&state!=="DEALER"&&state!=="LOAD"&&state!=="EXIT"&&state!=="MAP",U=RAIN.U;
+  const on=RAIN.m.material.visible=outside&&w>.01;
+  if(!on){RAIN.ok=false;return}
+  const p=camera.position;RAIN.t+=dt;
+  // the camera's speed, from where it was a frame ago. A cut or a jump to another place isn't speed
+  if(dt>0){rainV.subVectors(p,RAIN.cam).divideScalar(dt);
+    if(!RAIN.ok||rainV.lengthSq()>150*150)RAIN.vel.set(0,0,0);else RAIN.vel.lerp(rainV,Math.min(1,dt*10))}
+  else if(state==="PHOTO")RAIN.vel.set(0,0,0);
+  RAIN.cam.copy(p);RAIN.ok=true;
+  // level with the view: looking down from the helicopter still has rain all round
+  const mid=camera.getWorldDirection(U.uMid.value);mid.y=0;mid.multiplyScalar(6.5);
+  for(const k of ["x","y","z"]){const b=RAIN_BOX[k],q=(RAIN_FALL[k]*RAIN.t-p[k]-mid[k]+b/2)%b;U.uShift.value[k]=q<0?q+b:q}
+  U.uVel.value.copy(RAIN_FALL).sub(RAIN.vel);
+  U.uNear.value=state==="DRIVE"&&camMode===3?1.7:.8;
+  U.uPx.value=2*Math.tan(camera.fov*Math.PI/360)/H;
+  U.uCol.value.copy(scene.fog.color).lerp(WTH_COL.fogCl,.75*(1-night*.75));
+  U.uA.value=.62*w;
+  RAIN.m.geometry.setDrawRange(0,rainDrops()*6);
+}
 /* ================================================================ TERRAIN
    Island shaped by a wobbly coast radius, hills from a few sine layers plus
    two peaks (Sa Talaia in the west, a smaller one in the south), flattened pads
@@ -8083,6 +8146,7 @@ function frame(ts){
   else if(state==="MAP")drawMap();
   else if(state==="REPLAY")replayFrame(dt);
   else if(state==="PHOTO")photoFrame(dt);
+  updateRain(wdt);
   syncRenderView();
   const ptR=perfStart();
   if(state!=="MAP")renderer.render(scene,camera);

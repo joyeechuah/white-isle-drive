@@ -8,6 +8,7 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **One-time prizes:** a cup or the full Island Passport is stored together with its prize, so a full browser storage can't leave it marked as paid without the credits.
 - **If the picture stops:** when a phone or graphics driver takes the graphics away, the game pauses, says so and carries on when they return. If that happens as the game starts, it says to reload instead of showing "Loading" for ever.
 - **Phones:** no part of the display covers another any more, held upright or sideways, full screen or with the browser's address bar showing. Messages come up under a contract, race or streak panel, and the test-drive countdown is no longer hidden behind MAP. The repair screen shows all its buttons on a phone held sideways. Small windows on a computer had the same overlaps.
+- **Rain you can see:** RAIN now has falling drops, which stream towards you as you speed up, stay out of the cabin and hold still in a photo.
 - **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
 - **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
 - **Driving assist:** the car slows evenly for the end of a road. A short steering press near a junction no longer makes it brake hard, and turning in never brakes harder than the pedal does.
