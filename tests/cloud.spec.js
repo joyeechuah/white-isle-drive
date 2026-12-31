@@ -622,14 +622,14 @@ test.describe("cloud save", () => {
     expect(r).toBe(true);
   });
 
-  test("a cloud backup without cockpitFov and a local save with cockpitFov 66 sync without a conflict prompt or restore", async ({ game, page }) => {
+  test("a cloud backup from before cockpitFov, fovSet and upright, and a local save with their defaults, sync without a conflict prompt or restore", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await page.addInitScript(() => { window.__cloudNoReload = true; });
     await game.open();
     await progress(game, 345678);
     // Existing account backup written before cockpitFov existed, with identical progress
-    await setCloud(game, `const sv=JSON.parse(JSON.stringify(__T.save));delete sv.ghost;delete sv.gen;delete sv.cockpitFov;s.docs.u1={save:JSON.stringify(sv),rev:3,at:Date.now()-60000};`);
-    expect(await game.eval(() => __T.save.cockpitFov)).toBe(66);
+    await setCloud(game, `const sv=JSON.parse(JSON.stringify(__T.save));delete sv.ghost;delete sv.gen;delete sv.cockpitFov;delete sv.fovSet;delete sv.upright;s.docs.u1={save:JSON.stringify(sv),rev:3,at:Date.now()-60000};`);
+    expect(await game.eval(() => __T.save.cockpitFov)).toBe(80);
     await signIn(page, game);
     await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
     await expect(page.locator("#cloudPick")).toBeHidden();

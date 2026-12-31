@@ -261,7 +261,7 @@ test.describe("cockpit camera", () => {
     expect(calls[3].calls).toBeLessThan(600);
   });
 
-  test("an old save without cockpitFov reproduces the exact 66° + min(12, v*0.14) FOV curve", async ({ game }) => {
+  test("an old save without cockpitFov gets the default 80°, plus min(12, v*0.14) with speed", async ({ game }) => {
     await game.open({ save: V1027.raw });
     await game.driveOut();
     await game.park();
@@ -284,31 +284,42 @@ test.describe("cockpit camera", () => {
           T.driveUpdate(1 / 60);
         }
         const vActual = Math.abs(T.P.vx * Math.sin(T.P.h) + T.P.vz * Math.cos(T.P.h));
-        curve.push({ v, vActual: +vActual.toFixed(4), fov: +T.camera.fov.toFixed(4), expected: +(66 + Math.min(12, vActual * 0.14)).toFixed(4) });
+        curve.push({ v, vActual: +vActual.toFixed(4), fov: +T.camera.fov.toFixed(4), expected: +(80 + Math.min(12, vActual * 0.14)).toFixed(4) });
       }
       return { cockpitFov: T.save.cockpitFov, curve };
     });
-    expect(res.cockpitFov).toBe(66);
+    expect(res.cockpitFov).toBe(80);
     for (const pt of res.curve) expect(pt.fov, `v=${pt.v} m/s`).toBeCloseTo(pt.expected, 2);
   });
 
-  test("invalid stored cockpitFov values fall back to 66", async ({ game }) => {
+  test("invalid stored cockpitFov values fall back to 80", async ({ game }) => {
     for (const bad of ["wide", 0, 50, -10, 999, null]) {
       await game.open({ save: { v: 3, cockpitFov: bad } });
-      expect(await game.eval(() => __T.save.cockpitFov), `cockpitFov=${JSON.stringify(bad)}`).toBe(66);
+      expect(await game.eval(() => __T.save.cockpitFov), `cockpitFov=${JSON.stringify(bad)}`).toBe(80);
     }
   });
 
-  test("COCKPIT FOV setting cycles presets in Pause, persists in save.cockpitFov, sanitizes bad values, and only affects mode 3", async ({ game, page }) => {
-    await game.open({ save: { v: 3, cockpitFov: 999 } });
+  test("a 66° saved while that was the default moves to 80° once; 66° picked since then, and any other angle, stays", async ({ game }) => {
+    for (const [save, want] of [
+      [{ v: 3, cockpitFov: 66 }, 80],
+      [{ v: 3, cockpitFov: 54 }, 54],
+      [{ v: 3, cockpitFov: 66, fovSet: true }, 66],
+    ]) {
+      await game.open({ save });
+      expect(await game.eval(() => [__T.save.cockpitFov, __T.save.fovSet]), JSON.stringify(save)).toEqual([want, true]);
+    }
+  });
+
+  test("COCKPIT FOV setting cycles presets in Pause, persists in save.cockpitFov, and only affects mode 3", async ({ game, page }) => {
+    await game.open({ save: { v: 3, cockpitFov: 66, fovSet: true } });
     expect(await game.eval(() => __T.save.cockpitFov)).toBe(66);
     await game.driveOut();
     await game.park();
 
-    // Open Pause and cycle COCKPIT FOV from 66° DEFAULT -> 72° WIDE -> 80° ULTRA-WIDE
+    // Open Pause and cycle COCKPIT FOV from 66° MEDIUM -> 72° WIDE -> 80° ULTRA-WIDE
     await game.key("Escape");
     await game.waitState("PAUSE");
-    await expect(page.locator("#pFov")).toHaveText("COCKPIT FOV: 66° DEFAULT");
+    await expect(page.locator("#pFov")).toHaveText("COCKPIT FOV: 66° MEDIUM");
     await page.locator("#pFov").click();
     await expect(page.locator("#pFov")).toHaveText("COCKPIT FOV: 72° WIDE");
     await page.locator("#pFov").click();

@@ -51,7 +51,8 @@ test("the keyboard: a held Enter doesn't skip How to play, a fresh Enter or Esca
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   test("How to play shows the touch controls and fits upright and sideways", async ({ game, page }) => {
-    await game.open({ autostart: false, realFonts: true });
+    // a player who stays upright: PLAY would turn the game sideways otherwise (tests/mobile.spec.js)
+    await game.open({ autostart: false, realFonts: true, save: { upright: true } });
     await page.locator("#lstart").tap({ timeout: 180_000 });
     await expect(page.locator("#howto")).toBeVisible();
     await expect(page.locator("#howto .tc").first()).toBeVisible();
