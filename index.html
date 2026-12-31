@@ -4571,7 +4571,7 @@ const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
    Arcade model: throttle/brake along the car, tyres bleed
    off sideways speed (less in a slide or off the asphalt), the yaw rate
    follows the steering angle but is capped by how much grip the tyres have. */
-const P={x:0,y:0,z:0,h:0,vx:0,vz:0,vy:0,r:0,slide:0,ty:0,air:false,airT:0,steer:0,pitch:0,roll:0,nr:null,onRoad:true,hit:0,hitT:0,water:false,steerBy:"key",touchT:0,touchDir:0};
+const P={x:0,y:0,z:0,h:0,vx:0,vz:0,vy:0,r:0,slide:0,ty:0,air:false,airT:0,steer:0,pitch:0,roll:0,nr:null,onRoad:true,hit:0,hitT:0,water:false,steerBy:"key",touchT:0,touchDir:0,knocked:false};
 let pc=null;        // current car instance
 let shake=0;
 const fwdOf=h=>({x:Math.sin(h),z:Math.cos(h)});
@@ -4963,7 +4963,7 @@ function collidePlayer(){
     if(Math.abs(e)<1.05){P.h+=e*Math.min(.45,.12+impact*.05);P.r*=.5}}
   if(touch)P.scrape=Math.max(P.scrape||0,Math.min(1,Math.hypot(P.vx,P.vz)/22));
   damageVehicle(P,impact);
-  if(impact>1.5)FR.knocked=true;
+  if(impact>1.5)P.knocked=true;
   if(impact>5.5){const now=performance.now()/1000;shake=Math.max(shake,Math.min(.6,(impact-4)/16));P.hitT=1.2;streakCrash();
     if(impact>8)P.flashT=Math.min(.7,impact/30);
     if(!(now-(P.lastThump||0)<.3)){P.lastThump=now;playThump(impact)}}
@@ -5175,7 +5175,7 @@ function updateTraffic(dt){
    after a near miss, or 3.2 s after the others,
    or when you leave free driving (map travel, the dealership, a race, a contract,
    going home). A crash loses it, and so does being put back on the road. */
-const FR={pts:0,mult:1,timer:0,label:"",flash:0,knocked:false};
+const FR={pts:0,mult:1,timer:0,label:"",flash:0};
 function streakAction(label,pts,discrete){
   if(ev||testDrive||job||state!=="DRIVE")return;
   FR.pts+=pts*FR.mult;FR.label=label;FR.flash=1;
@@ -5197,8 +5197,8 @@ function updateStreak(dt){
   const vF=speedF(),vS=P.vx*-Math.cos(P.h)+P.vz*Math.sin(P.h),ang=Math.abs(Math.atan2(vS,Math.abs(vF)))*57.3;
   // knocked sideways by a wall or another car isn't a drift: no points until the car has run straight again (a crash that lost
   // the streak started the next one with DRIFT 12)
-  if(FR.knocked&&P.hitT<=0&&ang<6)FR.knocked=false;
-  if(ang>12&&kph>40&&!P.air&&!FR.knocked)streakAction("DRIFT",ang*4*dt,false);
+  if(P.knocked&&P.hitT<=0&&ang<6)P.knocked=false;
+  if(ang>12&&kph>40&&!P.air&&!P.knocked)streakAction("DRIFT",ang*4*dt,false);
   if(FR.timer>0){FR.timer-=dt;if(FR.timer<=0)streakBank()}
   FR.flash=Math.max(0,FR.flash-dt*2);
 }
