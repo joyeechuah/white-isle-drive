@@ -16,6 +16,7 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **Controller:** the D-pad and A work the pause menu and the screens opened from it.
 - **Repairs:** a car swapped at the dealership keeps its damage until you go home, so swapping there and back no longer repairs it for free. Quitting a race gives the car its damage back too.
 - **Free-ride streak:** travelling from the map, opening the dealership, starting a race or going home pays the points you have built up, as starting a contract already did. The first three threw them away. Being put back on the road still loses them, and now says so.
+- **Speed in a slide:** the speedometer, speed radars, contract stops, prompts and the free-ride streak go by how fast the car is really moving. They took only the part along its nose, so a car sliding sideways at 100 km/h read as little as 0. A radar counts you once, a courier's time runs out on the same second at every frame rate, and the GPS never shows less than the distance still to go.
 - **Instant replay:** every control fits on very small screens, and the clock no longer shows an extra digit just before ten seconds.
 - **Championships:** opening a finished cup with AGAIN and cancelling, or quitting its first round, keeps the last score.
 - **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
