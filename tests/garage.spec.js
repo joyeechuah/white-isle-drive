@@ -76,7 +76,10 @@ test.describe("dealership", () => {
     const cur = await game.eval(() => __T.curId);
     const other = await game.eval(() => __T.save.owned.find((id) => id !== __T.curId));
     const { sell } = await pick(game, other);
+    const xp = await game.eval(() => __T.save.xp);
     await page.locator("#dSell").click();
+    // the money is not driver XP: a sale took a new driver to level 5
+    expect((await game.readSave()).xp).toBe(xp);
     expect(await game.eval((id) => ({ cr: __T.save.cr, has: __T.save.owned.includes(id) }), other)).toEqual({ cr: 100000 + sell, has: false });
     expect((await game.readSave()).owned).not.toContain(other);
     // a second press of the (now hidden) button pays nothing
