@@ -697,7 +697,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <h3>WHITE ISLE DRIVE</h3><h2 id="howTitle">How to play</h2>
   <div id="howGrid" tabindex="0" role="group" aria-labelledby="howTitle">
     <section id="howNew"><h3>What's new</h3><ul>
-      <li><b>31 Dec</b>Handbrake slides, and drifting with driving assist off</li>
+      <li><b>31 Dec</b>Handbrake drifts that keep their speed</li>
       <li><b>31 Dec</b>You can see the rain fall</li>
       <li><b>31 Dec</b>Phones: the game turns itself sideways</li>
       <li><b>30 Dec</b>Driving assist slows gently for junctions</li>
@@ -4552,16 +4552,20 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // needs, spread into the first part of the turn (csRoom) and never harder than the pedal (csLate was 18), and the brake
 // builds up (csRise) unless the turn needs all of it. With only GAS held it slows for a junction at jPlan, a little
 // earlier and more gently than for a bend (csPlan)
-// Slides (a player's report, 31 Dec 2026: too much tyre grip, no drifting, no fishtail out of a handbrake turn). The
-// handbrake cut the sideways grip to slGrip of normal and gave all of it back in the step it was let go, so a 35° slide
-// was over in 0.17 s; without it no car slid more than 5°. P.slide (0 to 1) is now how far the tyres have let go: 1
-// with the handbrake on, then back to 0 over slHold s while GAS and the steering are held, or slEnd s once they aren't.
-// With driving assist off, GAS and full steering held for slGasT s break the tyres loose too, as far as slGas; with it
-// on, only the handbrake does
+// Slides. P.slide (0 to 1) is how far the tyres have let go of the car sideways: at 1 they keep slGrip of their hold.
+// - A player's report, 31 Dec 2026: no drifting, no fishtail out of a handbrake turn. The handbrake gave all the grip back
+//   in the step it was let go. Now P.slide is 1 with the handbrake on and goes back over slHold s while GAS and the
+//   steering keep the slide going, slCatch s while the driver steers against it, or slEnd s otherwise.
+// - Jo Yee's videos, the same day: with driving assist off, GAS and full steering for .35 s slid the car too, out of
+//   ordinary bends (on the six event routes at up to 80 km/h, a simulated player on the buttons slid 44 times and left the
+//   road 94 times; 0 and 14 before). So only the handbrake starts a slide. Steering against one kept it going, hence
+//   slCatch. And it stopped the car (80 to 34 km/h in a second): what the tyres take off sideways now mostly goes into the
+//   way the car points (slKeep), the handbrake brakes less in a turn (slHb, 6 on a straight), and the slide stops growing
+//   near slMax rad (slMaxHb with the handbrake on).
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
   asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10,csLate:13,csRoom:.5,csRise:40,jPlan:3,jHold:.06,jRoll:20,jSharp:1.15,
-  slGrip:.16,slV:6,slHold:1.6,slEnd:.4,slGas:.75,slGasV:11,slGasT:.35,slGasUp:1.5};
+  slGrip:.2,slV:6,slHold:1,slCatch:.5,slEnd:.35,slKeep:.85,slHb:2.5,slMax:.6,slMaxHb:.8};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -4727,12 +4731,17 @@ function stepPlayer(dt){
   if(P.aBk>0){vF-=P.aBk*dt;P.aBrk=true}
   if(!onRoad){const d=((sand?3:HD.offDrag)+HD.offDragV*Math.abs(vF))*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
-  if(hb){const d=6*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
-  const gasSlide=!save.assist&&gas&&!brake&&onRoad&&sp0>HD.slGasV&&Math.abs(si)>.9&&P.holdT>HD.slGasT?HD.slGas:0,sl0=P.slide||0;
+  if(hb){const d=lerp(6,HD.slHb,sp0>HD.slV?Math.abs(P.steerS||0):0)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
+  // sa: the slip angle, how far the nose is ahead of the way the car is going (positive = to the right).
+  // into: the steering is still turning the car further that way. Turned the other way, it is catching the slide
+  let sa=Math.atan2(-vS,Math.max(vF,.1));
+  const into=si*sa>0||Math.abs(sa)<.03;
   if(hb&&sp0>HD.slV)P.slide=1;
-  else if(sl0<gasSlide)P.slide=Math.min(gasSlide,sl0+HD.slGasUp*dt);
-  else P.slide=Math.max(gasSlide,sl0-dt/(gas&&Math.abs(si)>.5&&sp0>HD.slV?HD.slHold:HD.slEnd));
-  if(!P.air)vS*=Math.exp(-(7+cd.grip*8)*surf*wetLat*Math.pow(HD.slGrip,P.slide)*dt);
+  else P.slide=Math.max(0,(P.slide||0)-dt/(gas&&into&&Math.abs(si)>.5&&sp0>HD.slV?HD.slHold:Math.abs(si)>.5&&!into?HD.slCatch:HD.slEnd));
+  const kS=(7+cd.grip*8)*surf*wetLat*Math.pow(HD.slGrip,P.slide),vS0=vS;
+  if(!P.air)vS*=Math.exp(-kS*dt);
+  // a slide keeps most of its speed: what the tyres take off sideways goes into the way the car points
+  if(P.slide>0&&vF>0)vF=Math.sqrt(vF*vF+HD.slKeep*P.slide*(vS0*vS0-vS*vS));
   // steering. Keys turn the wheel in quickly, a little more gently at speed,
   // and the turn rate is capped by the tyres' grip.
   // the steering input can be anywhere from -1 to 1 (a controller's stick, tilt); STEERING sensitivity scales how fast
@@ -4748,7 +4757,14 @@ function stepPlayer(dt){
   const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
   let rT=s*rCap*dirV*turnScale;
   // in a full slide the car turns up to twice as fast as the tyres' grip allows; it eases back as they take hold
-  if(sp>HD.slV)rT=lerp(rT,s*Math.min(rGeo,rLat*2)*dirV,P.slide);
+  if(sp>HD.slV&&P.slide>0){
+    rT=lerp(rT,s*Math.min(rGeo,rLat*2)*dirV,P.slide);
+    // sa: how far the nose is ahead of the way the car is going (positive = to the right). Near the limit the car turns only
+    // as fast as it changes direction, which holds the angle
+    sa=Math.atan2(-vS,vF);const sA=Math.abs(sa),lim=hb?HD.slMaxHb:HD.slMax;
+    if(rT*sa>0){const hold=kS*Math.sin(sA)*Math.cos(sA)*(1+HD.slKeep*Math.tan(sA)**2);
+      rT=lerp(rT,Math.sign(rT)*Math.min(Math.abs(rT),hold),smooth(lim-.25,lim,sA)*P.slide)}
+  }
   // steering assist: follows the road and holds your line. With no key pressed
   // it keeps the car at the spot across the road where you last let go of
   // A/D, steering back gently if it drifts. That line is the middle of the lane

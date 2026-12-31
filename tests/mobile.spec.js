@@ -282,6 +282,83 @@ test.describe("brake and reverse button", () => {
     expect((await game.toastLog()).filter((t) => t.startsWith("REVERSING"))).toHaveLength(1);
   });
 
+  // Jo Yee's video, 31 Dec 2026: on the buttons, with driving assist off, holding GAS and a steering button slid the car
+  test("GAS and a steering button held never slide the car; a thumb from GAS to the handbrake and back does, and steering back catches it", async ({ game, page }) => {
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    const at = await game.eval(() => {
+      const c = (id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      };
+      const T = __T;
+      for (const t of T.TRAFFIC) {
+        t.e = null;
+        t.c.G.visible = false;
+        t.wx = t.wz = 1e6;
+      }
+      T.save.assist = false;
+      return { L: c("bL"), R: c("bR"), G: c("bG"), H: c("bH") };
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts });
+    // steps the car with whatever the fingers are on, in one go, and gives the widest slip angle and the last (positive =
+    // nose to the right). From 70 km/h on the island's longest highway, or on from where the last call ended: the page's own
+    // frames go on while the fingers move
+    const drive = (n, on) =>
+      game.eval(([n, on]) => {
+        const T = __T,
+          P = T.P,
+          e = T.EDGES.filter((e) => e.type === "highway").sort((a, b) => b.len - a.len)[0],
+          q = T.edgePos(e, e.len / 2);
+        if (on) Object.assign(P, window.__car);
+        else {
+          P.x = q.x;
+          P.z = q.z;
+          T.resetToRoad(false);
+          P.h = Math.atan2(q.dx, q.dz);
+          P.vx = q.dx * 19.4;
+          P.vz = q.dz * 19.4;
+        }
+        let widest = 0,
+          a = 0;
+        for (let i = 0; i < n; i++) {
+          T.stepPlayer(1 / 60);
+          const f = P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h),
+            s = P.vz * Math.sin(P.h) - P.vx * Math.cos(P.h);
+          a = (Math.atan2(-s, Math.abs(f)) * 180) / Math.PI;
+          if (Math.abs(a) > Math.abs(widest)) widest = a;
+        }
+        window.__car = Object.fromEntries(Object.entries(P).filter(([, v]) => typeof v === "number"));
+        return { widest, a, pads: { ...T.pad }, kph: Math.hypot(P.vx, P.vz) * 3.6 };
+      }, [n, on]);
+    let down = false;
+    const held = async (...fingers) => {
+      if (down) await touch("touchEnd", []);
+      down = true;
+      for (let k = 1; k <= fingers.length; k++) await touch("touchStart", fingers.slice(0, k).map((f, id) => ({ id, ...f })));
+    };
+    await held(at.R, at.G);
+    const corner = await drive(75);
+    expect(corner.pads).toMatchObject({ R: true, G: true });
+    expect(Math.abs(corner.widest), "slip angle in an ordinary corner, degrees").toBeLessThan(6);
+    // the right thumb on the handbrake instead
+    await held(at.R, at.H);
+    const hand = await drive(30);
+    expect(hand.pads).toMatchObject({ R: true, H: true });
+    expect(hand.a, "slip angle after half a second of handbrake, degrees").toBeGreaterThan(20);
+    // back on GAS, and the left thumb on the other steering button
+    await held(at.L, at.G);
+    const caught = await drive(36, true);
+    expect(caught.pads).toMatchObject({ L: true, G: true });
+    expect(caught.pads.H || caught.pads.R || false).toBe(false);
+    expect(caught.a, "slip angle 0.6 s later, degrees").toBeLessThan(3);
+    expect(caught.a, "slip angle 0.6 s later, degrees").toBeGreaterThan(-9);
+    expect(caught.kph, "km/h kept").toBeGreaterThan(50);
+    await touch("touchEnd", []);
+  });
+
   test("a thumb rolled from BRAKE onto GAS without lifting switches to the throttle; with two fingers down the last one counts", async ({ game, page }) => {
     await game.open();
     await game.driveOut();
