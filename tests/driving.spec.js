@@ -624,6 +624,8 @@ test.describe("driving", () => {
           out.push((Math.abs(Math.atan2(s, Math.abs(f))) * 180) / Math.PI);
         }
         T.keys.w = T.keys.d = T.keys[" "] = false;
+        // read here: the page's own frames after this call go on, and the tyres take hold again in 0.4 s
+        window.__slideEnd = P.slide;
         return out;
       },
       { car, kph, assist, steer, hand, steps }
@@ -655,7 +657,7 @@ test.describe("driving", () => {
 
   test("a car put back on the road in the middle of a slide has its grip back", async ({ game }) => {
     await slide(game, { car: "golf", kph: 60, assist: false, steer: 30, hand: 30, steps: 30 });
-    expect(await game.eval(() => __T.P.slide)).toBeGreaterThan(0.9);
+    expect(await game.eval(() => window.__slideEnd)).toBe(1);
     await game.park();
     expect(await game.eval(() => __T.P.slide)).toBe(0);
   });
