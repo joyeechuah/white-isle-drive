@@ -565,38 +565,52 @@ test.describe("going landscape from an upright phone", () => {
     await expect(page.locator("#turnChip")).toBeHidden();
   });
 
-  test("tilt steering waits for the turning screen to settle, then takes its centre from how the phone is held", async ({ game, page }) => {
+  // PLAY turns the picture before the phone: half a second later, with the phone on its way round, that was taken for straight
+  // ahead, and level was full lock from then on
+  test("after the screen turns, tilt steering waits until the phone is held to match it, and level is straight ahead", async ({ game, page }) => {
     await phone(page, true);
     await game.open();
     await game.driveOut();
     await game.park();
     const tilt = (beta, gamma) => game.eval(([b, g]) => (window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: b, gamma: g })), __T.steerIn()), [beta, gamma]);
-    await game.eval(() => (__T.save.tilt = true));
-    await tilt(60, 0);
-    expect(await tilt(60, 20), "steering, upright").not.toBe(0);
-    await game.eval(() => {
-      Object.defineProperty(screen.orientation, "angle", { configurable: true, get: () => 90 });
-      screen.orientation.dispatchEvent(new Event("change"));
-    });
-    // halfway round, then held: neither steers, even if the game is resumed before the screen has settled
-    await tilt(40, -40);
-    await game.eval(() => {
-      __T.pauseOn();
-      __T.pauseOff();
-    });
-    expect(await tilt(40, -10)).toBe(0);
-    expect(await tilt(10, -60)).toBe(0);
-    await expect.poll(() => game.eval(() => __T.TILT.zero !== null)).toBe(true);
-    expect(await tilt(10, -60), "straight ahead").toBe(0);
-    expect(await tilt(25, -57), "turned to the right").toBeGreaterThan(0.3);
-    // just past the dead zone the steering starts from nothing: it used to jump to 7%
-    const just = await game.eval(() => {
-      const T = __T.TILT;
-      T.phi = T.zero + 0.035;
-      return __T.steerIn();
-    });
-    expect(just).toBeGreaterThan(0);
-    expect(just).toBeLessThan(0.02);
+    for (const angle of [90, 270]) {
+      const side = angle === 90 ? -1 : 1;
+      await game.eval(() => {
+        Object.defineProperty(screen.orientation, "angle", { configurable: true, get: () => 0 });
+        screen.orientation.dispatchEvent(new Event("change"));
+        __T.save.tilt = true;
+      });
+      expect(await tilt(60, 0), "level, upright").toBe(0);
+      expect(await tilt(60, 40), "steering, upright").toBeGreaterThan(0.1);
+      await game.eval((angle) => {
+        Object.defineProperty(screen.orientation, "angle", { configurable: true, get: () => angle });
+        screen.orientation.dispatchEvent(new Event("change"));
+      }, angle);
+      await page.setViewportSize({ width: 915, height: 412 });
+      // no reading since: nothing steers, and the old one isn't used
+      expect(await game.eval(() => [__T.TILT.phi, __T.steerIn()])).toEqual([null, 0]);
+      // still upright for a while, then halfway round, even with a pause in between: nothing steers
+      for (let i = 0; i < 8; i++) {
+        expect(await tilt(60 + (i % 2), 0), "still upright").toBe(0);
+        await page.waitForTimeout(100);
+      }
+      expect(await tilt(40, side * 40), "halfway").toBe(0);
+      await game.eval(() => {
+        __T.pauseOn();
+        __T.pauseOff();
+      });
+      expect(await tilt(20, side * 50), "nearly round").toBe(0);
+      await expect(page.locator("#tiltTxt")).toHaveText("HOLD PHONE SIDEWAYS");
+      // held sideways and level: straight ahead, and it steers from there
+      expect(await tilt(1, side * 60), "level").toBe(0);
+      await expect(page.locator("#tiltTxt")).toHaveText("TAP TO RECENTRE");
+      const down = await tilt(20, side * 60),
+        up = await tilt(-20, side * 60);
+      expect(Math.abs(down), "one side down").toBeGreaterThan(0.3);
+      expect(up).toBeCloseTo(-down, 6);
+      // screen turned the other way round: the same side of the phone is now on the other hand
+      expect(Math.sign(down)).toBe(angle === 90 ? 1 : -1);
+    }
   });
 
   test("where the browser can't turn the screen, it says how to, and the card goes once the phone is turned", async ({ game, page }) => {
