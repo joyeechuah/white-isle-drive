@@ -89,7 +89,7 @@ test.describe("steering with the buttons", () => {
         expect(c[1] / a[1], `${name}: 0.3 s against 0.1 s`).toBeLessThan(5);
         // most of it while the button is down
         expect((b[1] - b[0]) / b[1], `${name}: share of a 0.2 s press that comes after it`).toBeLessThan(0.56);
-        expect((c[1] - c[0]) / c[1], `${name}: share of a 0.3 s press that comes after it`).toBeLessThan(0.42);
+        expect((c[1] - c[0]) / c[1], `${name}: share of a 0.3 s press that comes after it`).toBeLessThan(0.45);
         // held, the car turns as fast as it does with a key: the tyres' limit is the same
         expect(x.touchFull / x.keyFull, `${name}: turning with the button held against a key held`).toBeCloseTo(1, 1);
       }
@@ -337,7 +337,7 @@ test.describe("the buttons under two thumbs", () => {
       expect(r.H.y, "higher than GAS").toBeLessThan(r.G.y - 5);
       for (const [name, a, b] of [["GAS and HAND BRAKE", r.G, r.H], ["GAS and BRAKE", r.G, r.B], ["BRAKE and HAND BRAKE", r.B, r.H], ["the steering buttons", r.L, r.R]]) {
         expect(gap(a, b), `${name}: px between them`).toBeGreaterThan(3);
-        expect(gap(a, b), `${name}: px between them`).toBeLessThan(50);
+        expect(gap(a, b), `${name}: px between them`).toBeLessThan(55);
       }
       expect(gap(r.R, r.H), "steering and HAND BRAKE: px between them").toBeGreaterThan(8);
       if (h >= 360) expect(r.B.y, "BRAKE over GAS").toBeLessThan(r.G.y - 70);

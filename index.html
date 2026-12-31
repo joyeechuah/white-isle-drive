@@ -203,7 +203,7 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
 .pb{border-radius:50%;background:rgba(18,25,31,.76);border:2px solid rgba(255,255,255,.64);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;letter-spacing:.06em;touch-action:none;backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.38)}
 .pb.on{background:rgba(242,179,61,.32);border-color:var(--acc-hi);color:#fff;transform:scale(.94)}
 #bL,#bR{width:76px;height:76px;font-size:24px}
-#bG{width:86px;height:86px;right:0;bottom:0} #bB{width:70px;height:70px;right:8px;bottom:96px} #bB.rev{font-size:10.5px;letter-spacing:.02em} #bH{width:66px;height:66px;right:97px;bottom:24px;font-size:10.5px;letter-spacing:.03em}
+#bG{width:86px;height:86px;right:0;bottom:0} #bB{width:70px;height:70px;right:3px;bottom:96px} #bB.rev{font-size:10.5px;letter-spacing:.02em} #bH{width:66px;height:66px;right:97px;bottom:24px;font-size:10.5px;letter-spacing:.03em}
 @media (max-width:380px) and (orientation:portrait){#bL,#bR{width:70px;height:70px}.pz.steer{gap:16px}}
 
 /* a phone held upright: one tap turns the game sideways (goLandscape). Over the steering buttons, away from the handbrake */
@@ -357,9 +357,11 @@ body.touch #toasts{top:calc(196px + var(--st))}
    stand side by side, clear of the speedometer; the steering buttons and the minimap (layoutHUD) are a little smaller,
    and the GPS line sits beside the minimap */
 /* (the same for the pedals on a phone only 480 px long, where BRAKE sat on the foot of the speedometer) */
-@media (max-height:359px) and (min-width:440px){.pz.ped{width:176px;height:136px}#bG{width:80px;height:80px}#bB{width:66px;height:66px;right:90px;bottom:0}#bH{width:64px;height:64px;right:84px;bottom:72px}#bL,#bR{width:64px;height:64px}}
+@media (max-height:359px) and (min-width:440px){.pz.ped{width:176px;height:136px}#bG{width:80px;height:80px}#bB{width:66px;height:66px;right:90px;bottom:0}#bH{width:64px;height:64px;right:104px;bottom:72px}#bL,#bR{width:64px;height:64px}}
 @media (max-height:359px) and (min-width:561px){
   #pads{padding-bottom:calc(10px + var(--sb))}
+  /* messages come up to the left of HAND BRAKE, which reaches up beside the speedometer here */
+  body.touch #toasts{right:calc(190px + var(--sr));width:min(220px,calc(100% - 402px - var(--sl) - var(--sr)))}
   body.touch #minWrap{top:calc(116px + var(--st) + var(--tlx,0px));flex-direction:row}
   body.touch #gpsTxt{margin-top:16px;max-width:190px}
   body.touch #prompt{bottom:calc(76px + var(--sb));font-size:11.5px;letter-spacing:.04em}
