@@ -740,6 +740,54 @@ test.describe("driving", () => {
       for (const x of r) expect(x.most, `${x.way}, ${x.damage}% damage: most degrees for 1% more steering (at ${x.at}; usually ${x.usual.toFixed(2)})`).toBeLessThan(2.2);
     });
 
+  // TRIAL: pulled going straight, the handbrake used to leave the tyres loose for the bend after it (10 to 12 degrees)
+  test("a handbrake pulled going straight doesn't start a slide; pulled while turning it does", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        P = T.P,
+        e = T.EDGES.filter((e) => e.type === "highway").sort((a, b) => b.len - a.len)[0],
+        q = T.edgePos(e, e.len / 2),
+        out = [];
+      for (const t of T.TRAFFIC) {
+        t.e = null;
+        t.c.G.visible = false;
+        t.wx = t.wz = 1e6;
+      }
+      T.save.assist = T.save.auto = false;
+      for (const car of ["golf", "gtr"]) {
+        T.attachCar(car);
+        for (const pull of [6, 30])
+          for (const turning of [false, true]) {
+            P.x = q.x;
+            P.z = q.z;
+            T.resetToRoad(false);
+            P.h = 0;
+            P.vx = 0;
+            P.vz = 22.2;
+            P.thr = 1;
+            let most = 0;
+            for (let i = 0; i < pull + 75; i++) {
+              T.keys[" "] = i < pull;
+              T.keys.w = i >= pull;
+              T.keys.d = turning || i >= pull;
+              T.stepPlayer(1 / 60);
+              const f = P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h),
+                s = P.vz * Math.sin(P.h) - P.vx * Math.cos(P.h);
+              most = Math.max(most, (Math.abs(Math.atan2(s, f)) * 180) / Math.PI);
+            }
+            T.keys[" "] = T.keys.w = T.keys.d = false;
+            out.push({ car, pull, turning, most });
+          }
+      }
+      return out;
+    });
+    for (const x of r) {
+      const name = `${x.car}, ${x.pull} steps, ${x.turning ? "turning" : "straight"}: most degrees of slide`;
+      if (x.turning) expect(x.most, name).toBeGreaterThan(12);
+      else expect(x.most, name).toBeLessThan(6);
+    }
+  });
+
   test("a car put back on the road in the middle of a slide has its grip back", async ({ game }) => {
     await slide(game, { car: "golf", kph: 60, assist: false, steer: 30, hand: 30, steps: 30 });
     expect(await game.eval(() => window.__slideEnd)).toBe(1);

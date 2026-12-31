@@ -4750,7 +4750,10 @@ function stepPlayer(dt){
   // into: the steering is still turning the car further that way. Turned the other way, it is catching the slide
   let sa=Math.atan2(-vS,Math.max(vF,.1));
   const into=si*sa>0||Math.abs(sa)<.03;
-  if(hb&&sp0>HD.slV)P.slide=1;
+  // TRIAL: the handbrake lets the tyres go by how far the wheel is turned or the car already slides, not on a straight. A tap
+  // of it going straight used to leave them loose for the next bend
+  const loose=hb&&sp0>HD.slV?Math.max(smooth(.1,.5,Math.abs(si)),smooth(.05,.2,Math.abs(sa))):0;
+  if(loose>=(P.slide||0)&&loose>0)P.slide=loose;
   // the further the wheel is turned, the more it counts (all of it from three quarters on, as with a key). It switched over at
   // half: with a stick or tilt, a hair more held the slide three times as long and threw the car round
   else P.slide=Math.max(0,(P.slide||0)-dt*lerp(1/HD.slEnd,1/(!into?HD.slCatch:gas&&sp0>HD.slV?HD.slHold:HD.slEnd),smooth(.25,.75,Math.abs(si))));
