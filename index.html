@@ -855,7 +855,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn hide" id="pTilt">TILT STEERING: OFF</button>
   <button class="mbtn hide" id="pLand">GO LANDSCAPE</button>
   <button class="mbtn" id="pSide">DRIVE ON: LEFT</button>
-  <button class="mbtn" id="pFov">COCKPIT FOV: 66° DEFAULT</button>
+  <button class="mbtn" id="pFov">COCKPIT FOV: 80° ULTRA-WIDE</button>
   <button class="mbtn" id="pMotion">HEAD MOTION: ON</button>
   <a class="mbtn" id="pFb" href="https://forms.gle/bPk18BbmhaGLNJtD9" target="_blank" rel="noopener">SEND FEEDBACK &#8599;</a>
 </div></div>
@@ -1106,9 +1106,9 @@ const GARAGE_CAP=12;
 
 /* ================================================================ SAVE */
 const COCKPIT_FOVS=[54,62,66,72,80];
-const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° DEFAULT",72:"72° WIDE",80:"80° ULTRA-WIDE"};
+const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° MEDIUM",72:"72° WIDE",80:"80° ULTRA-WIDE"};
 const SAVE_KEY="white-isle-drive-v1";
-const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,upright:false,champ:{},side:"L",mods:{}};
+const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:80,fovSet:false,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,upright:false,champ:{},side:"L",mods:{}};
 let loadedV=0,saveFound=false;   // saveFound: there was a save here, and it could be read
 try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
@@ -1139,7 +1139,10 @@ try{
   if(typeof save.sound!=="boolean")save.sound=true;
   if(typeof save.music!=="boolean")save.music=true;
   save.gfx=Math.round(num(save.gfx,0,0,2));save.cam=Math.round(num(save.cam,0,0,3));
-  save.cockpitFov=typeof save.cockpitFov==="number"&&COCKPIT_FOVS.includes(save.cockpitFov)?save.cockpitFov:66;
+  save.cockpitFov=typeof save.cockpitFov==="number"&&COCKPIT_FOVS.includes(save.cockpitFov)?save.cockpitFov:80;
+  // 80° is the default since 31 Dec 2026: at 66° a phone held upright showed only 53° across, and few find the setting. A
+  // 66° saved before then moves over once; picked again, it stays
+  if(save.fovSet!==true){save.fovSet=true;if(save.cockpitFov===66)save.cockpitFov=80}
   // race difficulty: 0 EASY, 1 NORMAL, 2 HARD
   save.diff=Math.round(num(save.diff,1,0,2));
   // time trial ghosts: the record run of each, by event id: the car, the time, and every 0.1 s [x, z, heading, metres
@@ -4490,7 +4493,11 @@ function tiltPhi(e){
   return Math.hypot(sx,sy)<.3?null:Math.atan2(-sx,sy);
 }
 addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null&&!TILT.turning)TILT.zero=TILT.phi});
-const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.phi===null||TILT.zero===null)return 0;const d=wrapA(TILT.phi-TILT.zero);return Math.abs(d)<.03?0:clamp(d/.45,-1,1)};
+// The way the phone is held now is straight ahead; while the screen is still turning, tiltTurned takes it once it has settled
+const tiltCentre=()=>{TILT.zero=TILT.turning?null:TILT.phi};
+// the first 1.7 degrees do nothing, and steering grows from nothing after them (it began at 7% and made the car twitch)
+const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.turning||TILT.phi===null||TILT.zero===null)return 0;
+  const d=wrapA(TILT.phi-TILT.zero);return Math.sign(d)*clamp((Math.abs(d)-.03)/(.45-.03),0,1)};
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
 function steerIn(){if(locked)return 0;const k=((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0);if(k)return k;if(GP.on&&GP.steer)return GP.steer;return tiltSteer()}
 const gasIn=()=>locked?0:(keys.arrowup||keys.w||pad.G)?1:GP.gas>.05?GP.gas:0;
@@ -7536,7 +7543,7 @@ function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audi
   $("pHome").textContent=job?"GO HOME · ENDS CONTRACT":"GO HOME · REPAIR FREE";
   show("pQuit",!!(ev||testDrive));$("pQuit").textContent=testDrive?"END TEST DRIVE":ev&&ev.fin?"SEE RESULT":"QUIT EVENT";show("pHome",!testDrive);
   syncPause();$("pFb").classList.toggle("wide",[...document.querySelectorAll("#pause .mbtn")].filter(b=>b.id!=="pRes"&&!b.classList.contains("hide")).length%2===1);show("pause",true)}
-function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true);TILT.zero=TILT.phi}}
+function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true);tiltCentre()}}
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 function syncPause(){sideShow();$("pRepair").textContent="VEHICLE CONDITION: "+(damagePct()?damagePct()+"% DAMAGED":"GOOD");
@@ -7605,7 +7612,7 @@ else addEventListener("orientationchange",tiltTurned);
 // iPhones only send tilt after the player allows it, which must be asked from a tap
 $("pTilt").onclick=()=>{
   if(save.tilt){save.tilt=false;syncPause();persist();return}
-  const on=()=>{save.tilt=true;TILT.zero=TILT.phi;syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Hold the phone the way you want to drive straight, then resume")};
+  const on=()=>{save.tilt=true;tiltCentre();syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Hold the phone the way you want to drive straight, then resume")};
   // requestPermission only exists in Safari on iPhones and iPads
   const D=/** @type {any} */ (window.DeviceOrientationEvent);
   if(D&&typeof D.requestPermission==="function")D.requestPermission().then(r=>{if(r==="granted")on();else toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad")}).catch(()=>toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad"));
@@ -7836,7 +7843,7 @@ const CLOUD_HOSTS=["joyeechuah.github.io"];
 const FB_VER="10.12.2",CLOUD_KEY="white-isle-drive-cloud";
 // what isn't progress: settings, the car picked, a note about a contract under way. They're backed up too, but don't
 // count as a difference worth asking about. Ghost laps stay on each device (they can pass Firestore's 1 MB limit)
-const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","weatherMode","wetGrip","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn"];
+const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","weatherMode","wetGrip","steer","tilt","upright","fovSet","side","diff","cur","jobActive","ghost","ghostOn"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
 const clProg=sv=>{const o={};for(const k in sv)if(k!=="gen"&&!CL_PREFS.includes(k))o[k]=sv[k];return clHash(clCanon(o))};

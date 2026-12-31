@@ -501,12 +501,25 @@ test.describe("going landscape from an upright phone", () => {
       Object.defineProperty(screen.orientation, "angle", { configurable: true, get: () => 90 });
       screen.orientation.dispatchEvent(new Event("change"));
     });
-    // halfway round, then held: neither steers
-    expect(await tilt(40, -40)).toBe(0);
+    // halfway round, then held: neither steers, even if the game is resumed before the screen has settled
+    await tilt(40, -40);
+    await game.eval(() => {
+      __T.pauseOn();
+      __T.pauseOff();
+    });
+    expect(await tilt(40, -10)).toBe(0);
     expect(await tilt(10, -60)).toBe(0);
     await expect.poll(() => game.eval(() => __T.TILT.zero !== null)).toBe(true);
     expect(await tilt(10, -60), "straight ahead").toBe(0);
     expect(await tilt(25, -57), "turned to the right").toBeGreaterThan(0.3);
+    // just past the dead zone the steering starts from nothing: it used to jump to 7%
+    const just = await game.eval(() => {
+      const T = __T.TILT;
+      T.phi = T.zero + 0.035;
+      return __T.steerIn();
+    });
+    expect(just).toBeGreaterThan(0);
+    expect(just).toBeLessThan(0.02);
   });
 
   test("where the browser can't turn the screen, it says how to, and the card goes once the phone is turned", async ({ game, page }) => {
