@@ -135,7 +135,7 @@ The tests run against the real `index.html`, read fresh on every run. For tests 
 - **Ghost**: a record run is saved and a slower one isn't, the replay follows the recorded path, is see-through, shows the gap and can't be hit, the switch, and damaged ghosts in a save.
 - **Championships**: which cups are open in which car, points, NEXT ROUND, the prize paid once, 22 points to win, quitting a round, class medal times (with the autopilot getting a medal in an A1 and an A7 car), the garage's cups won, and damaged saves.
 - **Driving side**: traffic and the car on the left by default, switching to the right at once and after a reload, the mirrored race grid, and ONCOMING points on each side.
-- **Controls**: steering sensitivity, a simulated game controller (triggers part-way and fully, stick, buttons, and the hints that name them) and simulated tilt steering on a phone.
+- **Controls**: steering sensitivity, a simulated game controller (triggers part-way and fully, stick, buttons, and the hints that name them) and simulated tilt steering on a phone (`tests/tilt.spec.js`: poses, centre, sensitivity and how fast the car follows; `?tiltDebug=1` shows the numbers on a real one).
 - **Camera**: the chase camera keeps the road ahead in view for small, large and low cars; the chosen camera is remembered.
 - **Rendering**: real WebGL drawing by day and night and at each graphics setting.
 - **Customise**: options show on the car as you pick them and on the car you drive, APPLY pays the total once and saves it, CANCEL and Escape change nothing, options you can't afford can't be applied, every option builds on every body type, a race number reads the right way on both doors, a damaged customisation save is cleaned and selling a car forgets its customisation.

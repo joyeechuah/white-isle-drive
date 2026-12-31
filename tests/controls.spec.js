@@ -223,7 +223,7 @@ test.describe("controller throttle", () => {
 test.describe("tilt steering", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-  test("is off until switched on in the pause menu; then tilting the phone like a wheel steers, from where it was held", async ({ game, page }) => {
+  test("is off until switched on in the pause menu; then level is straight ahead and tilting the phone steers", async ({ game, page }) => {
     // the player allows motion access when asked (phones that ask, such as iPhones, need a tap on the switch for it)
     await page.addInitScript(() => {
       if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = () => Promise.resolve("granted");
@@ -232,29 +232,33 @@ test.describe("tilt steering", () => {
     await game.driveOut();
     await game.park();
     const tilt = (beta, gamma) => game.eval(([b, g]) => window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: b, gamma: g })), [beta, gamma]);
-    // held in landscape (screen turned 90 degrees), leaning back a little
+    // held in landscape (screen turned 90 degrees), leaning back a little, one side lower
     await game.eval(() => Object.defineProperty(screen.orientation, "angle", { configurable: true, get: () => 90 }));
-    await tilt(10, -60);
+    await tilt(20, -60);
     expect(await game.eval(() => __T.steerIn())).toBe(0);
+    await expect(page.locator("#tiltBar")).toBeHidden();
     await game.key("Escape");
     await game.waitState("PAUSE");
     await expect(page.locator("#pTilt")).toHaveText("TILT STEERING: OFF");
+    await expect(page.locator("#pTiltSens")).toBeHidden();
     await page.locator("#pTilt").click();
     await expect(page.locator("#pTilt")).toHaveText("TILT STEERING: ON");
+    await expect(page.locator("#pTiltSens")).toHaveText("TILT SENSITIVITY: NORMAL");
     await page.locator("#pRes").click();
     await game.waitState("DRIVE");
-    // where it was held when resumed is straight ahead
-    expect(await game.eval(() => __T.steerIn())).toBe(0);
-    // turned like a wheel to the right (clockwise, about 15 degrees), then to the left
+    await expect(page.locator("#tiltBar")).toBeVisible();
     const turned = async (b, g) => {
       await tilt(b, g);
       return game.eval(() => __T.steerIn());
     };
-    const right = await turned(25, -57),
-      left = await turned(-5, -59);
+    // where the phone happened to be at RESUME doesn't count: level is straight ahead
+    expect(await turned(0, -60)).toBe(0);
+    // turned like a wheel to the right (clockwise, about 15 degrees), then to the left
+    const right = await turned(15, -57),
+      left = await turned(-15, -57);
     test.info().annotations.push({ type: "steering from tilt", description: JSON.stringify({ right, left }) });
-    expect(right).toBeGreaterThan(0.3);
-    expect(left).toBeLessThan(-0.2);
+    expect(right).toBeGreaterThan(0.2);
+    expect(left).toBeCloseTo(-right, 6);
     // the on-screen pads still win
     await game.eval(() => (__T.pad.L = true));
     expect(await game.eval(() => __T.steerIn())).toBe(-1);
