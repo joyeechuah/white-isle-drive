@@ -14,7 +14,7 @@ const SIZES = [
 
 // boxes of the HUD parts that must be on screen, and any pair of them that overlap
 const LAYOUT = () => {
-  const ids = ["speedo", "mini", "gpsTxt", "jobhud", "chips", "bL", "bR", "bG", "bB", "bH"],
+  const ids = ["speedo", "mini", "gpsTxt", "jobhud", "chips", "bL", "bR", "bG", "bB", "bH", "turnChip"],
     box = {};
   for (const id of ids) {
     const e = document.getElementById(id);
@@ -372,6 +372,120 @@ for (const size of SIZES) {
     });
   });
 }
+
+// The game never turned itself, and nothing said tilt steering is meant for a phone held sideways (Jo Yee, 31 Dec 2026)
+test.describe("going landscape from an upright phone", () => {
+  test.use({ viewport: { width: 412, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  // what Chrome on Android does for full screen and the screen's direction; can: false is a browser that refuses, as iPhones do
+  const phone = (page, can) =>
+    page.addInitScript((can) => {
+      window.__asked = [];
+      // the player allows motion access when asked
+      if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = () => Promise.resolve("granted");
+      let full = null;
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => full });
+      const change = (el) => {
+        full = el;
+        document.dispatchEvent(new Event("fullscreenchange"));
+      };
+      Element.prototype.requestFullscreen = async function () {
+        window.__asked.push("full screen");
+        change(this);
+      };
+      document.exitFullscreen = async () => {
+        window.__asked.push("leave");
+        change(null);
+      };
+      screen.orientation.lock = async (way) => {
+        window.__asked.push(way);
+        if (!can) throw new DOMException("no", "NotSupportedError");
+      };
+    }, can);
+
+  test("switching tilt steering on asks for landscape at once, and one tap turns the game", async ({ game, page }) => {
+    await phone(page, true);
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await page.locator("#pTilt").tap();
+    await expect(page.locator("#turn")).toBeVisible();
+    await expect(page.locator("#turnGo")).toBeInViewport();
+    await page.locator("#turnGo").tap();
+    await expect(page.locator("#turn")).toBeHidden();
+    expect(await game.eval(() => window.__asked)).toEqual(["full screen", "landscape"]);
+    // still paused, so there's time to take hold of the phone; and there's a way back
+    expect(await game.eval(() => __T.state)).toBe("PAUSE");
+    expect((await game.readSave()).tilt).toBe(true);
+    await expect(page.locator("#pRes")).toBeInViewport();
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect(page.locator("#pLand")).toHaveText("LEAVE FULL SCREEN");
+    await page.locator("#pLand").tap();
+    expect(await game.eval(() => window.__asked.at(-1))).toBe("leave");
+    await expect(page.locator("#pLand")).toBeHidden();
+  });
+
+  test("the LANDSCAPE button is on the screen while driving upright, and pauses the game to turn it", async ({ game, page }) => {
+    await phone(page, true);
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    await expect(page.locator("#turnChip")).toBeInViewport();
+    expect((await page.locator("#turnChip").boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await page.locator("#turnChip").tap();
+    await game.waitState("PAUSE");
+    expect(await game.eval(() => window.__asked)).toEqual(["full screen", "landscape"]);
+    await expect(page.locator("#turn")).toBeHidden();
+    await page.setViewportSize({ width: 915, height: 412 });
+    await page.locator("#pRes").tap();
+    await game.waitState("DRIVE");
+    await expect(page.locator("#turnChip")).toBeHidden();
+  });
+
+  test("tilt steering waits for the turning screen to settle, then takes its centre from how the phone is held", async ({ game, page }) => {
+    await phone(page, true);
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    const tilt = (beta, gamma) => game.eval(([b, g]) => (window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: b, gamma: g })), __T.steerIn()), [beta, gamma]);
+    await game.eval(() => (__T.save.tilt = true));
+    await tilt(60, 0);
+    expect(await tilt(60, 20), "steering, upright").not.toBe(0);
+    await game.eval(() => {
+      Object.defineProperty(screen.orientation, "angle", { configurable: true, get: () => 90 });
+      screen.orientation.dispatchEvent(new Event("change"));
+    });
+    // halfway round, then held: neither steers
+    expect(await tilt(40, -40)).toBe(0);
+    expect(await tilt(10, -60)).toBe(0);
+    await expect.poll(() => game.eval(() => __T.TILT.zero !== null)).toBe(true);
+    expect(await tilt(10, -60), "straight ahead").toBe(0);
+    expect(await tilt(25, -57), "turned to the right").toBeGreaterThan(0.3);
+  });
+
+  test("where the browser can't turn the screen, it says how to, and the card goes once the phone is turned", async ({ game, page }) => {
+    await phone(page, false);
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    await page.locator("#turnChip").tap();
+    await expect(page.locator("#turnText")).toContainText("auto-rotate");
+    await expect(page.locator("#turnGo")).toBeHidden();
+    // full screen upright would be no use
+    expect(await game.eval(() => window.__asked)).toEqual(["full screen", "landscape", "leave"]);
+    await page.setViewportSize({ width: 780, height: 412 });
+    await expect(page.locator("#turn")).toBeHidden();
+    // Escape closes only the card, not the pause menu behind it
+    await page.setViewportSize({ width: 412, height: 780 });
+    await page.locator("#pTilt").tap();
+    await expect(page.locator("#turn")).toBeVisible();
+    await game.key("Escape");
+    await expect(page.locator("#turn")).toBeHidden();
+    expect(await game.eval(() => __T.state)).toBe("PAUSE");
+  });
+});
 
 test.describe("turning the device", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

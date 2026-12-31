@@ -202,6 +202,13 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
 #bL,#bR{width:76px;height:76px;font-size:24px}
 #bG{width:84px;height:84px} #bB{width:66px;height:66px} #bB.rev{font-size:10px;letter-spacing:.02em} #bH{width:58px;height:58px;font-size:10px}
 
+/* a phone held upright: one tap turns the game sideways (goLandscape). Over the steering buttons, away from the handbrake */
+#turnChip{display:none;position:absolute;left:calc(16px + var(--sl));bottom:calc(108px + var(--sb));min-height:44px;align-items:center;gap:8px;padding:0 14px;border-radius:22px;background:var(--acc);color:#14181d;border:0;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:auto;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.38)}
+@media (orientation:portrait) and (max-width:560px){#turnChip{display:flex}}
+#turn{z-index:73}
+#turnText{font-size:14px;line-height:1.5;margin:0 0 12px}
+#turn .mbtn{min-height:48px}
+
 /* overlays */
 .ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,6,8,.62);backdrop-filter:blur(10px);padding:16px}
 #cloud,#cloudPick{z-index:220}
@@ -692,8 +699,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <section id="howNew"><h3>What's new</h3><ul>
       <li><b>31 Dec</b>Handbrake slides, and drifting with driving assist off</li>
       <li><b>31 Dec</b>You can see the rain fall</li>
+      <li><b>31 Dec</b>Phones: LANDSCAPE turns the game sideways</li>
       <li><b>30 Dec</b>Driving assist slows gently for junctions</li>
-      <li><b>25 Dec</b>Clearer phone screens, and a controller works the pause menu</li>
     </ul></section>
     <section><h3>Driving</h3><dl>
       <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
@@ -796,6 +803,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <div id="pads" class="hide">
   <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div></div>
   <div class="pz"><div class="pb" id="bH">HAND<br>BRAKE</div></div>
+  <button type="button" id="turnChip"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="11" width="19" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 8a7 7 0 0 1 10-4.5M15.5 .8V4h-3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>LANDSCAPE</button>
   <div class="pz ped"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div></div>
 </div>
 
@@ -809,6 +817,15 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <button class="mbtn pri" id="repairNow" type="button">ROADSIDE REPAIR</button>
     <p id="repairRule" aria-live="polite"></p>
     <button class="mbtn" id="repairClose" type="button">RESUME DRIVING</button>
+  </div>
+</div>
+
+<div id="turn" class="ov hide" role="dialog" aria-modal="true" aria-labelledby="turnTitle" aria-describedby="turnText">
+  <div class="card">
+    <h3 id="turnKick">TILT STEERING</h3><h2 id="turnTitle">Turn your phone sideways</h2>
+    <p id="turnText" aria-live="polite"></p>
+    <button class="mbtn pri" id="turnGo" type="button">GO LANDSCAPE</button>
+    <button class="mbtn" id="turnNo" type="button">STAY UPRIGHT</button>
   </div>
 </div>
 
@@ -836,6 +853,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pCloud">SAVE MY PROGRESS</button>
   <button class="mbtn" id="pSteer">STEERING: NORMAL</button>
   <button class="mbtn hide" id="pTilt">TILT STEERING: OFF</button>
+  <button class="mbtn hide" id="pLand">GO LANDSCAPE</button>
   <button class="mbtn" id="pSide">DRIVE ON: LEFT</button>
   <button class="mbtn" id="pFov">COCKPIT FOV: 66° DEFAULT</button>
   <button class="mbtn" id="pMotion">HEAD MOTION: ON</button>
@@ -4368,7 +4386,7 @@ const padHints=on=>document.body.classList.toggle("padon",on);
 const GP={on:false,index:null,steer:0,gas:0,brake:0,hb:false,rear:false,prev:[],menuA:false};
 // screens opened from the pause menu, and how each closes
 /** @type {[string, () => void][]} */
-const PAUSE_SUBS=[["repair",()=>closeRepair()],["passport",()=>passportClose()],["jobs",()=>jobsClose()],["cups",()=>cupsClose()]];
+const PAUSE_SUBS=[["turn",()=>turnClose()],["repair",()=>closeRepair()],["passport",()=>passportClose()],["jobs",()=>jobsClose()],["cups",()=>cupsClose()]];
 // the D-pad and A in a menu (the pause menu and the screens opened from it): the D-pad moves to the nearest button that
 // way, up and down carrying on from the other end, and A presses the one it's on
 let padFrom=null;
@@ -4459,7 +4477,7 @@ addEventListener("gamepadconnected",e=>{if(typeof toast==="function")toast("CONT
 // tilt-to-steer on phones: the phone is a steering wheel. Its turn in the screen's own plane is worked out from the
 // up direction (from the tilt angles), so it works however far back the phone is held; the angle it's held at when
 // tilt is switched on, or the game is resumed, is straight ahead. About 26 degrees is full lock
-const TILT={phi:null,zero:null};
+const TILT={phi:null,zero:null,turning:false};
 function tiltPhi(e){
   if(e.beta==null||e.gamma==null)return null;
   const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
@@ -4468,7 +4486,7 @@ function tiltPhi(e){
   // lying flat there's no clear up within the screen: no steering from tilt
   return Math.hypot(sx,sy)<.3?null:Math.atan2(-sx,sy);
 }
-addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null)TILT.zero=TILT.phi});
+addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null&&!TILT.turning)TILT.zero=TILT.phi});
 const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.phi===null||TILT.zero===null)return 0;const d=wrapA(TILT.phi-TILT.zero);return Math.abs(d)<.03?0:clamp(d/.45,-1,1)};
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
 function steerIn(){if(locked)return 0;const k=((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0);if(k)return k;if(GP.on&&GP.steer)return GP.steer;return tiltSteer()}
@@ -7520,7 +7538,7 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 function syncPause(){sideShow();$("pRepair").textContent="VEHICLE CONDITION: "+(damagePct()?damagePct()+"% DAMAGED":"GOOD");
   const rp=$("pReplay"),rOk=replayBounds().dur>=1;if(rp){rp.disabled=!rOk;rp.textContent=rOk?"INSTANT REPLAY":"INSTANT REPLAY (DRIVE FIRST)"}
-  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
+  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);show("pLand",isTouch&&(upright()||landLock));$("pLand").textContent=landLock?"LEAVE FULL SCREEN":"GO LANDSCAPE";$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}
@@ -7545,10 +7563,41 @@ $("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";for(const t of TRAFFIC
 $("pFov").onclick=()=>{const i=COCKPIT_FOVS.indexOf(save.cockpitFov);save.cockpitFov=COCKPIT_FOVS[(i+1)%COCKPIT_FOVS.length];syncPause();persist()};
 $("pMotion").onclick=()=>{COCKPIT_CAM.motion=!COCKPIT_CAM.motion;if(!COCKPIT_CAM.motion)resetCockpitMotion();syncPause()};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
+// Phones: the game never turned itself, so with the phone's own rotation switched off it stayed upright, tilt steering
+// included (Jo Yee, 31 Dec 2026). Android's browsers let a page in full screen hold the screen sideways; iPhones don't, so
+// there, or if the browser says no, the card asks for the phone to be turned by hand and goes once it has been
+let landLock=false;
+const upright=()=>isTouch&&W<H&&W<=560;
+async function goLandscape(){
+  const el=document.documentElement,so=/** @type {any} */ (screen.orientation),was=!!document.fullscreenElement;
+  try{
+    if(!so||!so.lock||!el.requestFullscreen)return false;
+    if(!was)await el.requestFullscreen({navigationUI:"hide"});
+    await so.lock("landscape");landLock=true;return true;
+  }catch(_){if(!was&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});return false}
+}
+const turnOpen=()=>!$("turn").classList.contains("hide");
+function turnShow(byHand){
+  $("turnKick").textContent=save.tilt?"TILT STEERING":"LANDSCAPE";
+  $("turnText").textContent=byHand?"Turn it now. If the picture stays upright, switch on auto-rotate in your phone's quick settings (on an iPhone, switch off the rotation lock).":"Tilt steering works like a steering wheel: hold the phone sideways with both hands. You also see much more of the road.";
+  show("turnGo",!byHand);show("turn",true);$(byHand?"turnNo":"turnGo").focus({preventScroll:true})}
+function turnClose(){show("turn",false)}
+// from the pause menu or the button on the screen, which pauses the game first: nobody can drive while the picture turns
+async function turnTap(){if(state==="DRIVE")pauseOn();if(await goLandscape()){turnClose();syncPause();$("pRes").scrollIntoView({block:"nearest"})}else turnShow(true)}
+$("turnGo").onclick=$("turnChip").onclick=turnTap;$("turnNo").onclick=turnClose;
+$("pLand").onclick=()=>{if(landLock)document.exitFullscreen().catch(()=>{});else turnTap()};
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&landLock){landLock=false;if(state==="PAUSE")syncPause()}});
+addEventListener("resize",()=>{if(!upright()&&turnOpen())turnClose();if(state==="PAUSE")syncPause()});
+// The picture turned: straight ahead is how the phone is held once it has settled (half a second), and until then tilting
+// doesn't steer
+let tiltSettle=0;
+function tiltTurned(){TILT.zero=null;TILT.turning=true;clearTimeout(tiltSettle);tiltSettle=setTimeout(()=>{TILT.turning=false;TILT.zero=TILT.phi},500)}
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",tiltTurned);
+else addEventListener("orientationchange",tiltTurned);
 // iPhones only send tilt after the player allows it, which must be asked from a tap
 $("pTilt").onclick=()=>{
   if(save.tilt){save.tilt=false;syncPause();persist();return}
-  const on=()=>{save.tilt=true;TILT.zero=TILT.phi;syncPause();persist();toast("TILT STEERING","Hold the phone the way you want to drive straight, then resume")};
+  const on=()=>{save.tilt=true;TILT.zero=TILT.phi;syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Hold the phone the way you want to drive straight, then resume")};
   // requestPermission only exists in Safari on iPhones and iPads
   const D=/** @type {any} */ (window.DeviceOrientationEvent);
   if(D&&typeof D.requestPermission==="function")D.requestPermission().then(r=>{if(r==="granted")on();else toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad")}).catch(()=>toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad"));
@@ -7631,6 +7680,7 @@ addEventListener("keydown",e=>{
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}
   // Enter pressed on the start screen and still held mustn't go straight past How to play
   if(howOpen){if(e.repeat){if(k==="enter")e.preventDefault()}else if(k==="escape"||k==="enter"&&!kbFocusedButton()){e.preventDefault();howClose()}return}
+  if(turnOpen()){if(k==="escape"&&!e.repeat){e.preventDefault();turnClose()}return}
   if(!$("repair").classList.contains("hide")){if((k==="escape"||k==="p")&&!e.repeat){e.preventDefault();closeRepair()}return}
   // typing in a text field (the number plate) isn't driving or a shortcut; Enter or Escape leaves the field. Sliders (photo
   // mode's zoom and distance) keep the shortcuts: they used to swallow Escape, V, R and Enter while they had focus
