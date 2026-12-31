@@ -578,10 +578,10 @@ test.describe("driving", () => {
   });
 
   // the car's slip angle in degrees (the free-ride DRIFT points start at 12), step by step, on the straightest wide road.
-  // GAS is held throughout; steer, hand: how long D and the handbrake are held from the start, in steps of 1/60 s
-  const slide = (game, { car, kph, assist, steer, hand = 0, steps }) =>
+  // GAS is held from step gasFrom, A (the other way) from step steer to step back; steer, hand: how long D and the handbrake are held from the start, in steps of 1/60 s
+  const slide = (game, { car, kph, assist, steer, hand = 0, gasFrom = 0, back = 0, steps }) =>
     game.eval(
-      ({ car, kph, assist, steer, hand, steps }) => {
+      ({ car, kph, assist, steer, hand, gasFrom, back, steps }) => {
         const T = __T,
           P = T.P;
         for (const t of T.TRAFFIC) {
@@ -613,22 +613,27 @@ test.describe("driving", () => {
         P.brkT = P.holdT = P.holdDir = P.aBk = 0;
         P.thr = 1;
         P.laneT = P.turnRoom = P.turnJ = null;
-        const out = [];
+        const out = [],
+          speeds = (window.__slideKph = []),
+          yaws = (window.__slideYaw = []);
         for (let i = 0; i < steps; i++) {
-          T.keys.w = true;
+          T.keys.w = i >= gasFrom;
           T.keys.d = i < steer;
+          T.keys.a = i >= steer && i < back;
           T.keys[" "] = i < hand;
           T.stepPlayer(1 / 60);
           const f = P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h),
             s = P.vz * Math.sin(P.h) - P.vx * Math.cos(P.h);
           out.push((Math.abs(Math.atan2(s, Math.abs(f))) * 180) / Math.PI);
+          speeds.push(Math.hypot(P.vx, P.vz) * 3.6);
+          yaws.push((P.r * 180) / Math.PI);
         }
-        T.keys.w = T.keys.d = T.keys[" "] = false;
+        T.keys.w = T.keys.d = T.keys.a = T.keys[" "] = false;
         // read here: the page's own frames after this call go on, and the tyres take hold again in 0.4 s
         window.__slideEnd = P.slide;
         return out;
       },
-      { car, kph, assist, steer, hand, steps }
+      { car, kph, assist, steer, hand, gasFrom, back, steps }
     );
 
   test("a handbrake slide carries on for a moment after the handbrake is let go, with driving assist on or off", async ({ game }) => {
@@ -643,16 +648,45 @@ test.describe("driving", () => {
       }
   });
 
-  test("without the handbrake, gas and full steering slide the car only with driving assist off, and only when held", async ({ game }) => {
-    for (const car of ["golf", "mustang", "challenger", "gtr", "gt3"]) {
-      const max = async (o) => Math.max(...(await slide(game, { car, kph: 60, steer: 75, steps: 75, ...o })));
-      expect(await max({ assist: true }), `${car}, assist on: degrees`).toBeLessThan(6);
-      expect(await max({ assist: false }), `${car}, assist off: degrees`).toBeGreaterThan(14);
-      expect(await max({ assist: false, kph: 100 }), `${car}, assist off, 100 km/h: degrees`).toBeGreaterThan(12);
-      expect(await max({ assist: false, steer: 18 }), `${car}, assist off, a 0.3 s press: degrees`).toBeLessThan(6);
-      const after = await slide(game, { car, kph: 60, assist: false, steer: 72, steps: 72 + 36 });
-      expect(after[after.length - 1], `${car}: degrees 0.6 s after letting go of the wheel`).toBeLessThan(3);
-    }
+  // from 80 km/h it went down to 26 within a second and to a stop after two (Jo Yee's video, 31 Dec 2026)
+  test("a handbrake drift keeps most of its speed, and the car doesn't spin", async ({ game }) => {
+    for (const assist of [true, false])
+      for (const car of ["golf", "challenger", "gtr", "gt3"]) {
+        const name = `${car}, assist ${assist ? "on" : "off"}`;
+        const angle = await slide(game, { car, kph: 80, assist, steer: 90, hand: 30, gasFrom: 30, steps: 75 });
+        const kph = await game.eval(() => window.__slideKph);
+        test.info().annotations.push({ type: name, description: JSON.stringify([15, 30, 45, 60, 75].map((i) => [Math.round(angle[i - 1]), Math.round(kph[i - 1])])) });
+        expect(kph[59], `${name}: km/h half a second after the handbrake is let go`).toBeGreaterThan(55);
+        expect(angle[59], `${name}: still drifting then, degrees`).toBeGreaterThan(12);
+        expect(Math.max(...angle), `${name}: widest angle, degrees`).toBeLessThan(60);
+      }
+  });
+
+  // steering against a slide used to keep it going: the tail came round 11° the other way at 114° a second
+  test("steering against a handbrake slide catches it: the tail swings back a little, not violently", async ({ game }) => {
+    for (const car of ["golf", "challenger", "gtr", "gt3"])
+      for (const kph of [60, 80]) {
+        const angle = await slide(game, { car, kph, assist: false, steer: 42, hand: 42, gasFrom: 42, back: 72, steps: 150 });
+        const yaw = await game.eval(() => window.__slideYaw);
+        const name = `${car}, ${kph} km/h`,
+          straight = angle.findIndex((a, i) => i > 42 && a < 1.5);
+        test.info().annotations.push({ type: name, description: JSON.stringify({ straight, swing: Math.max(...angle.slice(straight)), yaw: Math.min(...yaw) }) });
+        expect(straight, `${name}: steps until the car points the way it goes`).toBeGreaterThan(42);
+        expect(straight, `${name}: steps until the car points the way it goes`).toBeLessThan(42 + 36);
+        expect(Math.max(...angle.slice(straight)), `${name}: the tail's swing the other way, degrees`).toBeLessThan(8);
+        expect(Math.min(...yaw), `${name}: fastest turn back, degrees a second`).toBeGreaterThan(-95);
+        expect(angle[149], `${name}: degrees at the end`).toBeLessThan(1);
+      }
+  });
+
+  // with driving assist off it did, about 20° after 0.35 s, and slid the car out of ordinary bends (Jo Yee's video, 31 Dec 2026)
+  test("without the handbrake, gas and full steering never slide the car, with driving assist on or off", async ({ game }) => {
+    for (const car of ["golf", "mustang", "challenger", "gtr", "gt3"])
+      for (const assist of [true, false])
+        for (const kph of [60, 100]) {
+          const max = Math.max(...(await slide(game, { car, kph, assist, steer: 75, steps: 75 })));
+          expect(max, `${car}, assist ${assist ? "on" : "off"}, ${kph} km/h: degrees`).toBeLessThan(6);
+        }
   });
 
   test("a car put back on the road in the middle of a slide has its grip back", async ({ game }) => {
