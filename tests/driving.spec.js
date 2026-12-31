@@ -648,7 +648,7 @@ test.describe("driving", () => {
       }
   });
 
-  // from 80 km/h it went down to 26 within a second and to a stop after two (Jo Yee's video, 31 Dec 2026)
+  // from 80 km/h it was down to 34 within a second (measured over the ground; the speedometer, which leaves out sideways speed, said 26 in Jo Yee's video, 31 Dec 2026)
   test("a handbrake drift keeps most of its speed, and the car doesn't spin", async ({ game }) => {
     for (const assist of [true, false])
       for (const car of ["golf", "challenger", "gtr", "gt3"]) {
