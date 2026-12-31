@@ -7224,7 +7224,7 @@ function boomClear(px,pz,fx,fz,back){
     obstaclesNear(x,z,3.6,o=>{if(hit)return;
       if(o.c){if(o.r>=.36&&Math.hypot(x-o.x,z-o.z)<o.r+2.6)hit=true}
       else if(Math.min(o.hx,o.hz)>=.6){const dx=x-o.x,dz=z-o.z,lx=dx*o.cs-dz*o.sn,lz=dx*o.sn+dz*o.cs;if(Math.abs(lx)<o.hx+.6&&Math.abs(lz)<o.hz+.6)hit=true}});
-    if(hit)return Math.max(2.6,d-.8)}
+    if(hit)return Math.max(3.6,d-.8)}
   return back;
 }
 // lowest the chase camera may sit at (x,z): clear of the road or ground under it (the road can stand
@@ -7242,14 +7242,18 @@ function camFloor(x,z,p){
 // the chase camera: height above the car, how far ahead it aims and at what height. It sits high enough, and
 // aims far enough ahead, that the road and the cars in front show over the roof (it was 2 m up aiming 9 m ahead,
 // and the car hid two thirds of the road from 12 to 45 m ahead; now about a third)
-const CAMV={up:3.0,ahead:24,lookY:1.2};
+const CAMV={up:3.0,ahead:24,lookY:1.2},CAR_MID=.7;
 function camWant(dt,at){
   const p=at||pc.G.position,v=Math.abs(speedF()),f={x:Math.sin(camYaw),z:Math.cos(camYaw)},big=pc.shape==="suv"?1.2:1;
   const full=(camMode===0?6.6+Math.min(1.6,v*.02):11.5+Math.min(3,v*.04))*big,clear=boomClear(p.x,p.z,f.x,f.z,full);
   // by time, not by frame: at 30 frames a second it came back from a wall half as fast as at 60
-  camBoom=camBoom===null?clear:lerp(camBoom,clear,1-Math.pow(clear<camBoom?.65:.95,dt*60));
-  const back=Math.min(full,camBoom),up=(camMode===0?CAMV.up:3.8)*big+(full-back)*.18,ah=camMode===0?CAMV.ahead:9;
-  return{pos:new V3(p.x-f.x*back,p.y+up,p.z-f.z*back),look:new V3(p.x+f.x*ah,p.y+(camMode===0?CAMV.lookY:1.4)*big,p.z+f.z*ah),fov:(camMode===0?58:60)+Math.min(13,v*.15)};
+  camBoom=camBoom===null?clear:lerp(camBoom,clear,1-Math.pow(clear<camBoom?.78:.95,dt*60));
+  const back=Math.min(full,camBoom),up0=(camMode===0?CAMV.up:3.8)*big,up=up0+(full-back)*.18,ah=camMode===0?CAMV.ahead:9,lookY=(camMode===0?CAMV.lookY:1.4)*big;
+  // Pushed in close by a tree, it went on looking as far ahead as ever, over the car: with 4 m left the car was below the
+  // edge of the picture (Jo Yee's videos, 1 Jan 2027). It looks down just enough to keep the car's middle (CAR_MID m up) as
+  // far under the centre of the picture as it is with room behind
+  const tilt=Math.atan((up-CAR_MID)/back)-Math.atan((up0-CAR_MID)/full)+Math.atan((up0-lookY)/(full+ah));
+  return{pos:new V3(p.x-f.x*back,p.y+up,p.z-f.z*back),look:new V3(p.x+f.x*ah,p.y+up-Math.tan(tilt)*(back+ah),p.z+f.z*ah),fov:(camMode===0?58:60)+Math.min(13,v*.15)};
 }
 // after a teleport the car mesh only moves on the next frame, so aim from the physics position
 function snapCam(){if(!pc)return;camYaw=P.h;camBoom=null;resetCockpitMotion();if(camMode<2){const c=camWant(0,new V3(P.x,P.y,P.z));camP.copy(c.pos);camL.copy(c.look)}}

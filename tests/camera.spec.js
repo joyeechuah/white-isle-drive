@@ -230,3 +230,65 @@ test.describe("camera", () => {
     for (const [name, d] of Object.entries(r)) expect(Math.max(...d) - Math.min(...d), `${name}: ${d.map((x) => x.toFixed(2)).join(", ")} m`).toBeLessThan(0.05);
   });
 });
+
+// among trees the camera comes in close, and it went on aiming 24 m ahead: the car dropped out of the bottom of the picture
+// (Jo Yee's videos, 1 Jan 2027)
+test.describe("close to trees and buildings", () => {
+  test.use({ viewport: { width: 912, height: 412 } });
+  test("the car stays in the picture when something pushes the camera in", async ({ game }) => {
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    const r = await game.eval(() => {
+      const T = __T,
+        P = T.P,
+        V = T.camera.position.constructor,
+        out = [];
+      let seed = 5;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (const view of ["chase", "far"]) {
+        T.camMode = view === "chase" ? 0 : 1;
+        for (let i = 0; i < 4000; i++) {
+          const a = rnd() * 6.28,
+            far = rnd() * 800,
+            x = Math.cos(a) * far,
+            z = Math.sin(a) * far;
+          let free = T.groundH(x, z) > 3;
+          T.obstaclesNear(x, z, 3, () => (free = false));
+          if (!free) continue;
+          P.x = x;
+          P.z = z;
+          P.h = rnd() * 6.28;
+          P.vx = P.vz = 0;
+          P.y = P.ty = T.surfH(x, z);
+          T.pc.G.position.set(P.x, P.y, P.z);
+          T.pc.G.rotation.set(0, P.h, 0);
+          T.pc.G.updateMatrixWorld(true);
+          T.camBoom = null;
+          T.snapCam();
+          for (let k = 0; k < 30; k++) T.updateCam(1 / 60);
+          T.camera.updateMatrixWorld(true);
+          const mid = new V(0, 0.7, 0);
+          T.pc.G.localToWorld(mid).project(T.camera);
+          out.push({ view, boom: T.camBoom, y: mid.y });
+        }
+      }
+      T.camMode = 0;
+      return out;
+    });
+    for (const [view, whole] of [["chase", 6.5], ["far", 11.4]]) {
+      const all = r.filter((x) => x.view === view),
+        close = all.filter((x) => x.boom < whole - 1.5),
+        usual = all.filter((x) => x.boom > whole).map((x) => x.y);
+      expect(close.length, `${view}: places with something behind the car`).toBeGreaterThan(3);
+      // -1 is the bottom edge, 0 the middle
+      for (const x of close) {
+        expect(x.y, `${view}, ${x.boom.toFixed(1)} m back: the car's middle in the picture`).toBeGreaterThan(-0.6);
+        expect(x.y, `${view}, ${x.boom.toFixed(1)} m back: the car's middle in the picture`).toBeLessThan(-0.1);
+      }
+      // with room behind it is where it was
+      expect(usual.length).toBeGreaterThan(1000);
+      for (const y of [Math.min(...usual), Math.max(...usual)]) expect(Math.abs(y - (view === "chase" ? -0.51 : -0.275)), `${view}: ${y}`).toBeLessThan(0.05);
+    }
+  });
+});
