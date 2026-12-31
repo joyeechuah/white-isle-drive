@@ -4540,6 +4540,9 @@ function seatCar(o,G,x,z,yaw,wb,tr,dt,ride){
 }
 function speedF(){return P.vx*Math.sin(P.h)+P.vz*Math.cos(P.h)}
 function kphNow(){return Math.abs(speedF())*3.6}
+// how fast the car covers the ground, sideways included. kphNow is the part along the car's nose, for the gearbox and the
+// traffic: in a slide it read half the real speed on the dials, at speed radars and at a contract's stop
+function groundKph(){return Math.hypot(P.vx,P.vz)*3.6}
 // handling tune (one place so it can be balanced against the race AI, whose acceleration uses pBase and pAcc too).
 // Nov 2026 playtest: engines 15% stronger (pBase, pAcc); the corner-speed assist takes bends closer to the tyres'
 // grip (csGrip, was .76); at speed the wheel turns in more slowly and short presses are softer (rUpHi was 3.4,
@@ -4995,7 +4998,7 @@ function updateTraffic(dt){
       // One in view stays until it leaves the view, so the cap is a target rather than a hard limit
       if(townN>=TOWN_CAP&&(dx*cf.x+dz*cf.z)/Math.max(d,1)<.2&&d>25){t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true);if(!nearTown(t))continue}
       townN++}}
-  const pf=fwdOf(P.h),kph=kphNow();
+  const pf=fwdOf(P.h),kph=groundKph();
   for(const t of TRAFFIC){
     if(!t.e){if(bubble&&t.lost)t.lost=!spawnTraffic(t,220,560,true);continue}
     tickDamage(t,dt);
@@ -5084,7 +5087,7 @@ function streakLost(how){if(FR.pts>200)toast("STREAK LOST",how+" with "+fmtCr(FR
 function streakCrash(){streakLost("Crashed")}
 function updateStreak(dt){
   if(ev||job){streakReset();return}
-  const kph=kphNow();
+  const kph=groundKph();
   if(kph>150&&!P.air)streakAction("SPEED",(kph-150)*.9*dt,false);
   const nr=P.nr;
   if(nr&&P.onRoad&&nr.e.type!=="drive"&&kph>70){
@@ -5469,13 +5472,14 @@ function updateRadars(dt){
   radLast.x=P.x;radLast.z=P.z;radLast.v=v;
   for(const r of RADARS){
     const dx=P.x-r.x,dz=P.z-r.z,al=dx*r.dx+dz*r.dz,side=Math.abs(dx*-r.dz+dz*r.dx);
-    if(r.prev!==null&&Math.sign(al)!==Math.sign(r.prev)&&side<r.half&&Math.abs(al)<15){
-      const kph=Math.round(kphNow()),best=save.radar[r.id]||0;
+    if(r.prev!==null&&al*r.prev<0&&side<r.half&&Math.abs(al)<15){
+      const kph=Math.round(groundKph()),best=save.radar[r.id]||0;
       if(testDrive)toast("SPEED RADAR · "+kph+" KM/H","Test drive · records count in your own cars");
       else if(kph>best){save.radar[r.id]=kph;const cr=Math.round(kph*(best?12:18));earn(cr);toast("SPEED RADAR · "+kph+" KM/H",(best?"New record, was "+best:"First record")+" · +"+fmtCr(cr)+" CR","gold")}
       else toast("SPEED RADAR · "+kph+" KM/H","Record "+best+" km/h");
     }
-    r.prev=Math.abs(al)<60?al:null;
+    // exactly on the line is neither side: it counted the car once going onto it and again going off
+    if(al!==0)r.prev=Math.abs(al)<60?al:null;
   }
 }
 
@@ -5491,8 +5495,9 @@ function updateGPS(dt){
   for(let i=0;i<Math.min(n,90);i++){const p=R.pts[i],d=(p.x-P.x)**2+(p.z-P.z)**2;if(d<bd){bd=d;bi=i}}
   if(Math.sqrt(bd)>40&&gps.timer<=0){gps.timer=1.5;recalcGPS();return}
   if(bi>2){gps.route=makePath(R.pts.slice(bi))}
-  gps.remain=gps.route.len;
-  if(!gps.job&&Math.hypot(P.x-gps.t.x,P.z-gps.t.z)<28){toast("ARRIVED",gps.label);clearGPS();return}
+  // the road can end before the place does: it said 0 m with 80 m still to go
+  const direct=Math.hypot(P.x-gps.t.x,P.z-gps.t.z);gps.remain=Math.max(gps.route.len,direct);
+  if(!gps.job&&direct<28){toast("ARRIVED",gps.label);clearGPS();return}
   $("gpsTxt").textContent="GPS · "+(gps.remain>=1000?(gps.remain/1000).toFixed(1)+" km":Math.round(gps.remain/10)*10+" m")+" · "+gps.label;
 }
 /* ================================================================ MONEY, LEVEL, TOASTS */
@@ -6820,8 +6825,8 @@ function jobRestart(){if(!job)return false;const J=job.def;jobEnd("abandoned");r
 // once a frame while driving
 function jobTick(dt){
   if(!job)return;
-  if(job.timing){job.left-=dt;if(job.left<=0){jobEnd("failed","Out of time: "+job.def.title);return}}
-  const t=jobTarget(),d=Math.hypot(P.x-t.x,P.z-t.z),kph=kphNow();
+  if(job.timing){job.left-=dt;if(job.left<=1e-8){jobEnd("failed","Out of time: "+job.def.title);return}}
+  const t=jobTarget(),d=Math.hypot(P.x-t.x,P.z-t.z),kph=groundKph();
   if(d<JOB_R&&kph<JOB_KPH){
     const J=job.def;job.stop++;
     if(job.stop>=J.stops.length){jobEnd("completed");return}
@@ -7490,7 +7495,7 @@ function endTestDrive(){
 let promptAct=null;
 function updatePrompt(){
   let best=null,bd=1e9;
-  if(!ev&&kphNow()<38){
+  if(!ev&&groundKph()<38){
     const hm=gW(0,-8),c=[];
     // the dealer sits back from the street: 24 m reaches it from the road, where map travel drops you
     if(testDrive)c.push({x:DEALER_MARK.x,z:DEALER_MARK.z,r:24,t:"Return the test car",a:endTestDrive});
@@ -8135,14 +8140,15 @@ function updateHUD(dt){
   const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5,dt);
   const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(gasIn()&&kB())&&!slidingAcross(),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
-  drawSpeedo(kph,gi.rpm*8,gi.g);
+  // the gears go by the speed along its nose (kph), the dials by the speed over the ground
+  drawSpeedo(groundKph(),gi.rpm*8,gi.g);
   assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
   const slowing=assistCueT>0,cue=slowing&&assistCueS<CUE_SHOW-1e-6;assistCueS=slowing?assistCueS+dt:0;
   if($("bG").classList.contains("held")!==slowing)$("bG").classList.toggle("held",slowing);
   if($("assistCue").classList.contains("hide")===cue)show("assistCue",cue);
   if(camMode===3&&!lookingBehind){
     GAUGE.acc+=dt;
-    if(GAUGE.acc>=GAUGE.step){GAUGE.acc=GAUGE.acc>GAUGE.step*2?0:GAUGE.acc-GAUGE.step;drawGauges(kph,gi.rpm*8,gi.g)}
+    if(GAUGE.acc>=GAUGE.step){GAUGE.acc=GAUGE.acc>GAUGE.step*2?0:GAUGE.acc-GAUGE.step;drawGauges(groundKph(),gi.rpm*8,gi.g)}
   }else GAUGE.acc=GAUGE.step;
   const fr=$("streak");fr.classList.toggle("off",!(FR.pts>0&&!ev));
   if(FR.pts>0){$("frLab").textContent=FR.label;$("frPts").textContent=fmtCr(FR.pts);$("frMul").textContent="x"+FR.mult.toFixed(2).replace(/0$/,"");$("frBar").style.width=clamp(FR.timer/4,0,1)*100+"%"}
