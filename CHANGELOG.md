@@ -16,6 +16,7 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **After a pause:** a steering or brake press right after RESUME starts afresh instead of carrying on from the one before.
 - **Drift points:** a car knocked sideways by a wall or another car scores nothing for it. A crash used to end the streak and start the next one with DRIFT.
 - **Cockpit view:** it opens at 80° instead of 66°, so you see more of the road without looking for COCKPIT FOV in the pause menu. A saved 66° moves over once; any other angle stays as it was.
+- **BRAKE warning:** with driving assist off, the BRAKE button lights up and a sign says BRAKE when you are too fast for the bend or the end of the road ahead, and goes out when you are slow enough. It never touches the car. With assist on nothing changes.
 - **Rain you can see:** RAIN now has falling drops, which stream towards you as you speed up, stay out of the cabin and hold still in a photo.
 - **Driving on the left:** stop lines and speed limit signs are on the side in use, and change over with DRIVE ON.
 - **The island:** the dealership's forecourt no longer swallows the wheels; hillside villas stand on low foundations across the whole island, have solid side wings and no trees growing through them; each bush slows the car once.
