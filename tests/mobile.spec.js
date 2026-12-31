@@ -403,6 +403,50 @@ test.describe("going landscape from an upright phone", () => {
       };
     }, can);
 
+  test("PLAY turns the game sideways by itself, and leaving full screen from the pause menu is remembered", async ({ game, page }) => {
+    await phone(page, true);
+    await game.open({ autostart: false });
+    await page.locator("#lstart").tap({ timeout: 180_000 });
+    await expect(page.locator("#howto")).toBeVisible();
+    expect(await game.eval(() => window.__asked)).toEqual(["full screen", "landscape"]);
+    await expect(page.locator("#turn")).toBeHidden();
+    await page.setViewportSize({ width: 915, height: 412 });
+    await page.locator("#howGo").tap();
+    await game.waitState("GARAGE");
+    await game.driveOut();
+    await game.park();
+    // the phone's back gesture leaves full screen: the game pauses, and that isn't taken for a wish to stay upright
+    await game.eval(() => document.exitFullscreen());
+    await game.waitState("PAUSE");
+    expect(await game.eval(() => __T.save.upright)).toBe(false);
+    await page.setViewportSize({ width: 412, height: 780 });
+    await page.locator("#pLand").tap();
+    await expect(page.locator("#pLand")).toHaveText("LEAVE FULL SCREEN");
+    await page.locator("#pLand").tap();
+    expect((await game.readSave()).upright).toBe(true);
+  });
+
+  test("PLAY leaves the game upright for a player who chose that", async ({ game, page }) => {
+    await phone(page, true);
+    await game.open({ autostart: false, save: { upright: true } });
+    await page.locator("#lstart").tap({ timeout: 180_000 });
+    await expect(page.locator("#howto")).toBeVisible();
+    expect(await game.eval(() => window.__asked)).toEqual([]);
+    await expect(page.locator("#turn")).toBeHidden();
+  });
+
+  test("where the browser can't turn the screen, PLAY asks for the phone to be turned, over How to play", async ({ game, page }) => {
+    await phone(page, false);
+    await game.open({ autostart: false });
+    await page.locator("#lstart").tap({ timeout: 180_000 });
+    await expect(page.locator("#howto")).toBeVisible();
+    await expect(page.locator("#turn")).toBeVisible();
+    await page.locator("#turnNo").tap();
+    await expect(page.locator("#turn")).toBeHidden();
+    await expect(page.locator("#howto")).toBeVisible();
+    expect((await game.readSave()).upright).toBe(true);
+  });
+
   test("switching tilt steering on asks for landscape at once, and one tap turns the game", async ({ game, page }) => {
     await phone(page, true);
     await game.open();

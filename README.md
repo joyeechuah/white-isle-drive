@@ -68,7 +68,7 @@ The pause menu opens photo mode, Instant Replay, the Island Passport, the Contra
 - Garage touch controls that support pinch-zoom from the lower information panel, plus stable three-finger pinch handoffs; controller actions don't accidentally activate a second screen
 - Five recorded tracks cover the title reveal, garage and customization, daytime cruising, late-night driving and races. Music plays more quietly behind driving menus.
 - Engine, tyre, surface and impact sound synthesised live with the Web Audio API
-- Responsive HUD for desktop and touch screens in landscape or portrait. On a phone held upright, the LANDSCAPE button turns the game sideways and fills the screen (Android; an iPhone is turned by hand)
+- Responsive HUD for desktop and touch screens in landscape or portrait. On a phone, PLAY turns the game sideways and fills the screen (Android; an iPhone is turned by hand). It remembers a player who chooses to stay upright, and the LANDSCAPE button turns it again
 - Optional cloud save: play as a guest, or choose SAVE MY PROGRESS to sign in with Google and back up your credits, cars, customisations and achievements, then carry on from another device. A copy always stays in the browser for offline play, the game shows when it last backed up, and if this device and your account have different progress it asks which to keep (see [CLOUD_SETUP.md](CLOUD_SETUP.md))
 
 ## Featured

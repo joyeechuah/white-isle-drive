@@ -205,7 +205,7 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
 /* a phone held upright: one tap turns the game sideways (goLandscape). Over the steering buttons, away from the handbrake */
 #turnChip{display:none;position:absolute;left:calc(16px + var(--sl));bottom:calc(108px + var(--sb));min-height:44px;align-items:center;gap:8px;padding:0 14px;border-radius:22px;background:var(--acc);color:#14181d;border:0;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:auto;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.38)}
 @media (orientation:portrait) and (max-width:560px){#turnChip{display:flex}}
-#turn{z-index:73}
+#turn{z-index:210}
 #turnText{font-size:14px;line-height:1.5;margin:0 0 12px}
 #turn .mbtn{min-height:48px}
 
@@ -699,7 +699,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <section id="howNew"><h3>What's new</h3><ul>
       <li><b>31 Dec</b>Handbrake slides, and drifting with driving assist off</li>
       <li><b>31 Dec</b>You can see the rain fall</li>
-      <li><b>31 Dec</b>Phones: LANDSCAPE turns the game sideways</li>
+      <li><b>31 Dec</b>Phones: the game turns itself sideways</li>
       <li><b>30 Dec</b>Driving assist slows gently for junctions</li>
     </ul></section>
     <section><h3>Driving</h3><dl>
@@ -1108,7 +1108,7 @@ const GARAGE_CAP=12;
 const COCKPIT_FOVS=[54,62,66,72,80];
 const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° DEFAULT",72:"72° WIDE",80:"80° ULTRA-WIDE"};
 const SAVE_KEY="white-isle-drive-v1";
-const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",mods:{}};
+const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:66,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,upright:false,champ:{},side:"L",mods:{}};
 let loadedV=0,saveFound=false;   // saveFound: there was a save here, and it could be read
 try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
@@ -1150,6 +1150,8 @@ try{
   if(typeof save.ghostOn!=="boolean")save.ghostOn=true;
   // steering sensitivity (0 LOW, 1 NORMAL, 2 HIGH) and tilt-to-steer on phones (off unless switched on)
   save.steer=Math.round(num(save.steer,1,0,2));if(typeof save.tilt!=="boolean")save.tilt=false;
+  // upright: this player chose to stay upright on a phone, so PLAY no longer turns the game sideways (playSideways)
+  if(typeof save.upright!=="boolean")save.upright=false;
   // which side of the road traffic keeps to: L (the default, as in Malaysia or the UK) or R (as in Spain)
   save.side=save.side==="R"?"R":"L";
   // customisation, by car: only cars that exist, only known options with values in range; the rest is dropped
@@ -4425,6 +4427,7 @@ function pollPad(){
   if(tabIdle||clOverlayOpen()){GO.stick[0]=GO.stick[1]=0;PH.stick.fill(0)}
   if(tabIdle)return;
   if(clOverlayOpen()){if(hit(1))clEscape();return}
+  if(turnOpen()&&state!=="PAUSE"){if(hit(1)||hit(9))turnClose();else padMenu("turn",hit);return}
   const inputState=state;
   if(state==="DRIVE"){if(hit(9))pauseOn();else if(hit(8))openMap();else if(hit(3))cycleCam();else if(hit(2)&&promptAct)promptAct()}
   // in the pause menu, B or Start closes a screen opened from it (passport, contracts) before the menu itself
@@ -7564,8 +7567,10 @@ $("pFov").onclick=()=>{const i=COCKPIT_FOVS.indexOf(save.cockpitFov);save.cockpi
 $("pMotion").onclick=()=>{COCKPIT_CAM.motion=!COCKPIT_CAM.motion;if(!COCKPIT_CAM.motion)resetCockpitMotion();syncPause()};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
 // Phones: the game never turned itself, so with the phone's own rotation switched off it stayed upright, tilt steering
-// included (Jo Yee, 31 Dec 2026). Android's browsers let a page in full screen hold the screen sideways; iPhones don't, so
-// there, or if the browser says no, the card asks for the phone to be turned by hand and goes once it has been
+// included (Jo Yee, 31 Dec 2026). Now PLAY turns it sideways by itself, unless the player has chosen to stay upright
+// (STAY UPRIGHT or LEAVE FULL SCREEN, kept in save.upright until they go landscape again). Android's browsers let a page
+// in full screen hold the screen sideways; iPhones don't, so there, or if the browser says no, the card asks for the phone
+// to be turned by hand and goes once it has been
 let landLock=false;
 const upright=()=>isTouch&&W<H&&W<=560;
 async function goLandscape(){
@@ -7579,14 +7584,17 @@ async function goLandscape(){
 const turnOpen=()=>!$("turn").classList.contains("hide");
 function turnShow(byHand){
   $("turnKick").textContent=save.tilt?"TILT STEERING":"LANDSCAPE";
-  $("turnText").textContent=byHand?"Turn it now. If the picture stays upright, switch on auto-rotate in your phone's quick settings (on an iPhone, switch off the rotation lock).":"Tilt steering works like a steering wheel: hold the phone sideways with both hands. You also see much more of the road.";
+  $("turnText").textContent=byHand?"You see much more of the road that way. If the picture stays upright, switch on auto-rotate in your phone's quick settings (on an iPhone, switch off the rotation lock).":"Tilt steering works like a steering wheel: hold the phone sideways with both hands. You also see much more of the road.";
   show("turnGo",!byHand);show("turn",true);$(byHand?"turnNo":"turnGo").focus({preventScroll:true})}
 function turnClose(){show("turn",false)}
+function stayUpright(on){if(save.upright!==on){save.upright=on;persist()}}
+async function playSideways(){if(upright()&&!save.upright&&!await goLandscape()&&upright())turnShow(true)}
 // from the pause menu or the button on the screen, which pauses the game first: nobody can drive while the picture turns
-async function turnTap(){if(state==="DRIVE")pauseOn();if(await goLandscape()){turnClose();syncPause();$("pRes").scrollIntoView({block:"nearest"})}else turnShow(true)}
-$("turnGo").onclick=$("turnChip").onclick=turnTap;$("turnNo").onclick=turnClose;
-$("pLand").onclick=()=>{if(landLock)document.exitFullscreen().catch(()=>{});else turnTap()};
-document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&landLock){landLock=false;if(state==="PAUSE")syncPause()}});
+async function turnTap(){stayUpright(false);if(state==="DRIVE")pauseOn();if(await goLandscape()){turnClose();syncPause();$("pRes").scrollIntoView({block:"nearest"})}else turnShow(true)}
+$("turnGo").onclick=$("turnChip").onclick=turnTap;$("turnNo").onclick=()=>{stayUpright(true);turnClose()};
+$("pLand").onclick=()=>{if(landLock){stayUpright(true);document.exitFullscreen().catch(()=>{})}else turnTap()};
+// left with the phone's back gesture while driving: the picture turns, so the game pauses
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&landLock){landLock=false;if(state==="DRIVE")pauseOn();else if(state==="PAUSE")syncPause()}});
 addEventListener("resize",()=>{if(!upright()&&turnOpen())turnClose();if(state==="PAUSE")syncPause()});
 // The picture turned: straight ahead is how the phone is held once it has settled (half a second), and until then tilting
 // doesn't steer
@@ -7678,9 +7686,9 @@ addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
   if(tabIdle||glLost)return;
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}
+  if(turnOpen()){if(k==="escape"&&!e.repeat){e.preventDefault();turnClose()}return}
   // Enter pressed on the start screen and still held mustn't go straight past How to play
   if(howOpen){if(e.repeat){if(k==="enter")e.preventDefault()}else if(k==="escape"||k==="enter"&&!kbFocusedButton()){e.preventDefault();howClose()}return}
-  if(turnOpen()){if(k==="escape"&&!e.repeat){e.preventDefault();turnClose()}return}
   if(!$("repair").classList.contains("hide")){if((k==="escape"||k==="p")&&!e.repeat){e.preventDefault();closeRepair()}return}
   // typing in a text field (the number plate) isn't driving or a shortcut; Enter or Escape leaves the field. Sliders (photo
   // mode's zoom and distance) keep the shortcuts: they used to swallow Escape, V, R and Enter while they had focus
@@ -8309,7 +8317,7 @@ function boot(){
   if(window.__autostart){setTimeout(enter,200);return}
   $("load").classList.add("ready");
   $("lmsg").textContent="Ready";$("lf").parentNode.classList.add("hide");
-  show("lstart",true);show("lhint",true);$("lstart").onclick=()=>enter();addEventListener("keydown",onKey,true);
+  show("lstart",true);show("lhint",true);$("lstart").onclick=e=>{if(e.isTrusted)playSideways();enter()};addEventListener("keydown",onKey,true);
   // signed in: PLAY carries on (the backup runs by itself); a guest can choose SAVE MY PROGRESS, which plays and opens it
   clStartScreen(()=>enter(clOpen));
   try{$("lstart").focus({preventScroll:true})}catch(e){}
