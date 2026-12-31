@@ -23,6 +23,8 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **Speed in a slide:** the speedometer, speed radars, contract stops, prompts and the free-ride streak go by how fast the car is really moving. They took only the part along its nose, so a car sliding sideways at 100 km/h read as little as 0. A radar counts you once, a courier's time runs out on the same second at every frame rate, and the GPS never shows less than the distance still to go.
 - **Instant replay:** every control fits on very small screens, and the clock no longer shows an extra digit just before ten seconds.
 - **Championships:** opening a finished cup with AGAIN and cancelling, or quitting its first round, keeps the last score.
+- **Traffic:** a car coming up behind you on the highway stops in time when you stand still, and drives round you by the lane going its way, once that lane is free, instead of the oncoming one. Changing DRIVE ON, a reset, leaving the dealership and a race start never put another car on top of yours.
+- **Race starts:** the car stands still until GO on a sloping grid, and with AUTO GAS on it sets off at GO after a reset too.
 - **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
 - **Safari:** pressing APPLY straight after typing a number plate works the first time.
 - **Easier to read:** the start screen's messages and the replay's title have a dark backing, and on an upright phone the dealership shows the whole car, clear of its name.
