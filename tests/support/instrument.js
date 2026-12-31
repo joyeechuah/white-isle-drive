@@ -21,7 +21,7 @@ const NAMES = (
   "NODES P PASSPORT_BONUS PH PHOTO_LOOKS PZ RADARS RES ROADS SAVE_KEY SHOW STARTERS TODS TRAFFIC VTL W " +
   "adaptRes updateRadars applyDayNight aquaLight attachCar camMode camera carById closeDealer closeMap curCar curId cycleCam dPick dSel " +
   "discoverLandmark drawMap driveUpdate collidePlayer showDamageSmoke spawnTraffic earn edgePos endTestDrive ev fastTravel finishEvent updateEvent endEvent fishT fitZoom updateHUD " +
-  "foam foundCount gPick gSel gW goDrive goGarage gps grassT groundH hudOn job jobEnd jobRestart jobStart " +
+  "WARN brakeSoon foam foundCount gPick gSel gW goDrive goGarage gps grassT groundH hudOn job jobEnd jobRestart jobStart " +
   "jobTarget jobsClose jobsOpen keys mapToWorld mapZoomAt nearestRoad nearestRoadGlobal openDealer openIntro " +
   "openMap updateCam camBoom shake openMapPopup pad passportClose passportOpen pauseOff pauseOn pc persist photoCapture photoEnter " +
   "photoExit photoLook photoLookSet photoReset photoRollSet photoSteerSet photoGridSet photoTrafficSet phMmToFov phFovToMm prNow promptAct renderer resetToRoad routeBetween save scene " +
