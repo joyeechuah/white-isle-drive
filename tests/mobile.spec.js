@@ -600,7 +600,7 @@ test.describe("going landscape from an upright phone", () => {
         __T.pauseOff();
       });
       expect(await tilt(20, side * 50), "nearly round").toBe(0);
-      await expect(page.locator("#tiltTxt")).toHaveText("HOLD PHONE SIDEWAYS");
+      await expect(page.locator("#tiltTxt")).toHaveText("HOLD SIDEWAYS");
       // held sideways and level: straight ahead, and it steers from there
       expect(await tilt(1, side * 60), "level").toBe(0);
       await expect(page.locator("#tiltTxt")).toHaveText("TAP TO RECENTRE");

@@ -361,21 +361,22 @@ test.describe("on-screen buttons", () => {
       }
       return out;
     });
-    expect(r).toEqual({ "bL to bR": "L R", "bR to bL": "R L", "bB to bG": "B G", "bG to bB": "G B" });
+    // in the middle between the steering buttons nothing is pressed; between the pedals a thumb keeps the one it left
+    expect(r).toEqual({ "bL to bR": "L  R", "bR to bL": "R  L", "bB to bG": "B G", "bG to bB": "G B" });
   });
 
-  test("a finger trembling between two buttons stays with the one it was on", async ({ game }) => {
+  test("a finger trembling between two pedals stays with the one it was on", async ({ game }) => {
     const changes = await game.eval(() => {
-      const a = mid("bL"),
-        b = mid("bR");
-      let last = finger("bL", "pointerdown", a.x, a.y),
+      const a = mid("bG"),
+        b = mid("bB");
+      let last = finger("bG", "pointerdown", a.x, a.y),
         n = 0;
       for (let i = 0; i < 60; i++) {
-        const now = finger("bL", "pointermove", (a.x + b.x) / 2 + (i % 2 ? 2 : -2), a.y);
+        const now = finger("bG", "pointermove", (a.x + b.x) / 2, (a.y + b.y) / 2 + (i % 2 ? 2 : -2));
         if (now !== last) n++;
         last = now;
       }
-      finger("bL", "pointerup", a.x, a.y);
+      finger("bG", "pointerup", a.x, a.y);
       return n;
     });
     expect(changes).toBe(0);
