@@ -689,6 +689,57 @@ test.describe("driving", () => {
         }
   });
 
+  // a stick or tilt at just over half way held a slide three times as long as just under: 0.1 degrees of tilt more turned the
+  // car 6 degrees further in a second (source audit, 31 Dec 2026)
+  for (const fps of [30, 60, 120])
+    test(`a little more steering turns a sliding car a little more, at any point of a stick or of tilt (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          e = T.EDGES.filter((e) => e.type === "highway").sort((a, b) => b.len - a.len)[0],
+          q = T.edgePos(e, e.len / 2),
+          out = [];
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.c.G.visible = false;
+          t.wx = t.wz = 1e6;
+        }
+        T.save.assist = T.save.auto = false;
+        T.attachCar("gtr");
+        T.GP.on = true;
+        for (const damage of [0, 73])
+          for (const way of ["into the slide", "against it"]) {
+            const turned = [];
+            for (let i = 20; i <= 100; i++) {
+              P.x = q.x;
+              P.z = q.z;
+              T.resetToRoad(false);
+              P.h = 0;
+              P.vx = 0;
+              P.vz = 22.2;
+              P.thr = 1;
+              P.damage = damage;
+              for (let k = 0; k < 1.5 * fps; k++) {
+                const hand = k < 0.5 * fps;
+                T.keys[" "] = hand;
+                T.keys.w = !hand;
+                T.GP.steer = way === "against it" ? (hand ? 1 : -i / 100) : i / 100;
+                T.stepPlayer(1 / fps);
+              }
+              turned.push((P.h * 180) / Math.PI);
+            }
+            const steps = turned.slice(1).map((h, i) => Math.abs(h - turned[i]));
+            out.push({ damage, way, most: Math.max(...steps), at: (steps.indexOf(Math.max(...steps)) + 21) / 100, usual: [...steps].sort((a, b) => a - b)[40] });
+          }
+        T.keys.w = T.keys[" "] = false;
+        T.GP.on = false;
+        T.GP.steer = P.damage = 0;
+        return out;
+      }, fps);
+      test.info().annotations.push({ type: "degrees turned for 1% more steering", description: JSON.stringify(r) });
+      for (const x of r) expect(x.most, `${x.way}, ${x.damage}% damage: most degrees for 1% more steering (at ${x.at}; usually ${x.usual.toFixed(2)})`).toBeLessThan(2.2);
+    });
+
   test("a car put back on the road in the middle of a slide has its grip back", async ({ game }) => {
     await slide(game, { car: "golf", kph: 60, assist: false, steer: 30, hand: 30, steps: 30 });
     expect(await game.eval(() => window.__slideEnd)).toBe(1);

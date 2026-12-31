@@ -4782,7 +4782,9 @@ function stepPlayer(dt){
   let sa=Math.atan2(-vS,Math.max(vF,.1));
   const into=si*sa>0||Math.abs(sa)<.03;
   if(hb&&sp0>HD.slV)P.slide=1;
-  else P.slide=Math.max(0,(P.slide||0)-dt/(gas&&into&&Math.abs(si)>.5&&sp0>HD.slV?HD.slHold:Math.abs(si)>.5&&!into?HD.slCatch:HD.slEnd));
+  // the further the wheel is turned, the more it counts (all of it from three quarters on, as with a key). It switched over at
+  // half: with a stick or tilt, a hair more held the slide three times as long and threw the car round
+  else P.slide=Math.max(0,(P.slide||0)-dt*lerp(1/HD.slEnd,1/(!into?HD.slCatch:gas&&sp0>HD.slV?HD.slHold:HD.slEnd),smooth(.25,.75,Math.abs(si))));
   const kS=(7+cd.grip*8)*surf*wetLat*Math.pow(HD.slGrip,P.slide),vS0=vS;
   if(!P.air)vS*=Math.exp(-kS*dt);
   // a slide keeps most of its speed: what the tyres take off sideways goes into the way the car points
