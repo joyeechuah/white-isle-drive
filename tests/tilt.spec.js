@@ -249,6 +249,61 @@ test.describe("tilt steering", () => {
     expect(jump(r.same.seen)).toBeLessThan(0.05);
   });
 
+  // with no events at all, not even empty ones, the last reading steered on: 48% after 2.5 s, and RECENTRE set straight ahead by
+  // it (audit, 1 Jan 2027)
+  test("a sensor that goes silent stops steering, says so, and gives RECENTRE nothing to go by", async ({ game, page }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        out = {};
+      out.on = hold("wheel", 60, 28);
+      T.TILT.at -= 1000;
+      out.late = T.steerIn();
+      T.TILT.at -= 1000;
+      out.silent = T.steerIn();
+      return out;
+    });
+    expect(r.on).toBeGreaterThan(0.3);
+    expect(r).toMatchObject({ late: r.on, silent: 0 });
+    const bar = page.locator("#tiltBar");
+    await expect(bar).toHaveText("NO TILT DATA");
+    await bar.tap();
+    await page.waitForTimeout(600);
+    expect(await game.eval(() => Object.keys(__T.TILT.zero).length), "centres set").toBe(0);
+    expect(await game.eval(() => hold("wheel", 60, 28)), "and it steers again with the next reading").toBeCloseTo(r.on, 5);
+  });
+
+  // RECENTRE went on through a pause and with tilt switched off, and took the way the phone was held in the menu: 21.7 degrees,
+  // and 31% to the left with the phone level (audit, 1 Jan 2027)
+  test("a pause or switching tilt off ends a RECENTRE; switched on again it waits for a new reading", async ({ game, page }) => {
+    const bar = page.locator("#tiltBar");
+    await game.eval(() => {
+      let i = 0;
+      window.__shake = setInterval(() => hold("wheel", 60, i++ % 2 ? 4 : 14), 20);
+    });
+    await bar.tap();
+    await expect(bar).toHaveText("HOLD STILL");
+    await game.eval(() => {
+      __T.pauseOn();
+      clearInterval(window.__shake);
+      hold("wheel", 60, 22);
+    });
+    await page.waitForTimeout(700);
+    expect(await game.eval(() => Object.keys(__T.TILT.zero).length), "centres set in the menu").toBe(0);
+    await page.locator("#pTilt").tap();
+    await expect(page.locator("#pTilt")).toHaveText("TILT STEERING: OFF");
+    await game.eval(() => (window.DeviceOrientationEvent.requestPermission = async () => "granted"));
+    await page.locator("#pTilt").tap();
+    await expect(page.locator("#pTilt")).toHaveText("TILT STEERING: ON");
+    const r = await game.eval(() => {
+      __T.pauseOff();
+      return [__T.save.tilt, __T.steerIn(), hold("wheel", 60, 0), hold("wheel", 60, 28)];
+    });
+    expect(r[0]).toBe(true);
+    expect(r[1], "before the first new reading").toBe(0);
+    expect(r[2], "the phone level").toBe(0);
+    expect(r[3]).toBeGreaterThan(0.3);
+  });
+
   test("a second RECENTRE takes the place of the first one's message", async ({ game, page }) => {
     const bar = page.locator("#tiltBar");
     await game.eval(() => hold("wheel", 60, 2));

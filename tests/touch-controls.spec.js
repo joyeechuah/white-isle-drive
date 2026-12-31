@@ -190,6 +190,36 @@ test.describe("steering with the buttons", () => {
     }
   });
 
+  // held through the end of a slide the steering went 90%, 70%, 100% with the button down all along (audit, 1 Jan 2027)
+  for (const fps of [30, 60, 120])
+    test(`a button held through a handbrake slide and out of it never gives steering back (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          out = [];
+        T.attachCar("gtr");
+        for (const steer of [0, 1, 2])
+          for (const kph of [60, 80, 130]) {
+            T.save.steer = steer;
+            put(kph);
+            const s = [];
+            for (let i = 0; i < 1.5 * fps; i++) {
+              T.pad.R = true;
+              T.pad.H = i < 0.3 * fps;
+              T.stepPlayer(1 / fps);
+              s.push(T.P.steer);
+            }
+            T.pad.R = T.pad.H = false;
+            out.push({ steer, kph, drop: Math.max(...s.slice(1).map((x, i) => s[i] - x)), end: s.at(-1) });
+          }
+        T.save.steer = 1;
+        return out;
+      }, fps);
+      for (const x of r) {
+        expect(x.drop, `STEERING ${x.steer}, ${x.kph} km/h: largest step back`).toBeLessThan(0.001);
+        expect(x.end, `STEERING ${x.steer}, ${x.kph} km/h: at the end`).toBeCloseTo(1, 2);
+      }
+    });
+
   test("a button has all of the steering in a slide within 0.4 s, to hold it or to catch it", async ({ game }) => {
     const r = await game.eval(() => {
       const T = __T,
@@ -304,6 +334,31 @@ test.describe("the buttons under two thumbs", () => {
       return out;
     });
     expect(r).toEqual({ down: "G", hand: ["G", "H"], back: ["H", "G"], brake: ["G", "B"], gas: ["B", "G"], up: "" });
+  });
+
+  // the neutral space reached 3 px into both buttons: a thumb on the inner edge of LEFT that moved a pixel stopped steering
+  // (audit, 1 Jan 2027)
+  test("a thumb anywhere on LEFT or RIGHT steers, however it got there and however little it moves", async ({ game, page }) => {
+    for (const [w, h] of [[844, 390], [360, 640], [320, 568], [667, 331]]) {
+      await page.setViewportSize({ width: w, height: h });
+      const r = await game.eval(async () => {
+        await new Promise((f) => setTimeout(f, 200));
+        const out = [];
+        for (const [id, k, s] of [["bL", "L", 1], ["bR", "R", -1]]) {
+          const b = document.getElementById(id),
+            c = mid(id),
+            other = mid(id === "bL" ? "bR" : "bL"),
+            gap = { x: (c.x + other.x) / 2, y: c.y };
+          for (const inset of [1, 3, 6]) {
+            const p = { x: c.x + s * (b.offsetWidth / 2 - inset), y: c.y },
+              seen = [finger(1, "pointerdown", p), finger(1, "pointermove", { x: p.x, y: p.y + 1 }), finger(1, "pointermove", gap), finger(1, "pointermove", p), finger(1, "pointerup", p)];
+            out.push([id, inset, k, seen]);
+          }
+        }
+        return out;
+      });
+      for (const [id, inset, k, seen] of r) expect(seen, `${w} x ${h}, ${id}, ${inset} px from its inner edge: down, moved 1 px, to the middle, back, up`).toEqual([k, k, "", k, ""]);
+    }
   });
 
   test("only a button the thumb is on is pressed: beside HAND BRAKE, or off all three, GAS goes on", async ({ game }) => {
