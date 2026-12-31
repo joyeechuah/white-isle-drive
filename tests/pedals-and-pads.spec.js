@@ -79,6 +79,99 @@ test.describe("pedals", () => {
     }
   });
 
+  // AUTO GAS drove off the moment the brake was let go, so the second press, which reverses, only stopped the car again
+  // (audit, 1 Jan 2027)
+  for (const fps of [30, 60, 120])
+    test(`with AUTO GAS on, braked to a stop, a second press of the brake reverses; left alone the car sets off after a moment (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          v = () => (P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h)) * 3.6,
+          run = (s, keys = {}) => {
+            for (const k of ["s", "w"]) T.keys[k] = !!keys[k];
+            for (let i = 0; i < Math.round(s * fps); i++) T.stepPlayer(1 / fps);
+            return v();
+          },
+          stop = () => {
+            P.vx = (Math.sin(P.h) * 20) / 3.6;
+            P.vz = (Math.cos(P.h) * 20) / 3.6;
+            return run(3, { s: true });
+          },
+          out = {};
+        T.save.assist = false;
+        T.save.auto = true;
+        out.stopped = stop();
+        out.gap = run(0.3);
+        out.back = run(1, { s: true });
+        T.resetToRoad(false);
+        stop();
+        out.early = run(0.5);
+        out.later = run(1);
+        T.resetToRoad(false);
+        stop();
+        out.gas = run(0.3, { w: true });
+        T.save.auto = false;
+        T.keys.s = T.keys.w = false;
+        return out;
+      }, fps);
+      expect(Math.abs(r.stopped), "km/h, braked to a stop").toBeLessThan(0.5);
+      expect(Math.abs(r.gap), "km/h, 0.3 s after letting go").toBeLessThan(0.5);
+      expect(r.back, "km/h, after a second press of 1 s").toBeLessThan(-10);
+      expect(Math.abs(r.early), "km/h, 0.5 s after letting go").toBeLessThan(0.5);
+      expect(r.later, "km/h, 1.5 s after letting go").toBeGreaterThan(10);
+      expect(r.gas, "km/h, GAS pressed at once").toBeGreaterThan(3);
+    });
+
+  // the press before a pause counted on: in the same frame as RESUME a tap steered all the way, and the brake didn't reverse
+  // (audit, 1 Jan 2027)
+  test("after a pause a press starts afresh, also in the very frame the game goes on", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        P = T.P,
+        out = {},
+        run = (n) => {
+          for (let i = 0; i < n; i++) T.stepPlayer(1 / 60);
+        },
+        go = (kph) => {
+          P.h = 0;
+          P.vx = 0;
+          P.vz = kph / 3.6;
+          P.steer = P.steerS = 0;
+        };
+      T.save.assist = T.save.auto = false;
+      const tap = (wait) => {
+        go(80);
+        T.pad.R = true;
+        run(42);
+        T.pauseOn();
+        T.pauseOff();
+        go(80);
+        run(wait);
+        T.pad.R = true;
+        run(6);
+        T.pad.R = false;
+        return P.steer;
+      };
+      out.fresh = tap(2);
+      out.atOnce = tap(0);
+      T.resetToRoad(false);
+      T.keys.s = true;
+      P.vx = Math.sin(P.h) * 3;
+      P.vz = Math.cos(P.h) * 3;
+      run(120);
+      T.pauseOn();
+      T.pauseOff();
+      T.keys.s = true;
+      run(60);
+      out.back = (P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h)) * 3.6;
+      T.keys.s = false;
+      return out;
+    });
+    expect(r.atOnce, "steering after a 0.1 s tap right after RESUME, against a frame or two later").toBeCloseTo(r.fresh, 2);
+    expect(r.fresh).toBeLessThan(0.5);
+    expect(r.back, "km/h, the brake pressed again right after RESUME").toBeLessThan(-10);
+  });
+
   test("with AUTO GAS on, the handbrake holds a standing car: it pulled away to 33 km/h", async ({ game }) => {
     const r = await game.eval(() => {
       const T = __T;
