@@ -277,7 +277,7 @@ test.describe("dynamic weather (Milestone C PR 1)", () => {
         const P = T.P;
         P.x = start.x; P.z = start.z; P.h = startH;
         P.vx = Math.sin(startH) * speedMs; P.vz = Math.cos(startH) * speedMs;
-        P.vy = 0; P.r = 0; P.steer = 0; P.steerS = 0; P.thr = 1; P.brkT = 0; P.brkHold = false;
+        P.vy = 0; P.r = 0; P.slide = 0; P.steer = 0; P.steerS = 0; P.thr = 1; P.brkT = 0; P.brkHold = false;
         P.holdT = 0; P.holdDir = 0; P.asSat = false; P.laneT = null; P.damage = 0; P.air = false;
         T.keys.w = true; T.keys.d = true; T.keys.s = false; T.keys[" "] = false;
         let maxYaw = 0;
@@ -301,7 +301,7 @@ test.describe("dynamic weather (Milestone C PR 1)", () => {
         const P = T.P;
         P.x = start.x; P.z = start.z; P.h = startH;
         P.vx = Math.sin(startH) * speedMs; P.vz = Math.cos(startH) * speedMs;
-        P.vy = 0; P.r = 0; P.steer = 0; P.steerS = 0; P.thr = 0; P.brkT = 0; P.brkHold = false;
+        P.vy = 0; P.r = 0; P.slide = 0; P.steer = 0; P.steerS = 0; P.thr = 0; P.brkT = 0; P.brkHold = false;
         P.damage = 0; P.air = false;
         T.keys.w = false; T.keys.d = false; T.keys.s = true; T.keys[" "] = false;
         for (let i = 0; i < 360; i++) {
