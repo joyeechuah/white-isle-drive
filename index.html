@@ -4561,7 +4561,7 @@ function steerIn(){return locked?0:steerHeld()||tiltSteer()}
 // STEERING: SLOW, NORMAL or FAST scales both, and in a slide how fast the button gets to all of the steering (it was all of
 // it at once there, whatever the setting said)
 const padSteers=()=>pad.L!==pad.R&&!(keys.arrowright||keys.d||keys.arrowleft||keys.a);
-const TOUCH={r0:.24,a0:5,hold:.1,rg:.87,j0:16,back:30,yaw:26,sl0:.25,slT:.35};
+const TOUCH={r0:.24,a0:5,hold:.1,rg:1.2,j0:20,back:30,yaw:26,sl0:.25,slT:.35};
 function touchTurn(tgt,on,slide,dt,sp,rCap){
   if(!on||tgt!==P.touchDir)P.touchT=P.touchA=0;else P.touchT+=dt;
   P.touchDir=on?tgt:0;if(!on)return tgt;
