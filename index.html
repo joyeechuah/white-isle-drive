@@ -4507,7 +4507,15 @@ const kR=()=>steerIn()>.3;
 const kB=()=>brakeIn()>0;
 // auto gas waits after the car is placed at a standstill (map travel, reset, leaving the dealer)
 // until the player touches a control, so the car doesn't roll away from where it was put
-const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()||kH()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()))};
+// (the handbrake doesn't count, and holds a car that's standing or nearly so: it started one after a reset, and the car
+// pulled away against it)
+const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!(kH()&&Math.hypot(P.vx,P.vz)<3)))};
+// what the pedals and the assist's brake had built up goes when the car is put somewhere: it crept off by itself after a
+// reset at full gas
+// the brake let go, noted as it happens: let go and pressed again before the next physics step, it still counted as held,
+// so a standing car didn't reverse
+const brakeUp=()=>{if(!kB())P.brkHold=false};
+const pedalsOff=()=>{P.thr=P.brkT=P.aBk=0;P.brkHold=P.aBrk=P.aCut=false};
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
 const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
@@ -4640,6 +4648,9 @@ function laneNear(e,x){
   let best=x,bd=1e9;for(const l of RT[e.type].lanes)for(const c of [l,-l]){const d=Math.abs(x-c);if(d<bd){bd=d;best=c}}
   return best;
 }
+// sliding, more sideways than along its nose, at over 2 m/s: the car isn't standing, so the brake slows it and doesn't put
+// it in reverse
+const slidingAcross=()=>{const s=Math.abs(P.vz*Math.sin(P.h)-P.vx*Math.cos(P.h));return s>2&&s>Math.abs(speedF())};
 const REVERSE_STOP=.03; // allow for tiny residual movement, but brake a car that is still creeping forwards
 function stepPlayer(dt){
   const cd=curCar();
@@ -4663,7 +4674,7 @@ function stepPlayer(dt){
   const si=steerIn(),tgt0=Math.abs(si)>.5?Math.sign(si):0;
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
   let over=0,brkMax=HD.csBrake,late=false,turnScale=1;P.aBrk=false;P.aCut=false;
-  if(!P.holdT)P.turnRoom=P.turnJ=null;
+  if(!P.holdT||!save.assist)P.turnRoom=P.turnJ=null;
   if(save.assist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
     const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,path=null,ps=0;
     if(ev&&ev.phase==="run"&&ev.d<14){path=ev.R;ps=ev.sNow}
@@ -4710,9 +4721,9 @@ function stepPlayer(dt){
   const thrCap=gas&&!brake&&over<=0?(over===0?1:Math.min(1,-over/HD.csBand)):0,thrUp=lerp(HD.thrUp0,HD.thrUp,clamp(vF/15,0,1));
   // it eases towards how far the pedal is pressed (a controller's trigger part-way), never past it: ramping towards full
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
-  const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
+  const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
-  const bHeld=kB();if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP)P.brkHold=true;
+  const bHeld=kB(),across=slidingAcross();if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP||across)P.brkHold=true;
   if(!P.air){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
   // slows the car instead of stopping it dead. Nov 2026: was 9 to 22 m/s² in 0.7 s, which threw away speed into bends.
@@ -4722,7 +4733,7 @@ function stepPlayer(dt){
   // a brake held from moving stops the car and keeps it there; reversing takes a fresh press at a standstill
   // (holding the brake to stop used to carry straight on into reverse, up to 40 km/h)
   if(gas&&!brake&&vF<-.5)vF+=22*dt;
-  else if(brake){if(vF>.5)vF-=bF*bA*dt;else if(P.brkHold||!bHeld){const d=Math.max(bF,6)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}else vF=Math.max(vF-5*bA*dt,-HD.revMax)}
+  else if(brake){if(vF>.5)vF-=bF*bA*dt;else if(P.brkHold||!bHeld||gas){const d=Math.max(bF,6)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}else vF=Math.max(vF-5*bA*dt,-HD.revMax)}
   else if(P.thr>0&&!P.air)vF+=power*P.thr*Math.max(0,1-(vF/vMax)**2)*dt;
   if(!gas&&!brake||over>0){const dec=(.7+.00042*vF*vF)*dt;vF=Math.abs(vF)<=dec?0:vF-Math.sign(vF)*dec}
   // the assist's brake builds up over a moment, or takes hold at once for a turn begun late. It lets go at once: easing it
@@ -4800,7 +4811,7 @@ function stepPlayer(dt){
       // already on the edge at speed: steering further towards it is softened, more the closer it gets
       else if(onRoad&&sp>15&&gap<.6&&Math.sign(rT)===Math.sign(sideDrv))rT*=lerp(1,.5,aw*(1-Math.max(0,gap)/.6));
     }
-  }else if(!nr||nr.d>nr.e.half+5||sp<=4)P.laneT=null;
+  }else P.laneT=null;   // whenever it isn't holding a line it forgets it: switched off and on again, it steered back to the old lane
   P.r+=(rT-P.r)*(1-Math.exp(-dt*HD.yawResp));
   P.vx=fx*vF+rx*vS;P.vz=fz*vF+rz*vS;
   P.h-=P.r*dt;                       // positive steer = right = heading decreases
@@ -5230,7 +5241,7 @@ function startEvent(E,cup){
   const p=edgePos(R,14);
   // the grid: you on the outer side of the road, rivals beside and behind (mirrored when driving on the left)
   const S=SIDE(),L1=1.9*S,L2=-1.7*S;
-  P.x=p.x-p.dz*L2;P.z=p.z+p.dx*L2;P.h=Math.atan2(p.dx,p.dz);P.vx=P.vz=0;P.r=0;P.slide=0;P.steer=0;P.steerS=0;P.ty=surfH(P.x,P.z);P.y=P.ty;P.air=false;
+  P.x=p.x-p.dz*L2;P.z=p.z+p.dx*L2;P.h=Math.atan2(p.dx,p.dz);P.vx=P.vz=0;P.r=0;P.slide=0;P.steer=0;P.steerS=0;pedalsOff();P.ty=surfH(P.x,P.z);P.y=P.ty;P.air=false;
   if(E.type==="race"){
     // second row far enough back that the chase camera is not inside the car behind you
     const grid=[[14,L1],[3,L2],[3,L1]],used=new Set();ev.lanes=[L1,L2];AIM.forEach(m=>m&&(m.G.visible=false));
@@ -7028,7 +7039,7 @@ function updateLampLights(){
 function placeOnRoad(nr,dirSign){
   gearReset();
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
-  P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.slide=0;P.steer=0;P.steerS=0;P.air=false;
+  P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.slide=0;P.steer=0;P.steerS=0;pedalsOff();P.air=false;
   P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakLost("Put back on the road");autoHold=true;
 }
 // fade to black and run fn in the dark. Meanwhile the game is in state FADE, which takes no input and
@@ -7365,7 +7376,7 @@ function exitSeq(dt){
   audioUpd(.2+u*.4,1,1,0);
   if(u>=1){
     const h=pc.G.rotation.y,v=exitLen*1.65/dur;
-    Object.assign(P,{x:p.x,z:p.z,h,vx:Math.sin(h)*v,vz:Math.cos(h)*v,vy:0,r:0,steer:0,steerS:0,air:false,pitch,roll:0});
+    Object.assign(P,{x:p.x,z:p.z,h,vx:Math.sin(h)*v,vz:Math.cos(h)*v,vy:0,r:0,slide:0,steer:0,steerS:0,air:false,pitch,roll:0});pedalsOff();
     P.ty=surfH(p.x,p.z);P.y=P.ty;camYaw=h;
     setState("DRIVE");hudOn(true);updateMoney();replayReset();
     $("keys").style.opacity=1;setTimeout(()=>$("keys").style.opacity=0,10000);
@@ -7653,7 +7664,8 @@ rearButton.addEventListener("pointerdown",e=>{
 });
 ["pointerup","pointercancel","lostpointercapture","blur"].forEach(type=>rearButton.addEventListener(type,()=>{pad.rear=false}));
 function rearButtonKey(e){
-  if(e.key!==" "&&e.key!=="Enter")return;
+  // Space is the handbrake, also with REAR focused
+  if(e.key!=="Enter")return;
   e.preventDefault();e.stopPropagation();pad.rear=e.type==="keydown";
 }
 rearButton.addEventListener("keydown",rearButtonKey);rearButton.addEventListener("keyup",rearButtonKey);
@@ -7752,18 +7764,24 @@ addEventListener("keydown",e=>{
   else if(state==="INTRO"){if(k==="enter")$("iGo").onclick();else if(k==="escape")$("iNo").onclick();else if(k==="arrowleft"||k==="a")setDiff(save.diff-1);else if(k==="arrowright"||k==="d")setDiff(save.diff+1)}
   else if(state==="RESULT"){if(k==="enter"||k==="escape")$("rOk").onclick()}
 });
-addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;brakeUp()});
 // the pedals, and the two steering pads, each work as one strip: a thumb can roll from BRAKE onto GAS (or from left
 // to right) without lifting, and with two fingers down the one that landed or moved there last counts. Before, a
 // press stayed with the button it started on, and BRAKE held by one finger beat GAS pressed by another, so pulling
 // away after braking could do nothing, or reverse
+const PAD_STICK=8;
 for(const grp of [[["bL","L"],["bR","R"]],[["bG","G"],["bB","B"]],[["bH","H"]]]){
   const els=grp.map(([id,k])=>({el:$(id),k})),own=new Map();PAD_OWN.push(own);
-  const keyAt=(x,y)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(d<bd){bd=d;best=o.k}}return best};
-  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.t>top.t)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}};
+  // events can share one clock tick, so the order they came in decides which finger was last
+  let order=0;
+  // the button nearest the finger, but it stays with the one it is on (was) until another is PAD_STICK px nearer. A pressed
+  // button shrinks a little, which moved the line between the two: a finger there switched back and forth at every move
+  const keyAt=(x,y,was)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))-(o.k===was?PAD_STICK:0);if(d<bd){bd=d;best=o.k}}return best};
+  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}brakeUp()};
   for(const o of els){
-    o.el.addEventListener("pointerdown",e=>{e.preventDefault();try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,t:performance.now()});sync()});
-    o.el.addEventListener("pointermove",e=>{const v=own.get(e.pointerId);if(!v||els.length<2)return;const k=keyAt(e.clientX,e.clientY);if(k!==v.k){v.k=k;v.t=performance.now();sync()}});
+    o.el.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS
+      try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});
+    o.el.addEventListener("pointermove",e=>{const v=own.get(e.pointerId);if(!v||els.length<2)return;const k=keyAt(e.clientX,e.clientY,v.k);if(k!==v.k){v.k=k;v.order=++order;sync()}});
     const off=e=>{if(own.delete(e.pointerId))sync()};
     ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>o.el.addEventListener(ev,off));
     o.el.addEventListener("contextmenu",e=>e.preventDefault());
@@ -8115,7 +8133,7 @@ function updateHUD(dt){
     damage.classList.toggle("high",amount>=60);damage.classList.toggle("critical",amount>=90);
     damage.setAttribute("aria-label","Vehicle damage "+amount+" percent. Open repair options.");}
   const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5,dt);
-  const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
+  const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(gasIn()&&kB())&&!slidingAcross(),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
   assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
