@@ -1,5 +1,6 @@
 // What the pedals and the on-screen buttons tell the car: a finger between two buttons, gas and brake together, letting
-// go of the gas, a reset, and the handbrake with AUTO GAS. Found by a source audit on 31 Dec 2026 and reproduced here.
+// go of the gas, a reset, the handbrake with AUTO GAS, the brake in a slide, and the lane DRIVING ASSIST holds once it is
+// switched back on. Found by source audits on 31 Dec 2026 and reproduced here.
 // (Real touch input on the buttons is tested in tests/mobile.spec.js; these need exact positions and steps.)
 const { test, expect } = require("./support/game");
 
@@ -94,6 +95,133 @@ test.describe("pedals", () => {
     expect(Math.abs(r.waiting), "km/h, let go again").toBeLessThan(0.5);
     expect(r.going, "km/h once started").toBeGreaterThan(40);
   });
+
+  for (const fps of [30, 60, 120])
+    test(`the brake slows a car sliding sideways, and doesn't put it in reverse (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          step = (s) => {
+            for (let i = 0; i < s * fps; i++) T.stepPlayer(1 / fps);
+          },
+          v = { x: Math.sin(P.h) * 20, z: Math.cos(P.h) * 20 };
+        // across the road at 72 km/h, nothing along its nose
+        P.h += Math.PI / 2;
+        P.vx = v.x;
+        P.vz = v.z;
+        T.keys.s = true;
+        let back = 0;
+        for (let i = 0; i < fps * 2; i++) {
+          T.stepPlayer(1 / fps);
+          back = Math.min(back, fwd());
+        }
+        const kph = Math.hypot(P.vx, P.vz) * 3.6;
+        T.keys.s = false;
+        step(0.1);
+        T.keys.s = true;
+        step(1);
+        T.keys.s = false;
+        return { back, kph, again: fwd() };
+      }, fps);
+      expect(r.back, "km/h backwards while the brake was held").toBeGreaterThan(-1);
+      expect(r.kph, "km/h after 2 s").toBeLessThan(1);
+      expect(r.again, "km/h, let go and pressed again at a standstill").toBeLessThan(-3);
+    });
+
+  test("the brake let go and pressed again between two frames counts as a new press: the car stayed put", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        key = (type) => window.dispatchEvent(new KeyboardEvent(type, { key: "s", bubbles: true, cancelable: true })),
+        step = (n) => {
+          for (let i = 0; i < n; i++) T.stepPlayer(1 / 60);
+          return fwd();
+        };
+      run(60, { w: 1 });
+      key("keydown");
+      const held = step(240);
+      key("keyup");
+      key("keydown");
+      const again = step(60);
+      key("keyup");
+      return { held, again };
+    });
+    expect(Math.abs(r.held), "km/h, still held after stopping").toBeLessThan(0.5);
+    expect(r.again, "km/h, pressed again").toBeLessThan(-3);
+  });
+
+  test("Space is the handbrake also with REAR focused; Enter looks behind", async ({ game, page }) => {
+    const now = () => game.eval(() => ({ handbrake: !!__T.keys[" "], rear: !!__T.pad.rear }));
+    await page.locator("#chRear").focus();
+    await page.keyboard.down(" ");
+    expect(await now()).toEqual({ handbrake: true, rear: false });
+    await page.keyboard.up(" ");
+    expect(await now()).toEqual({ handbrake: false, rear: false });
+    await page.keyboard.down("Enter");
+    expect(await now()).toEqual({ handbrake: false, rear: true });
+    await page.keyboard.up("Enter");
+    expect(await now()).toEqual({ handbrake: false, rear: false });
+  });
+
+  test("leaving the garage starts clean: a slide, or gas held on the way in, came back out with the car", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        P = T.P;
+      Object.assign(P, { slide: 1, thr: 1, brkT: 0.8, aBk: 5, brkHold: true, aCut: true });
+      T.goGarage(true);
+      T.goDrive();
+      for (let i = 0; i < 400 && T.state === "EXIT"; i++) T.exitSeq(0.05);
+      return { state: T.state, slide: P.slide, thr: P.thr, brkT: P.brkT, aBk: P.aBk, brkHold: P.brkHold, aCut: P.aCut };
+    });
+    expect(r).toEqual({ state: "DRIVE", slide: 0, thr: 0, brkT: 0, aBk: 0, brkHold: false, aCut: false });
+  });
+
+  for (const how of ["the switch in the pause menu", "a handbrake"])
+    test(`driving assist holds the lane the car is in after ${how}: it steered back to the lane it had left`, async ({ game }) => {
+      const r = await game.eval((how) => {
+        const T = __T,
+          P = T.P,
+          e = T.EDGES.filter((e) => e.type === "highway").sort((a, b) => b.len - a.len)[0],
+          // metres right of the centre line, driving along the road
+          across = () => {
+            let best = null;
+            for (let s = 0; s < e.len; s += 2) {
+              const q = T.edgePos(e, s),
+                d = Math.hypot(P.x - q.x, P.z - q.z);
+              if (!best || d < best.d) best = { d, q };
+            }
+            return -(P.x - best.q.x) * best.q.dz + (P.z - best.q.z) * best.q.dx;
+          },
+          put = (off) => {
+            const q = T.edgePos(e, e.len * 0.3);
+            P.x = q.x - q.dz * off;
+            P.z = q.z + q.dx * off;
+            P.h = Math.atan2(q.dx, q.dz);
+            P.vx = q.dx * 22.2;
+            P.vz = q.dz * 22.2;
+            P.r = P.steer = P.steerS = 0;
+          };
+        T.save.assist = true;
+        put(2);
+        run(60, {});
+        const inner = across();
+        if (how === "a handbrake") {
+          put(5.9);
+          run(3, { " ": 1 });
+        } else {
+          document.getElementById("pAssist").click();
+          put(5.9);
+          run(30, {});
+          document.getElementById("pAssist").click();
+        }
+        const from = across();
+        run(120, {});
+        return { inner, from, to: across() };
+      }, how);
+      expect(r.inner, "metres from the centre line, inner lane").toBeCloseTo(2, 0);
+      expect(r.from, "metres from the centre line, moved over").toBeGreaterThan(5);
+      expect(r.to, "metres from the centre line, 2 s later").toBeGreaterThan(5.5);
+      expect(r.to, "metres from the centre line, 2 s later").toBeLessThan(7);
+    });
 });
 
 test.describe("on-screen buttons", () => {
