@@ -577,6 +577,91 @@ test.describe("driving", () => {
     expect(hand, "km/h one second after pulling the handbrake").toBeLessThan(lift - 10);
   });
 
+  // the car's slip angle in degrees (the free-ride DRIFT points start at 12), step by step, on the straightest wide road.
+  // GAS is held throughout; steer, hand: how long D and the handbrake are held from the start, in steps of 1/60 s
+  const slide = (game, { car, kph, assist, steer, hand = 0, steps }) =>
+    game.eval(
+      ({ car, kph, assist, steer, hand, steps }) => {
+        const T = __T,
+          P = T.P;
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.lost = false;
+          t.c.G.visible = false;
+          t.wx = t.wz = 1e6;
+        }
+        let best = null;
+        for (const e of T.EDGES) {
+          if (e.type === "drive" || e.len < 200) continue;
+          const a = T.edgePos(e, e.len / 2 - 60),
+            b = T.edgePos(e, e.len / 2 + 60),
+            score = e.half - 20 * Math.abs(Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz));
+          if (!best || score > best.score) best = { e, score };
+        }
+        T.save.assist = assist;
+        T.save.auto = false;
+        T.attachCar(car);
+        const q = T.edgePos(best.e, best.e.len / 2 - 50);
+        P.x = q.x;
+        P.z = q.z;
+        T.resetToRoad(false);
+        P.x = q.x;
+        P.z = q.z;
+        P.h = Math.atan2(q.dx, q.dz);
+        P.vx = (q.dx * kph) / 3.6;
+        P.vz = (q.dz * kph) / 3.6;
+        P.brkT = P.holdT = P.holdDir = P.aBk = 0;
+        P.thr = 1;
+        P.laneT = P.turnRoom = P.turnJ = null;
+        const out = [];
+        for (let i = 0; i < steps; i++) {
+          T.keys.w = true;
+          T.keys.d = i < steer;
+          T.keys[" "] = i < hand;
+          T.stepPlayer(1 / 60);
+          const f = P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h),
+            s = P.vz * Math.sin(P.h) - P.vx * Math.cos(P.h);
+          out.push((Math.abs(Math.atan2(s, Math.abs(f))) * 180) / Math.PI);
+        }
+        T.keys.w = T.keys.d = T.keys[" "] = false;
+        // read here: the page's own frames after this call go on, and the tyres take hold again in 0.4 s
+        window.__slideEnd = P.slide;
+        return out;
+      },
+      { car, kph, assist, steer, hand, steps }
+    );
+
+  test("a handbrake slide carries on for a moment after the handbrake is let go, with driving assist on or off", async ({ game }) => {
+    for (const assist of [true, false])
+      for (const car of ["golf", "challenger", "gtr", "gt3"]) {
+        const name = `${car}, assist ${assist ? "on" : "off"}: degrees`;
+        const held = await slide(game, { car, kph: 60, assist, steer: 90, hand: 36, steps: 90 });
+        expect(held[35], `${name} as the handbrake is let go`).toBeGreaterThan(25);
+        expect(held[35 + 24], `${name} 0.4 s later, still steering`).toBeGreaterThan(15);
+        const let_go = await slide(game, { car, kph: 60, assist, steer: 36, hand: 36, steps: 90 });
+        expect(let_go[35 + 36], `${name} 0.6 s after letting go of the handbrake and the wheel`).toBeLessThan(5);
+      }
+  });
+
+  test("without the handbrake, gas and full steering slide the car only with driving assist off, and only when held", async ({ game }) => {
+    for (const car of ["golf", "mustang", "challenger", "gtr", "gt3"]) {
+      const max = async (o) => Math.max(...(await slide(game, { car, kph: 60, steer: 75, steps: 75, ...o })));
+      expect(await max({ assist: true }), `${car}, assist on: degrees`).toBeLessThan(6);
+      expect(await max({ assist: false }), `${car}, assist off: degrees`).toBeGreaterThan(14);
+      expect(await max({ assist: false, kph: 100 }), `${car}, assist off, 100 km/h: degrees`).toBeGreaterThan(12);
+      expect(await max({ assist: false, steer: 18 }), `${car}, assist off, a 0.3 s press: degrees`).toBeLessThan(6);
+      const after = await slide(game, { car, kph: 60, assist: false, steer: 72, steps: 72 + 36 });
+      expect(after[after.length - 1], `${car}: degrees 0.6 s after letting go of the wheel`).toBeLessThan(3);
+    }
+  });
+
+  test("a car put back on the road in the middle of a slide has its grip back", async ({ game }) => {
+    await slide(game, { car: "golf", kph: 60, assist: false, steer: 30, hand: 30, steps: 30 });
+    expect(await game.eval(() => window.__slideEnd)).toBe(1);
+    await game.park();
+    expect(await game.eval(() => __T.P.slide)).toBe(0);
+  });
+
   test("every visit to the sea puts the car back on the road after 0.6 s", async ({ game }) => {
     // no traffic: a car standing where the reset puts you down (about 1 visit in 20 on the coast road) shoves the car
     // up to 2 m sideways or sets it moving, which says nothing about where the reset put it. Cars with no road and not
