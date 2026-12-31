@@ -4535,14 +4535,15 @@ const kR=()=>steerIn()>.3;
 const kB=()=>brakeIn()>0;
 // auto gas waits after the car is placed at a standstill (map travel, reset, leaving the dealer)
 // until the player touches a control, so the car doesn't roll away from where it was put
-// (the handbrake doesn't count, and holds a car that's standing or nearly so: it started one after a reset, and the car
-// pulled away against it)
-const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!(kH()&&Math.hypot(P.vx,P.vz)<3)))};
+// (the handbrake doesn't count, and AUTO GAS lets go of the gas while it is held: the car pulled away against it, and on
+// the move sped up from 80 to 108 km/h in 2 s. GAS you hold yourself still pulls, for a drift)
+const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!kH()))};
 // what the pedals and the assist's brake had built up goes when the car is put somewhere: it crept off by itself after a
 // reset at full gas
 // the brake let go, noted as it happens: let go and pressed again before the next physics step, it still counted as held,
 // so a standing car didn't reverse
-const brakeUp=()=>{if(!kB())P.brkHold=false};
+// (a finger still on BRAKE while another has gone to GAS hasn't let go of it: it reversed the car when GAS was let go)
+const brakeUp=()=>{if(!kB()&&!pad.onB)P.brkHold=false};
 const pedalsOff=()=>{P.thr=P.brkT=P.aBk=0;P.brkHold=P.aBrk=P.aCut=false};
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
@@ -4754,8 +4755,10 @@ function stepPlayer(dt){
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
   const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
-  const bHeld=kB(),across=slidingAcross();if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP||across)P.brkHold=true;
-  if(!P.air){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
+  const bHeld=kB(),across=slidingAcross();if(!bHeld)brakeUp();else if(vF>REVERSE_STOP||across)P.brkHold=true;
+  // and one standing with nothing pressed stays where it is on a slope: put back on a 13% hill it rolled 4 m in 5 s
+  const still=!gas&&!brake&&Math.abs(vF)<=REVERSE_STOP;
+  if(!P.air&&!still){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
   // slows the car instead of stopping it dead. Nov 2026: was 9 to 22 m/s² in 0.7 s, which threw away speed into bends.
   // Past the finish line it's strong at once
@@ -7894,7 +7897,8 @@ for(const grp of [[["bL","L"],["bR","R"]],[["bG","G"],["bB","B"]],[["bH","H"]]])
   // the button nearest the finger, but it stays with the one it is on (was) until another is PAD_STICK px nearer. A pressed
   // button shrinks a little, which moved the line between the two: a finger there switched back and forth at every move
   const keyAt=(x,y,was)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))-(o.k===was?PAD_STICK:0);if(d<bd){bd=d;best=o.k}}return best};
-  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}brakeUp()};
+  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}
+    if(els.some(o=>o.k==="B"))pad.onB=[...own.values()].some(v=>v.k==="B");brakeUp()};
   for(const o of els){
     o.el.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS
       try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});

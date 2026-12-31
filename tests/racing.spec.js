@@ -421,8 +421,12 @@ test.describe("races and time trials", () => {
         }
         for (let i = 0; i < 200; i++) T.driveUpdate(1 / 60);
         // the player stays at the start, marked far ahead so no rival is held back for leading: the metres they drive
-        // from 5 s to 25 s
+        // from 5 s to 25 s. Beside the road, not on the grid: marked ahead, the car can't be seen by the rival behind it, who
+        // drove into it and pushed it along for up to 330 m (in a real race they go round a car standing there)
         T.ev.s = 1e4;
+        const side = P.h + Math.PI / 2;
+        P.x += Math.sin(side) * 40;
+        P.z += Math.cos(side) * 40;
         for (let i = 0; i < 300; i++) T.driveUpdate(1 / 60);
         const s0 = T.ev.ai.reduce((s, a) => s + a.s, 0) / 3;
         for (let i = 0; i < 1200; i++) T.driveUpdate(1 / 60);

@@ -1,6 +1,6 @@
 // What the pedals and the on-screen buttons tell the car: a finger between two buttons, gas and brake together, letting
 // go of the gas, a reset, the handbrake with AUTO GAS, the brake in a slide, and the lane DRIVING ASSIST holds once it is
-// switched back on. Found by source audits on 31 Dec 2026 and reproduced here.
+// switched back on, and a car standing on a slope. Found by source audits on 31 Dec 2026 and reproduced here.
 // (Real touch input on the buttons is tested in tests/mobile.spec.js; these need exact positions and steps.)
 const { test, expect } = require("./support/game");
 
@@ -126,6 +126,107 @@ test.describe("pedals", () => {
       expect(r.back, "km/h backwards while the brake was held").toBeGreaterThan(-1);
       expect(r.kph, "km/h after 2 s").toBeLessThan(1);
       expect(r.again, "km/h, let go and pressed again at a standstill").toBeLessThan(-3);
+    });
+
+  for (const fps of [30, 60, 120])
+    test(`with AUTO GAS on, the handbrake slows a moving car: it sped up from 80 to 108 km/h (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval(
+        ([put, fps]) => {
+          const T = __T,
+            P = T.P,
+            step = (s) => {
+              for (let i = 0; i < s * fps; i++) T.stepPlayer(1 / fps);
+              return fwd();
+            },
+            out = {};
+          for (const assist of [false, true])
+            for (const kph of [10, 11, 40, 80]) {
+              new Function("return " + put)()(kph);
+              T.save.auto = true;
+              T.save.assist = assist;
+              // a press of the gas starts it after the reset, as in play
+              T.keys.w = true;
+              T.stepPlayer(1 / fps);
+              T.keys.w = false;
+              T.keys[" "] = true;
+              const held = step(2);
+              T.keys[" "] = false;
+              out[`${kph} km/h, assist ${assist}`] = { kph, held, after: step(2) };
+            }
+          // gas you hold yourself still pulls against it, for a drift
+          new Function("return " + put)()(60);
+          T.save.assist = T.save.auto = false;
+          T.keys.w = T.keys[" "] = true;
+          step(0.5);
+          out.own = P.thr;
+          T.keys.w = T.keys[" "] = false;
+          return out;
+        },
+        [PUT.toString(), fps]
+      );
+      const { own, ...rest } = r;
+      for (const [name, x] of Object.entries(rest)) {
+        expect(x.held, `${name}: km/h after 2 s of handbrake`).toBeLessThan(Math.max(1, x.kph - 10));
+        expect(x.after, `${name}: km/h 2 s after letting go of it`).toBeGreaterThan(x.held + 15);
+      }
+      expect(own, "throttle with GAS and the handbrake held").toBeGreaterThan(0.9);
+    });
+
+  for (const fps of [30, 60, 120])
+    test(`a car standing on a slope stays there until it is driven (${fps} steps a second): it rolled back 3 m in 5 s`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          step = (s) => {
+            for (let i = 0; i < s * fps; i++) T.stepPlayer(1 / fps);
+          };
+        // the steepest straight piece of road
+        let best = null;
+        for (const e of T.EDGES)
+          for (let s = 30; s < e.len - 30; s += 10) {
+            const a = T.edgePos(e, s - 8),
+              b = T.edgePos(e, s + 8),
+              q = T.edgePos(e, s),
+              slope = (T.surfH(b.x, b.z) - T.surfH(a.x, a.z)) / 16;
+            if (e.type !== "drive" && a.dx * b.dx + a.dz * b.dz > 0.995 && (!best || Math.abs(slope) > Math.abs(best.slope))) best = { q, slope };
+          }
+        const out = { slope: Math.abs(best.slope) * 100 };
+        T.save.auto = false;
+        for (const way of ["up", "down"]) {
+          const d = (best.slope > 0) === (way === "up") ? 1 : -1,
+            put = (kph) => {
+              P.x = best.q.x;
+              P.z = best.q.z;
+              T.resetToRoad(false);
+              P.x = best.q.x;
+              P.z = best.q.z;
+              P.h = Math.atan2(best.q.dx * d, best.q.dz * d);
+              P.ty = P.y = T.surfH(P.x, P.z);
+              P.vx = (best.q.dx * d * kph) / 3.6;
+              P.vz = (best.q.dz * d * kph) / 3.6;
+            };
+          put(0);
+          step(5);
+          out[way] = Math.hypot(P.x - best.q.x, P.z - best.q.z);
+          T.keys.w = true;
+          step(1.5);
+          T.keys.w = false;
+          out[way + " with gas"] = fwd();
+          put(0);
+          T.keys.s = true;
+          step(1.5);
+          T.keys.s = false;
+          out[way + " in reverse"] = fwd();
+        }
+        return out;
+      }, fps);
+      expect(r.slope, "per cent").toBeGreaterThan(8);
+      expect(r.up, "metres moved in 5 s, facing up").toBeLessThan(0.01);
+      expect(r.down, "metres moved in 5 s, facing down").toBeLessThan(0.01);
+      for (const way of ["up", "down"]) {
+        expect(r[way + " with gas"], `km/h, ${way} with gas`).toBeGreaterThan(20);
+        expect(r[way + " in reverse"], `km/h, ${way} in reverse`).toBeLessThan(-10);
+      }
     });
 
   test("the brake let go and pressed again between two frames counts as a new press: the car stayed put", async ({ game }) => {
@@ -299,4 +400,53 @@ test.describe("on-screen buttons", () => {
     });
     expect(r).toEqual({ right: "", left: "G", second: "B" });
   });
+
+  for (const fps of [30, 60, 120])
+    test(`BRAKE held to a stop doesn't reverse after a touch on GAS until it is let go (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          g = mid("bG"),
+          b = mid("bB"),
+          two = { pointerId: 6 },
+          step = (n) => {
+            for (let i = 0; i < n; i++) T.stepPlayer(1 / fps);
+            return (P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h)) * 3.6;
+          },
+          out = {};
+        T.save.auto = false;
+        P.vx = (Math.sin(P.h) * 20) / 3.6;
+        P.vz = (Math.cos(P.h) * 20) / 3.6;
+        finger("bB", "pointerdown", b.x, b.y);
+        out.stopped = step(fps * 3);
+        out.touch = finger("bG", "pointerdown", g.x, g.y, two);
+        step(1);
+        out.back = finger("bG", "pointerup", g.x, g.y, two);
+        out.held = step(fps * 2);
+        finger("bB", "pointerup", b.x, b.y);
+        step(1);
+        finger("bB", "pointerdown", b.x, b.y);
+        out.again = step(fps);
+        // going backwards, a touch on GAS doesn't take the reverse away either
+        finger("bG", "pointerdown", g.x, g.y, two);
+        step(1);
+        finger("bG", "pointerup", g.x, g.y, two);
+        out.still = step(fps);
+        // the finger sliding from BRAKE to GAS and back has let go of it
+        finger("bB", "pointerup", b.x, b.y);
+        finger("bB", "pointerdown", b.x, b.y);
+        finger("bB", "pointermove", g.x, g.y);
+        step(fps);
+        finger("bB", "pointermove", b.x, b.y);
+        out.slid = step(fps * 3);
+        finger("bB", "pointerup", b.x, b.y);
+        return out;
+      }, fps);
+      expect(r.touch + r.back, "the last finger counts").toBe("GB");
+      expect(Math.abs(r.stopped), "km/h, stopped").toBeLessThan(0.5);
+      expect(Math.abs(r.held), "km/h, BRAKE still held after the touch on GAS").toBeLessThan(0.5);
+      expect(r.again, "km/h, let go and pressed again").toBeLessThan(-10);
+      expect(r.still, "km/h, in reverse after a touch on GAS").toBeLessThan(-10);
+      expect(Math.abs(r.slid), "km/h, moving again and braked to a stop").toBeLessThan(0.5);
+    });
 });
