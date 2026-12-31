@@ -193,4 +193,40 @@ test.describe("camera", () => {
       expect(x.fov, `road ${x.ei}: zoom`).toBeLessThan(0.05);
     }
   });
+
+  test("the shake of a crash dies away in the rear view too: it came when you let go of REAR", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        after = (rear) => {
+          T.shake = 0.6;
+          T.keys.b = rear;
+          for (let i = 0; i < 180; i++) T.updateCam(1 / 60);
+          T.keys.b = false;
+          const left = T.shake;
+          T.updateCam(1 / 60);
+          return left;
+        };
+      return { ahead: after(false), rear: after(true) };
+    });
+    expect(r.ahead).toBeLessThan(0.001);
+    expect(r.rear).toBeCloseTo(r.ahead, 6);
+  });
+
+  test("the chase camera comes back out from a wall at the same speed at 30, 60 and 120 frames a second", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        P = T.P,
+        boom = (fps, from) => {
+          T.camMode = 0;
+          P.vx = Math.sin(P.h) * 25;
+          P.vz = Math.cos(P.h) * 25;
+          T.camBoom = from;
+          for (let i = 0; i < fps / 5; i++) T.updateCam(1 / fps);
+          return T.camBoom;
+        };
+      return { out: [30, 60, 120].map((fps) => boom(fps, 2.6)), back: [30, 60, 120].map((fps) => boom(fps, 14)) };
+    });
+    // metres behind the car, 0.2 s after it was held at 2.6 m (or 14 m)
+    for (const [name, d] of Object.entries(r)) expect(Math.max(...d) - Math.min(...d), `${name}: ${d.map((x) => x.toFixed(2)).join(", ")} m`).toBeLessThan(0.05);
+  });
 });
