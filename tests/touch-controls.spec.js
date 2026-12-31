@@ -154,7 +154,43 @@ test.describe("steering with the buttons", () => {
     }
   });
 
-  test("a slide has all the steering at once, to hold it or to catch it", async ({ game }) => {
+  // STEERING said SLOW, NORMAL or FAST, and with the handbrake on a button was all of the steering at once whatever it said:
+  // 18.6 degrees for the same 0.2 s in all three (audit of Jo Yee's videos, 1 Jan 2027)
+  test("STEERING changes how far a press turns the car, also with the handbrake on; the same press does the same at any speed", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        out = [];
+      T.attachCar("gtr");
+      for (const kph of [60, 80, 120, 140, 165])
+        for (const hand of [false, true]) {
+          const x = { kph, hand };
+          for (const ms of [200, 300, 500])
+            x[ms] = [0, 1, 2].map((k) => {
+              T.save.steer = k;
+              put(kph);
+              press("touch", "R", ms, 60, hand);
+              press("touch", "", 500);
+              return +(-deg()).toFixed(1);
+            });
+          out.push(x);
+        }
+      T.save.steer = 1;
+      return out;
+    });
+    test.info().annotations.push({ type: "degrees turned 0.5 s after letting go, SLOW, NORMAL, FAST", description: JSON.stringify(r) });
+    for (const x of r) {
+      const name = `${x.kph} km/h${x.hand ? ", handbrake" : ""}, 0.2 s`;
+      expect(x[200][1], `${name}: NORMAL against SLOW`).toBeGreaterThan(x[200][0] * 1.15);
+      expect(x[200][2], `${name}: FAST against NORMAL`).toBeGreaterThan(x[200][1] * 1.12);
+      if (!x.hand) expect(x[500][1], `${x.kph} km/h, 0.5 s: degrees`).toBeLessThan(x.kph < 70 ? 16 : 13);
+    }
+    for (const hand of [false]) {
+      const all = r.filter((x) => x.hand === hand && x.kph >= 80).map((x) => x[200][1]);
+      expect(Math.max(...all) / Math.min(...all), `0.2 s from 80 to 165 km/h${hand ? ", handbrake" : ""}: most against least, ${all.join(", ")} degrees`).toBeLessThan(hand ? 1.5 : 1.25);
+    }
+  });
+
+  test("a button has all of the steering in a slide within 0.4 s, to hold it or to catch it", async ({ game }) => {
     const r = await game.eval(() => {
       const T = __T,
         P = T.P,
@@ -163,14 +199,14 @@ test.describe("steering with the buttons", () => {
       T.attachCar("gtr");
       for (const by of ["touch", "key"]) {
         put(80);
-        press(by, "R", 500, 60, true);
+        press(by, "R", 600, 60, true);
         const held = Math.abs(slip());
         press(by, "L", 600);
         out[by] = { held, caught: Math.abs(slip()) };
       }
       return out;
     });
-    expect(r.touch.held, "degrees of slide after 0.5 s of handbrake").toBeGreaterThan(20);
+    expect(r.touch.held, "degrees of slide after 0.6 s of handbrake").toBeGreaterThan(20);
     expect(r.touch.held).toBeGreaterThan(r.key.held - 2);
     expect(r.touch.caught, "degrees of slide 0.6 s after steering back").toBeLessThan(9);
   });

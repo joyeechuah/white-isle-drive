@@ -61,7 +61,7 @@ test.describe("tilt steering", () => {
       }
       return { out, jump, uneven };
     });
-    for (const x of r.out) expect(x.at20, `screen ${x.angle}, ${x.how}, ${x.lean} degrees up: steering at 20 degrees`).toBeCloseTo(0.455, 1);
+    for (const x of r.out) expect(x.at20, `screen ${x.angle}, ${x.how}, ${x.lean} degrees up: steering at 20 degrees`).toBeCloseTo(0.268, 1);
     expect(r.jump, "largest change for one degree, in any pose").toBeLessThan(0.09);
     expect(r.uneven, "left against right").toBeLessThan(1e-6);
   });
@@ -105,7 +105,7 @@ test.describe("tilt steering", () => {
     expect(
       await game.eval(() => {
         turnScreen(90);
-        return [hold("wheel", 60, 0), hold("wheel", 60, 20) > 0.3];
+        return [hold("wheel", 60, 0), hold("wheel", 60, 20) > 0.2];
       })
     ).toEqual([0, true]);
   });
@@ -127,7 +127,7 @@ test.describe("tilt steering", () => {
       out.turned = T.steerIn();
       return out;
     });
-    expect(r.held).toBeGreaterThan(0.3);
+    expect(r.held).toBeGreaterThan(0.2);
     expect(r).toMatchObject({ one: r.held, gone: 0, back: r.held, turned: 0 });
   });
 
@@ -136,15 +136,18 @@ test.describe("tilt steering", () => {
     await game.eval(() => __T.pauseOn());
     for (const name of ["NORMAL", "HIGH", "LOW"]) {
       await expect(page.locator("#pTiltSens")).toHaveText("TILT SENSITIVITY: " + name);
-      seen[name] = await game.eval(() => [3, 10, 20, 35].map((d) => hold("wheel", 60, d)));
+      seen[name] = await game.eval(() => [4, 10, 20, 35, 45].map((d) => hold("wheel", 60, d)));
       await page.locator("#pTiltSens").tap();
     }
     for (let i = 1; i < 3; i++) {
       expect(seen.LOW[i]).toBeLessThan(seen.NORMAL[i] * 0.8);
       expect(seen.HIGH[i]).toBeGreaterThan(seen.NORMAL[i] * 1.3);
     }
-    expect(seen.NORMAL[0], "3 degrees").toBeLessThan(0.001);
-    expect(seen.NORMAL[3], "35 degrees").toBeCloseTo(1, 3);
+    expect(seen.NORMAL[0], "4 degrees").toBeLessThan(0.001);
+    // she tilted past 35 degrees, all of the steering then, nearly half the time (her video of 1 Jan 2027)
+    expect(seen.NORMAL[1], "10 degrees").toBeLessThan(0.1);
+    expect(seen.NORMAL[3], "35 degrees").toBeLessThan(0.75);
+    expect(seen.NORMAL[4], "45 degrees").toBeCloseTo(1, 3);
     await game.eval(() => __T.pauseOff());
     expect((await game.readSave()).tiltSens).toBe(1);
   });
@@ -201,6 +204,65 @@ test.describe("tilt steering", () => {
         expect(x.out, `${x.kph} km/h: seconds to ease off`).toBeLessThan(0.32);
       }
     });
+
+  // a steering button won over the tilt, and the tilt took the wheel back in the step it was let go: a phone still leaning left
+  // undid what the right button had just put right (audit of her videos, 1 Jan 2027)
+  test("after a steering button the tilt waits for the phone to come level, or .8 s, and comes back gently", async ({ game }) => {
+    const r = await game.eval(() => {
+      const T = __T,
+        out = {};
+      // the phone leaning deg (left is negative) while a button is held for .4 s, then for s seconds after it; then deg is what then(t) says
+      const after = (deg, button, then, s) => {
+        T.P.vx = T.P.vz = 0;
+        hold("wheel", 60, deg);
+        for (let i = 0; i < 30; i++) T.stepPlayer(1 / 60);
+        const before = T.steerIn();
+        T.pad[button] = true;
+        for (let i = 0; i < 24; i++) T.stepPlayer(1 / 60);
+        const during = T.steerIn();
+        T.pad[button] = false;
+        const seen = [];
+        for (let i = 0; i < s * 60; i++) {
+          hold("wheel", 60, then(i / 60));
+          T.stepPlayer(1 / 60);
+          seen.push(T.steerIn());
+        }
+        return { before, during, seen };
+      };
+      out.still = after(-25, "R", () => -25, 1.4);
+      out.level = after(-25, "R", (t) => (t < 0.2 ? -25 : t < 0.4 ? 0 : 20), 1);
+      out.same = after(25, "R", () => 25, 0.6);
+      return out;
+    });
+    const jump = (a) => Math.max(...a.slice(1).map((x, i) => Math.abs(x - a[i])));
+    // still leaning left: nothing for .8 s, then all of it again within .35 s
+    expect(r.still.before).toBeLessThan(-0.3);
+    expect(r.still.during).toBe(1);
+    expect(Math.max(...r.still.seen.slice(0, 45).map(Math.abs)), "steering in the first .75 s").toBe(0);
+    expect(r.still.seen.at(-1)).toBeCloseTo(r.still.before, 3);
+    expect(jump(r.still.seen), "largest step as it comes back").toBeLessThan(0.05);
+    // brought level: it has the wheel back when the phone leans again
+    expect(Math.max(...r.level.seen.slice(0, 11).map(Math.abs))).toBe(0);
+    expect(r.level.seen.at(-1)).toBeGreaterThan(0.2);
+    // leaning the way the button steered: at once, gently
+    expect(r.same.seen[23], ".4 s later").toBeCloseTo(r.same.before, 3);
+    expect(jump(r.same.seen)).toBeLessThan(0.05);
+  });
+
+  test("a second RECENTRE takes the place of the first one's message", async ({ game, page }) => {
+    const bar = page.locator("#tiltBar");
+    await game.eval(() => hold("wheel", 60, 2));
+    await bar.tap();
+    await expect(page.locator("#toasts")).toContainText("STRAIGHT AHEAD SET");
+    await game.eval(() => {
+      let i = 0;
+      window.__shake = setInterval(() => hold("wheel", 60, i++ % 2 ? 4 : 14), 20);
+    });
+    await bar.tap();
+    await expect(page.locator("#toasts")).toContainText("COULDN'T RECENTRE");
+    await expect(page.locator("#toasts")).not.toContainText("STRAIGHT AHEAD SET");
+    await game.eval(() => clearInterval(window.__shake));
+  });
 
   for (const [w, h] of [[360, 640], [412, 780], [568, 320], [667, 375], [844, 390], [915, 412]])
     test(`the tilt bar covers nothing else on a ${w} x ${h} screen`, async ({ game, page }) => {
