@@ -1456,7 +1456,7 @@ function applyDayNight(){
   stars.material.opacity=night*.9*(w0+w1*.20+w2*.05+w3*.25);
   renderer.toneMappingExposure=.92+.2*night;
   if(poolMat){poolMat.opacity=night*.5*(1+.35*WTH.wet);poolMat.visible=night>.02}
-  if(lampMat)lampMat.color.setRGB(lerp(.62,1,night),lerp(.62,.93,night),lerp(.58,.78,night)).convertSRGBToLinear();
+  if(lampMat)setLampGlow(lampMat,lampHalo,night);
   if(townMat)townMat.emissiveIntensity=night*1.1;
   if(e>-.06)MOON.copy(SUN);else MOON.copy(SUN).negate();
   if(MOON.y<.25){MOON.y=.25;MOON.normalize()}
@@ -2320,6 +2320,7 @@ function palm(x,z,y,s,out){const t=out||tileOf(x,z).solid,a=rnd(x,z)*TAU,dx=Math
   addCircle(x,z,.45*s);}
 // street lamps; their heads are kept for the light pools on the road and the lamp lights near the car
 const LAMPS=[];
+let lampHalo=null;
 function lamp(x,z,y,ax,az,r){const t=tileOf(x,z);LAMPS.push({x:x+ax*2.1,z:z+az*2.1,y:y+6.95,r:r||10});
   t.solid.push({g:GEO.pole,m:mat(x,y+3.6,z,0,1,7.2,1),c:0x5d6268});
   t.solid.push({g:GEO.box,m:mat(x+ax*1.1,y+7.1,z+az*1.1,Math.atan2(ax,az),.14,.14,2.2),c:0x5d6268});
@@ -2395,8 +2396,12 @@ function windowTex(lit){
   const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");x.scale(2,2);
   let sd=FACADE_SEED;const R=()=>{sd=(sd*16807+11)%2147483647;return sd/2147483647};
   x.fillStyle=lit?"#000":"#f4f0e7";x.fillRect(0,0,256,256);
+  // Advance the same random sequence in both maps so the shutters match.
+  for(let i=0;i<320;i++){
+    const v=222+R()*28|0,px=R()*256,py=R()*256,w=5+R()*28,h=3+R()*18;
+    if(!lit){x.fillStyle=`rgba(${v},${v-4},${v-11},.36)`;x.fillRect(px,py,w,h)}
+  }
   if(!lit){
-    for(let i=0;i<320;i++){const v=222+R()*28|0;x.fillStyle=`rgba(${v},${v-4},${v-11},.36)`;x.fillRect(R()*256,R()*256,5+R()*28,3+R()*18)}
     const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,"rgba(80,68,54,.08)");g.addColorStop(.12,"rgba(0,0,0,0)");g.addColorStop(.78,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(105,88,68,.22)");x.fillStyle=g;x.fillRect(0,0,256,256);
     // subtle cornice & floor-band stringcourses
     x.fillStyle="rgba(165,152,134,.35)";x.fillRect(0,63,256,2);x.fillRect(0,127,256,2);x.fillRect(0,190,256,3);
@@ -2405,7 +2410,16 @@ function windowTex(lit){
   // upper floors: rows 0-2
   for(let r=0;r<3;r++)for(let k=0;k<4;k++){
     const X=k*64+19,Y=r*64+14,sh=SH[(k+r*2)%SH.length],open=R()<.58,bal=R()<.45;
-    if(lit){if(R()<.42){const wg=x.createLinearGradient(X,Y,X,Y+32);wg.addColorStop(0,R()<.65?"#ffd89e":"#fff1d2");wg.addColorStop(1,"#e09a54");x.fillStyle=wg;x.fillRect(X+2,Y+2,22,30)}continue}
+    if(lit){
+      if(open&&(k+2*r)%3!==1){
+        const wg=x.createLinearGradient(X,Y,X,Y+32);
+        wg.addColorStop(0,(k+r)%3?"#ffd89e":"#fff1d2");wg.addColorStop(1,"#bd7338");
+        x.fillStyle=wg;x.fillRect(X+2,Y+2,22,30);
+        x.fillStyle="#000";x.fillRect(X+12,Y,2,34);x.fillRect(X,Y+16,26,2);
+        if(bal){x.fillRect(X,Y+24,26,2);for(let q=2;q<26;q+=5)x.fillRect(X+q,Y+24,1.4,10)}
+      }
+      continue;
+    }
     // stone lintel & recessed reveal
     x.fillStyle="#ded6c6";x.fillRect(X-3,Y-4,32,4);
     x.fillStyle="rgba(22,26,30,.28)";x.fillRect(X-2,Y,30,36);
@@ -2423,7 +2437,9 @@ function windowTex(lit){
   }
   // ground floor: row 3
   for(let k=0;k<2;k++){const X=k*128+10,Y=192+8;
-    if(lit){const sg=x.createLinearGradient(X,Y+22,X,Y+52);sg.addColorStop(0,"#ffe3ad");sg.addColorStop(1,"#e5a155");x.fillStyle=sg;x.fillRect(X+4,Y+22,100,30);x.fillStyle="#fff6e0";x.fillRect(X+10,Y+26,34,11);continue}
+    if(lit){const sg=x.createLinearGradient(X,Y+22,X,Y+52);sg.addColorStop(0,"#ffe3ad");sg.addColorStop(1,"#e5a155");x.fillStyle=sg;x.fillRect(X+4,Y+22,100,30);x.fillStyle="#fff6e0";x.fillRect(X+10,Y+26,34,11);
+      x.fillStyle="#000";x.fillRect(X+44,Y+20,2,34);x.fillRect(X+4,Y+36,76,2);
+      x.fillRect(X+82,Y+22,18,32);x.fillStyle="#ffcf87";x.fillRect(X+85,Y+25,12,14);continue}
     const aw=AW[Math.floor(R()*AW.length)];
     const swg=x.createLinearGradient(X,Y+20,X,Y+54);swg.addColorStop(0,"#354856");swg.addColorStop(.5,"#202b33");swg.addColorStop(1,"#161d22");
     x.fillStyle=swg;x.fillRect(X+4,Y+20,100,34);
@@ -2513,9 +2529,61 @@ function buildScenery(){
     if(t.glow.length)scene.add(new THREE.Mesh(merge(t.glow),lampMat));
   }
 }
+// One depth-tested batch for all street lamps. Expand in view space so the
+// glow keeps its world size. Bias only enough to clear the lamp casing.
+function buildLampHalos(lamps){
+  const pos=[],uv=[],idx=[];
+  for(const l of lamps){
+    const i=pos.length/3;
+    for(let j=0;j<4;j++)pos.push(l.x,l.y,l.z);
+    uv.push(-1,-1,1,-1,1,1,-1,1);
+    idx.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  const mat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{strength:{value:0}},
+    vertexShader:`
+      varying vec2 offset;
+      varying float fade;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float dist=length(p.xyz);
+        fade=smoothstep(.6,2.,dist)*(1.-smoothstep(65.,150.,dist));
+        p.xyz*=1.-.33/max(1.,dist);
+        p.xy+=uv*1.45;
+        offset=uv;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform float strength;
+      varying vec2 offset;
+      varying float fade;
+      void main(){
+        float r2=dot(offset,offset);
+        float glow=max(0.,1.-r2)/(1.+22.*r2);
+        gl_FragColor=vec4(1.,.74,.41,strength*fade*glow);
+      }`
+  });
+  const mesh=new THREE.Mesh(g,mat);
+  mesh.visible=false;mesh.renderOrder=3;
+  return mesh;
+}
+function setLampGlow(bulb,halo,level){
+  bulb.color.setRGB(.342+2.15*level,.342+1.27*level,.296+.42*level);
+  if(halo){
+    halo.visible=level>.02;
+    halo.material.uniforms.strength.value=.66*level;
+  }
+}
 // a pool of warm light on the ground under every lamp: a soft additive patch that follows the surface,
 // faded in at dusk (applyDayNight sets its opacity)
 function buildLampPools(){
+  lampHalo=buildLampHalos(LAMPS);
+  scene.add(lampHalo);
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
   const gr=x.createRadialGradient(64,64,0,64,64,64);
   gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.3,"rgba(255,255,255,.62)");gr.addColorStop(.65,"rgba(255,255,255,.18)");gr.addColorStop(1,"rgba(255,255,255,0)");
@@ -6284,7 +6352,7 @@ function photoFrame(dt){
   if(PH.roll)camera.rotateZ(PH.roll*Math.PI/180);
   camera.fov=PH.fov;camera.updateProjectionMatrix();
   // lights that normally follow the drive: on for a night look, as they would be
-  if(headLight){headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9}pc.tailM.color.setHex(lampFactor>.3?0xd01800:0x9a0e00);
+  if(headLight){headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9}setRearLights(pc.tailM,lampFactor,false);
 }
 // ---- pointer: drag orbits, two fingers or the wheel move closer or further away
 const phPad=$("phPad");
@@ -6510,7 +6578,7 @@ function replayApplyAt(T,playDt){
     if(w.userData.blur&&w.userData.blur.visible!==bl){w.userData.blur.visible=bl;w.userData.spokes.forEach(s=>s.visible=!bl)}
   });
   showDamageSmoke(pc,damage,Math.abs(playDt));
-  pc.tailM.color.setHex(brake>.3?0xff3018:lampFactor>.3?0xd01800:0x9a0e00);
+  setRearLights(pc.tailM,lampFactor,brake>.3);
   if(headLight){headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9}
   // Pose recorded traffic & race rivals
   replayApplyActors(TRAFFIC,RPL.tr,RPL.trGen,RPL.trN,i0,i1,u,playDt,true);
@@ -7074,8 +7142,13 @@ function placeCarMesh(dt){
   });
   const d=-P.steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));pc.front.forEach(f=>f.rotation.y=d);
   pc.steerWheel.rotation.z+=(P.steer*1.65-pc.steerWheel.rotation.z)*(1-Math.exp(-dt*18));
-  pc.tailM.color.setHex((kB()||P.aBrk)&&vF>.5?0xff3018:lampFactor>.3?0xd01800:0x9a0e00);
+  setRearLights(pc.tailM,lampFactor,(kB()||P.aBrk)&&vF>.5);
   headLight.intensity=lampFactor*4.6;fillLight.intensity=lampFactor*.9;
+}
+// The lens map is already red. Clipping its red channel alone hides braking.
+function setRearLights(material,level,braking){
+  if(braking)material.color.setRGB(3.8,.068,.014);
+  else material.color.setRGB(.19+.36*level,.004+.012*level,0);
 }
 function updateLampLights(){
   const on=night>.02&&pc&&state!=="GARAGE"&&state!=="LOAD"&&state!=="DEALER"&&state!=="EXIT";
@@ -7084,7 +7157,7 @@ function updateLampLights(){
   [[a,da],[b,db]].forEach(([L,d2],i)=>{const l=LAMP_LIGHTS[i];
     if(!on||!L){l.intensity=0;return}
     // fades out before the next lamp takes over, so the light never jumps between poles
-    l.position.set(L.x,L.y-.4,L.z);l.intensity=night*1.9*(1-smooth(9,21,Math.sqrt(d2)))});
+    l.position.set(L.x,L.y-.4,L.z);l.intensity=night*.46*(1-smooth(9,21,Math.sqrt(d2)))});
 }
 function placeOnRoad(nr,dirSign){
   gearReset();
