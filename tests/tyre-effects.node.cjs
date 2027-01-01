@@ -157,3 +157,19 @@ test("fixed buffers and valid draw ranges across 20, 30, 60 and 120 Hz, on touch
     assert.ok(count(g.mist)<=(touch?32:56));assert.ok(count(g.marks)<=(touch?160:320));
   }
 });
+test("smoke beside the camera fades the same on a hill as at sea level",()=>{
+  const strongest=base=>{
+    const g=game(true), {P,env,mist}=g;
+    env.surfH=()=>base;
+    for(let i=0;i<30;i++){
+      P.x+=P.vx/60;P.z+=P.vz/60;
+      env.camera.position.set(P.x,base+.6,P.z-1.5);
+      g.placeCarMesh(1/60);g.syncRenderView();
+    }
+    const c=mist.geometry.attributes.color;let max=0;
+    for(let i=0;i<count(mist);i++)max=Math.max(max,c.getW(4*i));
+    assert.ok(max>0);
+    return [count(mist),max.toFixed(4)];
+  };
+  assert.deepEqual(strongest(60),strongest(0));
+});

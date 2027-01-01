@@ -7075,6 +7075,8 @@ const TYRE_FX=(()=>{
     tex.magFilter=tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
   }
   const tracks=batch("Tyre marks",pairs*2,mask(false)),mist=batch("Tyre mist",limit,mask(true));
+  // the road and its paint are pulled towards the camera (up to -2 and -24), and would hide marks that are not
+  Object.assign(tracks.mesh.material,{polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-30});
   tracks.mesh.renderOrder=1;mist.mesh.renderOrder=2;
   const strips=Array.from({length:pairs},()=>({age:5,alpha:0,points:new Float32Array(24)}));
   const puffs=Array.from({length:limit},()=>({age:1,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,size:0,alpha:0,tint:0,dx:0,dz:0,stretch:0,field:false}));
@@ -7158,9 +7160,10 @@ const TYRE_FX=(()=>{
     }
     tracks.finish(n);n=0;
     right.set(1,0,0).applyQuaternion(camera.quaternion);up.set(0,1,0).applyQuaternion(camera.quaternion);
-    const light=1-.82*night;
+    // a puff knows its height above the ground, so the camera's is needed too: on a hill smoke at the lens would not fade
+    const light=1-.82*night,lensY=camera.position.y-surfH(camera.position.x,camera.position.z);
     for(const p of puffs)if(p.age<p.life&&!reducedMotionOn){
-      const d=Math.hypot(camera.position.x-p.x,camera.position.y-p.y,camera.position.z-p.z);
+      const d=Math.hypot(camera.position.x-p.x,lensY-p.y,camera.position.z-p.z);
       if(d<1)continue;
       const t=p.age/p.life,size=.18+p.size*Math.sqrt(t),c=colours[p.tint],a=p.alpha*(1-t)*smooth(1,2.4,d);
       // Stretch along the motion projected into the camera plane, never towards the lens.
