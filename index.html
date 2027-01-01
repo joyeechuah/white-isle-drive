@@ -4506,12 +4506,20 @@ addEventListener("gamepadconnected",e=>{if(typeof toast==="function")toast("CONT
 // at each RESUME (8 degrees off put the car 5 m to the side in 2 s) or half a second after the screen turned, with the phone
 // still on its way round (full lock from then on). The same movement counted 1.5 to 4 times as much with the phone leaning
 // back, and not at all nearly flat. And the wheel followed the hand slowly at speed.
-// raw: the last reading, in degrees (null: none since the screen turned). phi: the tilt, positive to the right. zero: what
-// counts as straight ahead for each way up of the screen: level, unless the driver has tapped RECENTRE there. wait: the
-// screen has turned and the phone hasn't been held to match it yet
-const TILT={raw:/** @type {{b:number,g:number}|null} */(null),phi:/** @type {number|null} */(null),at:0,wait:false,zero:/** @type {Record<number,number>} */({}),lo:0,hi:0,cal:0,give:1,off:0,by:0};
+// And then she said she plays lying on her side, where the phone is 45 to 90 degrees from level whatever she does: full lock
+// the whole time, and RECENTRE refused. Level is still straight ahead for anyone within 30 degrees of it. Otherwise it is the
+// way the phone is held (tiltSettles below)
+// raw: the last reading, in degrees (null: none since the screen turned). up: the same, as the up direction in the screen's
+// axes. phi: the tilt from straight ahead, positive to the right. zero: what counts as straight ahead for each way up of the
+// screen (none: level): r, how far the picture itself is turned, or for a phone lying nearly flat, which doesn't show that,
+// o, how far it is tipped. wait: nothing steers until the phone is held straight ahead, or still (turned: because the picture
+// turned). still, since: where the phone has stayed within 3.4 degrees of, and from when
+/** @typedef {{x:number,y:number,z:number}} TiltUp */
+/** @typedef {{r:number,o:number}} TiltMid */
+const TILT={raw:/** @type {{b:number,g:number}|null} */(null),up:/** @type {TiltUp} */({x:0,y:1,z:0}),phi:/** @type {number|null} */(null),at:0,
+  wait:false,turned:false,waitAt:0,zero:/** @type {Record<number,TiltMid>} */({}),still:/** @type {TiltUp} */({x:0,y:0,z:0}),since:0,was:"",cal:0,give:1,off:0,by:0};
 const scrAngle=()=>screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0;
-const tiltZero=()=>TILT.zero[scrAngle()]||0;
+const TILT_LEVEL={r:0,o:0},tiltZero=()=>TILT.zero[scrAngle()]||TILT_LEVEL;
 // the up direction in the screen's own axes, for the phone's tilt angles and the way up of the screen (degrees)
 function tiltUp(beta,gamma,angle){
   const b=beta*Math.PI/180,g=gamma*Math.PI/180,a=angle*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
@@ -4519,24 +4527,55 @@ function tiltUp(beta,gamma,angle){
 }
 // How far the phone is tipped to one side. Turned like a wheel, gravity shows it all with the phone standing up and little
 // of it lying down; tipped over sideways, the other way round. Measured against the larger of the two it reads much the same
-// for both at every way of holding it, and nothing jumps
-const tiltPhi=u=>Math.asin(clamp(-u.x/Math.max(Math.hypot(u.x,u.y),Math.abs(u.z)),-1,1));
+// for both at every way of holding it, and nothing jumps. The same from any straight ahead: its own way up stands for level
+const tiltPhi=(u,m)=>Math.asin(clamp(-(u.x*Math.cos(m.r)+u.y*Math.sin(m.r))/Math.max(Math.hypot(u.x,u.y),Math.abs(u.z)),-1,1))-m.o;
+// the straight ahead that belongs to a way of holding the phone, and how far it is from the one in use (a phone turned upside
+// down tilts 0, so the tilt can't say). By itself the game takes level for anything within TILT_SIDE of it
+const tiltMidOf=u=>Math.hypot(u.x,u.y)<.5?{r:0,o:tiltPhi(u,TILT_LEVEL)}:{r:Math.atan2(-u.x,u.y),o:0};
+const TILT_SIDE=.52,TILT_LOST=1.13;   // 30 and 65 degrees
+const tiltGuess=u=>{const m=tiltMidOf(u);return Math.abs(m.r)+Math.abs(m.o)<TILT_SIDE?TILT_LEVEL:m};
+const tiltLean=u=>{const m=tiltMidOf(u);return m.r+m.o};   // from level, all the way round
+const tiltFar=(m,n)=>Math.abs(wrapA(m.r-n.r))+Math.abs(m.o-n.o);
+const tiltWaits=turned=>{TILT.wait=true;TILT.turned=turned;TILT.waitAt=performance.now()};
 addEventListener("deviceorientation",e=>{
   const t=performance.now();
   // a reading without angles now and then changes nothing; none for half a second is no reading
   if(e.beta==null||e.gamma==null){if(t-TILT.at>500)TILT.raw=TILT.phi=null;return}
-  const u=tiltUp(e.beta,e.gamma,scrAngle()),p=tiltPhi(u);
-  TILT.raw={b:e.beta,g:e.gamma};TILT.phi=p;TILT.at=t;TILT.lo=Math.min(TILT.lo,p);TILT.hi=Math.max(TILT.hi,p);
-  // held the way the picture is, and about straight: steering starts
-  if(TILT.wait&&Math.abs(p-tiltZero())<.12&&(u.y>Math.abs(u.x)*2||Math.hypot(u.x,u.y)<.17))TILT.wait=false;
+  const u=tiltUp(e.beta,e.gamma,scrAngle()),s=TILT.still,first=TILT.phi===null||t-TILT.at>TILT_OLD;
+  if(first||Math.hypot(u.x-s.x,u.y-s.y,u.z-s.z)>.06){TILT.still=u;TILT.since=t}
+  TILT.raw={b:e.beta,g:e.gamma};TILT.up=u;TILT.at=t;tiltSettles(t,first);TILT.phi=tiltPhi(u,tiltZero());
 });
+// Lying on your side, straight ahead has to be found. It is taken from a phone held still, when a way of holding it that far
+// from straight ahead can't be steering: at the first reading, on setting off again at a standstill, and after the picture
+// has turned. Then the tilt waits until the phone has been still for .6 s. PLAY turns the picture before the phone, though,
+// and a phone still on its way reads just like one held on its side, so there it takes 2.5 s, or a foot on a pedal. A hand
+// that won't keep still gets what there is after a while. Later on only what no driver does by steering counts: 65 degrees
+// from straight ahead, still, in a car that stands, or back at level
+function tiltSettles(t,first){
+  const u=TILT.up,m=tiltZero(),g=tiltGuess(u),far=tiltFar(g,m),held=t-TILT.since,slow=kphNow()<10,on=state==="DRIVE";
+  if(!save.tilt)return;
+  if(on&&!TILT.wait&&(first||TILT.was!=="DRIVE")&&far>(first||slow?TILT_SIDE:TILT_LOST))tiltWaits(false);
+  if(TILT.was!==state)landHold();
+  TILT.was=state;
+  if(TILT.wait){
+    // held the way the picture is, and about straight: steering starts
+    const c=Math.cos(m.r),s=Math.sin(m.r),x=u.x*c+u.y*s,y=u.y*c-u.x*s;
+    if(Math.abs(tiltPhi(u,m))<.12&&(y>Math.abs(x)*2||Math.hypot(x,y)<.17))TILT.wait=false;
+    else if(on&&!TILT.cal){
+      const since=t-TILT.waitAt,quick=!TILT.turned||pad.G||pad.B;
+      if(held>=(quick?since>2000?200:600:since>5000?200:2500)){TILT.wait=false;if(far>TILT_SIDE)tiltTake(g)}
+    }
+  }else if(on&&!TILT.cal&&far>TILT_LOST&&held>=(g===TILT_LEVEL?600:1200)&&(slow||g===TILT_LEVEL))tiltTake(g);
+}
+// this is straight ahead from now on
+function tiltTake(m){TILT.zero[scrAngle()]=m;TILT.wait=false;landHold();tiltSays("STRAIGHT AHEAD SET","Hold the phone like this to drive straight","good")}
 // TILT SENSITIVITY: the degrees that do nothing, and full lock
 const TILT_SENS=/** @type {[string,number,number][]} */([["LOW",5,55],["NORMAL",4,45],["HIGH",3,35]]);
 const tiltCurve=(phi,sens)=>{const[,dead,full]=TILT_SENS[sens],d=Math.abs(phi)*180/Math.PI;return Math.sign(phi)*Math.pow(clamp((d-dead)/(full-dead),0,1),1.4)};
 // Nothing at all from the sensor for a while (a phone's hand is never still that long) is no reading either: the last one went on
 // steering for as long as it lasted, and RECENTRE took it for the way the phone was held
 const TILT_OLD=1500,tiltDead=()=>TILT.phi===null||performance.now()-TILT.at>TILT_OLD;
-const tiltAsks=()=>!save.tilt||!isTouch||TILT.wait||tiltDead()?0:tiltCurve(TILT.phi-tiltZero(),save.tiltSens)||0;
+const tiltAsks=()=>!save.tilt||!isTouch||TILT.wait||tiltDead()?0:tiltCurve(TILT.phi,save.tiltSens)||0;
 const tiltSteer=()=>tiltAsks()*TILT.give;
 // A button or key steers instead of the tilt, and the tilt used to take over again in the step it was let go: a phone still
 // leaning left pulled the car straight back. Now the tilt waits (give 0) until the phone is about level or leans the way the
@@ -7769,6 +7808,14 @@ async function goLandscape(){
     await so.lock("landscape");landLock=true;return true;
   }catch(_){if(!was&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});return false}
 }
+// Held on its side a phone is near the point where it turns the picture over to the other landscape, and steering would take it
+// there: until the next pause the picture stays as it is
+let landKept=false;
+function landHold(){
+  const so=/** @type {any} */ (screen.orientation),on=landLock&&save.tilt&&state==="DRIVE"&&Math.abs(tiltZero().r)>TILT_SIDE;
+  if(on===landKept||!so||!so.lock)return;
+  landKept=on;so.lock(on?so.type:"landscape").catch(()=>{});
+}
 const turnOpen=()=>!$("turn").classList.contains("hide");
 function turnShow(byHand){
   $("turnKick").textContent=save.tilt?"TILT STEERING":"LANDSCAPE";
@@ -7785,30 +7832,29 @@ $("pLand").onclick=()=>{if(landLock){stayUpright(true);document.exitFullscreen()
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&landLock){landLock=false;if(state==="DRIVE")pauseOn();else if(state==="PAUSE")syncPause()}});
 addEventListener("resize",()=>{if(!upright()&&turnOpen())turnClose();if(state==="PAUSE")syncPause()});
 // The picture turned: what the phone said before means something else now, and the phone may still be on its way round (PLAY
-// turns the picture first). Tilting steers again once the phone is held to match the picture, about level
-function tiltTurned(){TILT.raw=TILT.phi=null;TILT.wait=true;tiltCalStop()}
+// turns the picture first). Tilting steers again once the phone is held to match the picture, or still (tiltSettles)
+function tiltTurned(){TILT.raw=TILT.phi=null;tiltWaits(true);tiltCalStop()}
 // a RECENTRE under way ends with a pause or with tilt switched off: it went on in the menu and took the phone's way there
 function tiltCalStop(){clearTimeout(TILT.cal);TILT.cal=0}
 if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",tiltTurned);
 else addEventListener("orientationchange",tiltTurned);
-// RECENTRE: the way the phone is held becomes straight ahead, for this way up of the screen. It takes the middle of 0.3 s in
-// which the phone moved less than 4 degrees, so a tap that shakes it doesn't count, and gives up after five tries
+// RECENTRE: the way the phone is held becomes straight ahead, for this way up of the screen, whatever that way is. It takes
+// 0.3 s in which the phone moved less than 3.4 degrees, so a tap that shakes it doesn't count, and gives up after five tries
 // (a new answer takes the place of the last one: tapped twice, both messages stood there together)
 function tiltSays(t,sub,kind){for(const d of [...$("toasts").children])if(/STRAIGHT AHEAD SET|COULDN'T RECENTRE/.test(d.textContent))d.remove();toast(t,sub,kind)}
 function tiltRecentre(){
   if(TILT.cal||tiltDead())return;
   let tries=0;
-  const look=()=>{TILT.lo=TILT.hi=TILT.phi;TILT.cal=setTimeout(()=>{TILT.cal=0;if(TILT.phi===null)return;
-    const mid=(TILT.lo+TILT.hi)/2;
-    if(TILT.hi-TILT.lo<.07&&Math.abs(mid)<.8&&performance.now()-TILT.at<1000){TILT.zero[scrAngle()]=mid;TILT.wait=false;tiltSays("STRAIGHT AHEAD SET","Hold the phone like this to drive straight","good")}
-    else if(++tries<5)look();else tiltSays("COULDN'T RECENTRE","Hold the phone still and about level, then tap again","bad")},300)};
+  const look=()=>{const from=TILT.since=performance.now();TILT.still=TILT.up;TILT.cal=setTimeout(()=>{TILT.cal=0;if(TILT.phi===null)return;
+    if(TILT.since===from&&performance.now()-TILT.at<1000){tiltTake(tiltMidOf(TILT.up));TILT.phi=0}
+    else if(++tries<5)look();else tiltSays("COULDN'T RECENTRE","Hold the phone still, then tap again","bad")},300)};
   look();
 }
 // the tilt bar while driving: the dot is where the wheel is
 let tiltShown="";
 function tiltHud(){
   const on=save.tilt&&isTouch;show("tiltBar",on);if(TILT_LOG)tiltLog();if(!on)return;
-  const none=tiltDead(),txt=none?"NO TILT DATA":TILT.cal?"HOLD STILL":TILT.wait?upright()?"HOLD UPRIGHT":"HOLD SIDEWAYS":"TAP TO RECENTRE";
+  const none=tiltDead(),txt=none?"NO TILT DATA":TILT.cal?"HOLD STILL":TILT.wait?!TILT.turned?"HOLD STILL":upright()?"HOLD UPRIGHT":"HOLD SIDEWAYS":"TAP TO RECENTRE";
   if(txt!==tiltShown){tiltShown=txt;$("tiltTxt").textContent=txt;$("tiltBar").classList.toggle("wait",none||TILT.wait)}
   $("tiltDot").style.left=(50+clamp(P.steerS||0,-1,1)*39).toFixed(1)+"%";
 }
@@ -7817,7 +7863,7 @@ const TILT_LOG=/[?&]tiltDebug=1\b/.test(location.search)?document.body.appendChi
 function tiltLog(){
   const f=(x,n=1)=>(x<0?"":" ")+x.toFixed(n),d=180/Math.PI,R=TILT.raw,z=tiltZero();
   TILT_LOG.textContent=["beta  "+(R?f(R.b):"none")+"   gamma "+(R?f(R.g):"none")+"   screen "+scrAngle(),
-    "tilt  "+(TILT.phi===null?"none":f(TILT.phi*d))+"   centre "+f(z*d)+"   from centre "+(TILT.phi===null?"none":f((TILT.phi-z)*d)),
+    "tilt  "+(TILT.phi===null?"none":f(tiltLean(TILT.up)*d))+"   centre "+f((z.r+z.o)*d)+"   from centre "+(TILT.phi===null?"none":f(TILT.phi*d))+"   still "+((performance.now()-TILT.since)/1000).toFixed(1)+" s",
     "tilt asks "+f(tiltAsks(),2)+"   gets "+f(tiltSteer(),2)+"   used "+f(steerIn(),2)+"   wheel "+f(P.steer,2)+" "+f(P.steerS||0,2),
     "turning "+f(P.r*d)+" deg/s   "+kphNow().toFixed(0)+" km/h",
     "last reading "+(TILT.at?Math.round(performance.now()-TILT.at)+" ms ago":"never")+(TILT.wait?"   WAITING":"")+"   "+TILT_SENS[save.tiltSens][0]].join("\n");
@@ -7825,7 +7871,7 @@ function tiltLog(){
 // iPhones only send tilt after the player allows it, which must be asked from a tap
 $("pTilt").onclick=()=>{
   if(save.tilt){save.tilt=false;tiltCalStop();syncPause();persist();return}
-  const on=()=>{save.tilt=true;TILT.raw=TILT.phi=null;syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Level is straight ahead. Tap the tilt bar while driving to set your own")};
+  const on=()=>{save.tilt=true;TILT.raw=TILT.phi=null;syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Sit or lie down as you like: how you hold the phone when you set off is straight ahead. The tilt bar sets it again")};
   // requestPermission only exists in Safari on iPhones and iPads
   const D=/** @type {any} */ (window.DeviceOrientationEvent);
   if(D&&typeof D.requestPermission==="function")D.requestPermission().then(r=>{if(r==="granted")on();else toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad")}).catch(()=>toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad"));
