@@ -1336,7 +1336,9 @@ const sun=new THREE.DirectionalLight(0xfff2dc,2.3);
 sun.castShadow=true;sun.shadow.mapSize.set(isTouch?1024:2048,isTouch?1024:2048);
 sun.shadow.camera.near=1;sun.shadow.camera.far=700;
 sun.shadow.camera.left=-95;sun.shadow.camera.right=95;sun.shadow.camera.top=95;sun.shadow.camera.bottom=-95;
-sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;
+// Express the depth offset in metres so it does not grow with the shadow camera range.
+sun.shadow.bias=-.035/(sun.shadow.camera.far-sun.shadow.camera.near);
+sun.shadow.normalBias=isTouch?.045:.028;
 scene.add(sun);scene.add(sun.target);
 
 // keyframes by sun elevation (sine of the sun's angle above the horizon)
@@ -1430,6 +1432,10 @@ function applyDayNight(){
   mixKey("cl",a,b,t,skyU.cLit.value);mixKey("cs",a,b,t,skyU.cShade.value);skyU.cT.value=skyClock;
   mixKey("lc",a,b,t,sun.color);sun.intensity=lerp(a.li,b.li,t)*(w0+w1*.55+w2*.28+w3*.60);
   hemi.intensity=lerp(a.hi,b.hi,t)*(w0+w1*1.12+w2*.95+w3*1.08);mixKey("hs",a,b,t,hemi.color);mixKey("hg",a,b,t,hemi.groundColor);
+  // Rebalance daylight towards sky fill so paint stays readable in deep shade.
+  // Follow direct light through weather changes and leave dusk and night alone.
+  const fill=sun.intensity*.17*smooth(.06,.32,e);
+  hemi.intensity+=fill;sun.intensity-=fill*.66;
   mixKey("fog",a,b,t,scene.fog.color);
   night=smooth(.04,-.12,e);
   if(!photoLook&&!(typeof RPL!=="undefined"&&RPL.on))worldNight=night; // Camera filters and replay scrubbing never alter astronomical worldNight.
@@ -2914,16 +2920,27 @@ function buildVegetation(){
   const shadowOnly=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
   shadowOnly.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\ngl_Position=vec4(0.,0.,2.,1.);")};
   const col=new THREE.Color();
+  const instanceBox=new THREE.Box3();
   const make=(t,layer,shadow)=>{
     const a=t.L[layer];if(!a||!a.length)return;const n=a.length/10,g=VGEO[layer].clone(),m=new THREE.InstancedMesh(g,shadow?shadowOnly:M[layer],n);
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+    const bounds=shadow?new THREE.Box3():null;
+    if(bounds)g.computeBoundingBox();
     const crush=layer==="shrub"||layer==="grass";
-    for(let i=0;i<n;i++){const o=i*10;m.setMatrixAt(i,mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]));m.setColorAt(i,col.setHex(a[o+7]));
+    for(let i=0;i<n;i++){const o=i*10;const matrix=mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]);
+      m.setMatrixAt(i,matrix);
+      if(bounds)bounds.union(instanceBox.copy(g.boundingBox).applyMatrix4(matrix));
+      else m.setColorAt(i,col.setHex(a[o+7]));
       if(crush)crushAdd(m,i,a[o],a[o+2],Math.max(a[o+4],a[o+6])*(layer==="grass"?.4:.75),layer==="grass",!!shadow);
       x0=Math.min(x0,a[o]);x1=Math.max(x1,a[o]);y0=Math.min(y0,a[o+1]);y1=Math.max(y1,a[o+1]+a[o+5]);z0=Math.min(z0,a[o+2]);z1=Math.max(z1,a[o+2])}
     // instanced meshes are culled by their geometry's sphere, so give each one the sphere of its own tile
-    g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
-    m.castShadow=!!shadow;m.receiveShadow=!shadow;m.userData.layer=shadow?"shadow":layer;scene.add(m);t.M.push(m);if(layer!=="crown"||shadow)t.L[layer]=null;
+    if(bounds){
+      bounds.expandByScalar(crush?1:.1);
+      const centre=bounds.getCenter(new V3()),half=bounds.getSize(new V3()).multiplyScalar(.5);
+      m.userData.shadowBounds={x:centre.x,y:centre.y,z:centre.z,hx:half.x,hy:half.y,hz:half.z};
+      g.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
+    }else g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
+    m.frustumCulled=true;m.castShadow=!!shadow;m.receiveShadow=!shadow;m.userData.layer=shadow?"shadow":layer;scene.add(m);t.M.push(m);if(layer!=="crown"||shadow)t.L[layer]=null;
   };
   for(const t of VTL.values()){const cr=t.L.crown;for(const l of ["trunk","crown","shrub","rock"])make(t,l);
     if(cr){t.L.crownFar=cr;make(t,"crownFar")}t.L.crown=t.L.crownFar=null}
@@ -2942,7 +2959,24 @@ function updateVegetation(dt){
   const cx=camera.position.x,cz=camera.position.z;
   for(const t of VTL.values()){const d=Math.hypot(t.cx-cx,t.cz-cz)-VT*.71;for(const m of t.M){const l=m.userData.layer;m.visible=l==="crownFar"?d>=VRANGE.crown&&d<VRANGE.crownFar:d<VRANGE[l]}}
   for(const t of GTL.values()){const d=Math.hypot(t.cx-cx,t.cz-cz)-GT*.71,v=d<VRANGE.grass;for(const m of t.M)m.visible=v}
-  const px=P.x,pz=P.z;for(const t of STL.values()){const v=Math.hypot(t.cx-px,t.cz-pz)-ST*.71<120;for(const m of t.M)m.visible=v}
+}
+// Test batches against the light. A tree behind the driver
+// can still shade the road ahead. Bounds include rotated instances and crushed shrubs.
+function shadowOverlap(b,p,axis,limit){
+  const d=(b.x-p.x)*axis.x+(b.y-p.y)*axis.y+(b.z-p.z)*axis.z;
+  return Math.abs(d)<=limit+b.hx*Math.abs(axis.x)+b.hy*Math.abs(axis.y)+b.hz*Math.abs(axis.z);
+}
+function updateShadowTiles(p,right,up,w,h){
+  const range=120+ST*.71;
+  for(const t of STL.values()){
+    const dx=t.cx-p.x,dz=t.cz-p.z,near=dx*dx+dz*dz<range*range;
+    if(!near&&!t.shadowNear)continue;
+    t.shadowNear=near;
+    for(const m of t.M){
+      const b=m.userData.shadowBounds;
+      m.visible=near&&shadowOverlap(b,p,right,w)&&shadowOverlap(b,p,up,h);
+    }
+  }
 }
 
 /* ================================================================ SEA
@@ -4182,11 +4216,10 @@ function buildLook(cd,color,env,q,mods){
   // open-top cars: seats and roll hoops
   if(pr.open)addOpenCockpit(add);
   // contact shadow
-  const sh=new THREE.Mesh(new THREE.PlaneGeometry(pr.w+.7,K.z1-K.z0+.8),shadowMat());sh.rotation.x=-Math.PI/2;sh.position.set(0,.02,(K.z0+K.z1)/2);sh.renderOrder=-1;G.add(sh);
+  const tw=wheelTrack(pr,K),sh=new THREE.Mesh(contactGeometry(pr,K,tw),shadowMat());sh.rotation.x=-Math.PI/2;sh.position.y=.02;sh.renderOrder=-1;G.add(sh);
   // wheels
   const rimMeshes=[],W=wheelParts(MOD_RIMS[M.rim]||S.rim),rimM=Mt.rims[M.rimC]||Mt.rim,calM=envMat(new THREE.MeshStandardMaterial({color:M.cal>0?MOD_CAL[M.cal]:S.cal,roughness:.35,metalness:.2,envMap:env,envMapIntensity:.8}));
   const wheels=[],front=[],sc=pr.wr/.36;
-  const tw=wheelTrack(pr,K);
   [[-tw,pr.wb,1],[tw,pr.wb,1],[-tw,-pr.wb,0],[tw,-pr.wb,0]].forEach(([x,z,f])=>{
     const st=new THREE.Group();st.position.set(x,pr.wr,z);if(x<0)st.scale.x=-1;
     const spin=new THREE.Group();spin.scale.setScalar(sc);
@@ -4196,14 +4229,35 @@ function buildLook(cd,color,env,q,mods){
     const fixed=new THREE.Group();fixed.scale.setScalar(sc);fixed.add(new THREE.Mesh(W.disc,Mt.disc),new THREE.Mesh(W.hub,Mt.rimIn));
     const cal=new THREE.Mesh(W.cal,calM);cal.position.x=.02;cal.rotation.x=z>0?0:Math.PI*.1;fixed.add(cal);
     st.add(fixed,spin);G.add(st);wheels.push(spin);if(f)front.push(st)});
+  // Include windows, stripes and wheel finishes, leaving the additive lamps alone.
+  G.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial)o.receiveShadow=true});
   return{G,shell,glass,body,bodyM,cabM,headM,tailM,wheels,front,K,mods:M,refs:{parts,env,hi,Mt,S,tintMesh,livMats,tips,rimMeshes,calM,plates:[pf,pb]},
     paint(c){bodyM.color.setHex(c);if(MOD_ROOF[M.roof]===null)cabM.color.setHex(c)}};
 }
+// One shared mask and one draw per car. Its inner four vertices sit on the
+// wheel centres even when front and rear overhangs differ.
+function contactGeometry(pr,K,track){
+  const g=new THREE.PlaneGeometry(1,1,3,3),a=g.attributes;
+  const x=[-pr.w/2-.35,-track,track,pr.w/2+.35],z=[K.z0-.4,-pr.wb,pr.wb,K.z1+.4],uv=[0,.2,.8,1];
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    a.position.setXYZ(j*4+i,x[i],-z[j],0);a.uv.setXY(j*4+i,uv[i],1-uv[j]);
+  }
+  return g;
+}
 let shadowM=null;
-function shadowMat(){if(shadowM)return shadowM;const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
-  const g=x.createRadialGradient(64,64,10,64,64,64);g.addColorStop(0,"rgba(0,0,0,.75)");g.addColorStop(.55,"rgba(0,0,0,.45)");g.addColorStop(1,"rgba(0,0,0,0)");
-  x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);
-  return shadowM=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8})}
+function shadowMat(){
+  if(shadowM)return shadowM;
+  const n=128,rgba=new Uint8Array(n*n*4);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=Math.abs((i+.5)/n-.5),z=Math.abs((j+.5)/n-.5);
+    const base=.70*(1-smooth01(.15,.49,Math.sqrt(Math.hypot(x*x,z*z))));
+    const tyre=.85*(1-smooth01(.02,.13,Math.hypot(x-.3,(z-.3)*1.35)));
+    rgba[(j*n+i)*4+3]=Math.round(255*(base+(1-base)*tyre));
+  }
+  const t=new THREE.DataTexture(rgba,n,n,THREE.RGBAFormat);
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
+  return shadowM=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+}
 
 // how detailed car models are: SMOOTH graphics, and AUTO on phones and tablets, get the simpler paint (no clear coat) and
 // less detailed shapes; SHARP always gets the detailed ones
@@ -4354,7 +4408,7 @@ function buildTrafficCar(color,shape){
   const cabM=envMat(new THREE.MeshStandardMaterial({color,map:parts.ct.col,roughnessMap:parts.ct.rm,metalnessMap:parts.ct.rm,roughness:1,metalness:1,envMap:env,envMapIntensity:.8}));
   TRAFFIC_MATS.add(bodyM);
   const b=new THREE.Mesh(parts.body,bodyM),c=new THREE.Mesh(parts.cabin,cabM),w=new THREE.Mesh(tGeoCache[key],trafficWheelM);
-  b.castShadow=c.castShadow=true;G.add(b,c,w);
+  b.castShadow=c.castShadow=true;b.receiveShadow=c.receiveShadow=w.receiveShadow=true;G.add(b,c,w);
   return{G,damageSmoke:createDamageSmoke(G),wheels:[],len:TPROF[shape].len};
 }
 const trafficWheelM=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -8296,7 +8350,20 @@ function perfEnd(t0,tR,raw){
 function syncRenderView(){
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   const f=state==="DEALER"?SHOW:pc&&state!=="GARAGE"&&state!=="LOAD"?pc.G.position:gW(0,12);
-  sun.position.copy(f).addScaledVector(MOON,220);sun.target.position.copy(f);sun.target.updateMatrixWorld();
+  placeSun(f);
+}
+// Keep the shadow grid fixed in light space as the focus moves. Snapping world X/Z
+// instead would still let building edges crawl on hills and at oblique sun angles.
+const shadowRight=new V3(),shadowUp=new V3();
+function placeSun(focus){
+  const c=sun.shadow.camera,size=sun.shadow.mapSize,target=sun.target.position;
+  const dx=(c.right-c.left)/size.x,dy=(c.top-c.bottom)/size.y;
+  shadowRight.crossVectors(c.up,MOON).normalize();
+  shadowUp.crossVectors(MOON,shadowRight).normalize();
+  const x=focus.dot(shadowRight),y=focus.dot(shadowUp);
+  target.copy(focus).addScaledVector(shadowRight,Math.round(x/dx)*dx-x).addScaledVector(shadowUp,Math.round(y/dy)*dy-y);
+  sun.position.copy(target).addScaledVector(MOON,220);sun.target.updateMatrixWorld();
+  if(sun.castShadow&&renderer.shadowMap.enabled)updateShadowTiles(target,shadowRight,shadowUp,c.right,c.top);
 }
 function frame(ts){
   requestAnimationFrame(frame);

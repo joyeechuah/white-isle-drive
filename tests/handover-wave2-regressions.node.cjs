@@ -36,6 +36,78 @@ function extractFunction(src, signature) {
   throw new Error(`Unclosed function body for ${signature}`);
 }
 
+test("shadow grid stays aligned to texels on hills for desktop and touch", () => {
+  const src = read("index.html"), THREE = require("../vendor/three.min.js"), V = THREE.Vector3;
+  const sun = new THREE.DirectionalLight(), focus = new V(), light = new V();
+  const c = sun.shadow.camera;
+  Object.assign(c, { left: -95, right: 95, bottom: -95, top: 95, near: 1, far: 700 });
+  c.updateProjectionMatrix();
+  const place = vm.runInNewContext(extractFunction(src, "function placeSun(") + ";placeSun", {
+    sun, MOON: light, shadowRight: new V(), shadowUp: new V(),
+    renderer: { shadowMap: { enabled: true } }, updateShadowTiles() {}
+  });
+  for (const n of [1024, 2048]) for (const y of [.25, 1]) {
+    sun.shadow.mapSize.set(n, n);
+    light.set(-.6, y, .42).normalize();
+    let previous;
+    for (let i = 0; i < 50; i++) {
+      focus.set(-170 + i * .017, 48 + i * .006, 53 - i * .013);
+      const saved = focus.clone();
+      place(focus);
+      assert.ok(focus.equals(saved));
+      assert.ok(sun.target.position.distanceTo(focus) < 190 / n);
+      assert.ok(sun.position.clone().sub(sun.target.position).normalize().distanceTo(light) < 1e-10);
+      sun.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+      const point = new V(-160, 50, 56).applyMatrix4(sun.shadow.matrix).multiplyScalar(n);
+      if (previous) for (const delta of [point.x - previous.x, point.y - previous.y])
+        assert.ok(Math.abs(delta - Math.round(delta)) < 1e-7);
+      previous = point;
+    }
+  }
+});
+
+test("shadow tiles keep intersecting casters and clear stale ones when the focus changes", () => {
+  const src = read("index.html"), V = require("../vendor/three.min.js").Vector3;
+  const batch = x => ({ visible: false, userData: { shadowBounds: { x, y: 0, z: 0, hx: 7, hy: 8, hz: 5 } } });
+  const edge = batch(101), outside = batch(103), tile = { cx: 80, cz: 0, M: [edge, outside] };
+  const update = vm.runInNewContext([
+    extractFunction(src, "function shadowOverlap("), extractFunction(src, "function updateShadowTiles("), "updateShadowTiles"
+  ].join("\n"), { STL: new Map([[1, tile]]), ST: 160 });
+  const move = x => update(new V(x, 0, 0), new V(1, 0, 0), new V(0, 1, 0), 95, 95);
+  move(0);
+  assert.ok(edge.visible && !outside.visible);
+  move(3);
+  assert.ok(edge.visible && outside.visible);
+  move(-600);
+  assert.ok(!edge.visible && !outside.visible);
+  move(3);
+  assert.ok(edge.visible && outside.visible);
+});
+
+test("contact mask follows the axles, fades at all edges and is shared between cars", () => {
+  const src = read("index.html"), THREE = require("../vendor/three.min.js");
+  const { contactGeometry, shadowMat } = vm.runInNewContext([
+    src.match(/const smooth01=[^\n]+/)[0], "let shadowM=null;",
+    extractFunction(src, "function contactGeometry("), extractFunction(src, "function shadowMat("),
+    "({ contactGeometry, shadowMat })"
+  ].join("\n"), { THREE });
+  const mat = shadowMat(), { width, height, data } = mat.map.image;
+  assert.equal(shadowMat(), mat);
+  assert.ok(mat.transparent && !mat.depthWrite);
+  const alpha = (u, v) => data[4 * (Math.round(v * (height - 1)) * width + Math.round(u * (width - 1))) + 3];
+  for (const t of [0, .2, .5, .8, 1])
+    for (const edge of [0, 1]) assert.equal(alpha(t, edge) + alpha(edge, t), 0);
+  for (const [track, wb] of [[.72, 1.1], [.96, 1.65]]) {
+    const { position, uv } = contactGeometry({ w: 2, wb }, { z0: -2, z1: 2.45 }, track).attributes;
+    for (const i of [5, 6, 9, 10]) {
+      assert.ok(Math.abs(Math.abs(position.getX(i)) - track) < 1e-6);
+      assert.ok(Math.abs(Math.abs(position.getY(i)) - wb) < 1e-6);
+      assert.ok(alpha(uv.getX(i), uv.getY(i)) > alpha(.5, .5));
+    }
+  }
+});
+
 test("expired session clears cached name and email from memory and localStorage while preserving progress owner ID", async () => {
   const html = read("index.html");
   const loadMetaFn = extractFunction(html, "function clLoadMeta()");
