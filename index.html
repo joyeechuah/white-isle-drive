@@ -196,15 +196,28 @@ body.touch #chips .chip{min-height:44px;display:inline-flex;align-items:center;j
 /* touch pads */
 #pads{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
 .pz{display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
-.ped{flex-direction:column-reverse;gap:10px}
+.pz.steer{gap:20px;touch-action:none}
+/* the right thumb's three: GAS in the corner, BRAKE over it, HAND BRAKE beside it and a little higher */
+.pz.ped{display:block;position:relative;width:164px;height:166px;pointer-events:none}
+.ped .pb{position:absolute;pointer-events:auto}
 .pb{border-radius:50%;background:rgba(18,25,31,.76);border:2px solid rgba(255,255,255,.64);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;letter-spacing:.06em;touch-action:none;backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.38)}
 .pb.on{background:rgba(242,179,61,.32);border-color:var(--acc-hi);color:#fff;transform:scale(.94)}
 #bL,#bR{width:76px;height:76px;font-size:24px}
-#bG{width:84px;height:84px} #bB{width:66px;height:66px} #bB.rev{font-size:10px;letter-spacing:.02em} #bH{width:58px;height:58px;font-size:10px}
+#bG{width:86px;height:86px;right:0;bottom:0} #bB{width:70px;height:70px;right:3px;bottom:96px} #bB.rev{font-size:10.5px;letter-spacing:.02em} #bH{width:66px;height:66px;right:85px;bottom:46px;font-size:10.5px;letter-spacing:.03em}
+@media (max-width:380px) and (orientation:portrait){#bL,#bR{width:70px;height:70px}.pz.steer{gap:16px}}
 
 /* a phone held upright: one tap turns the game sideways (goLandscape). Over the steering buttons, away from the handbrake */
 #turnChip{display:none;position:absolute;left:calc(16px + var(--sl));bottom:calc(108px + var(--sb));min-height:44px;align-items:center;gap:8px;padding:0 14px;border-radius:22px;background:var(--acc);color:#14181d;border:0;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:auto;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.38)}
 @media (orientation:portrait) and (max-width:560px){#turnChip{display:flex}}
+/* tilt steering: where the wheel is now, and a tap makes the way the phone is held straight ahead */
+#tiltBar{position:absolute;left:calc(200px + var(--sl));bottom:calc(16px + var(--sb));width:148px;height:48px;padding:0;border:1px solid var(--line);border-radius:12px;background:rgba(10,14,18,.78);color:#fff;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#tiltBar::before{content:"";position:absolute;left:12px;right:12px;top:15px;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent calc(50% - 1px),#fff calc(50% - 1px),#fff calc(50% + 1px),transparent calc(50% + 1px)),rgba(255,255,255,.28)}
+#tiltDot{position:absolute;left:50%;top:9px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--acc)}
+#tiltBar.wait #tiltDot{opacity:.35}
+#tiltTxt{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+@media (orientation:landscape) and (max-width:560px){#tiltBar{left:calc(184px + var(--sl));width:100px}#tiltTxt{font-size:9px;letter-spacing:.02em}}
+@media (orientation:portrait) and (max-width:560px){#tiltBar{left:calc(16px + var(--sl));bottom:calc(160px + var(--sb))}}
+#tiltLog{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:90;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#fff;font:11px/1.45 ui-monospace,monospace;white-space:pre;pointer-events:none}
 #turn{z-index:210}
 #turnText{font-size:14px;line-height:1.5;margin:0 0 12px}
 #turn .mbtn{min-height:48px}
@@ -344,11 +357,14 @@ body.touch #toasts{top:calc(196px + var(--st))}
    stand side by side, clear of the speedometer; the steering buttons and the minimap (layoutHUD) are a little smaller,
    and the GPS line sits beside the minimap */
 /* (the same for the pedals on a phone only 480 px long, where BRAKE sat on the foot of the speedometer) */
-@media (max-height:359px) and (min-width:440px) and (max-width:560px){#pads .ped{flex-direction:row-reverse}}
+/* where the messages or WRONG WAY come down that far, HAND BRAKE sits a little lower */
+@media (max-height:384px),(orientation:portrait) and (max-height:600px){#bH{right:95px;bottom:24px}}
+@media (max-height:359px) and (min-width:440px){.pz.ped{width:176px;height:136px}#bG{width:80px;height:80px}#bB{width:66px;height:66px;right:90px;bottom:0}#bH{width:64px;height:64px;right:104px;bottom:72px}#bL,#bR{width:64px;height:64px}}
+@media (min-height:330px) and (max-height:359px) and (min-width:440px){#bH{right:88px;bottom:76px}}
 @media (max-height:359px) and (min-width:561px){
   #pads{padding-bottom:calc(10px + var(--sb))}
-  #pads .ped{flex-direction:row-reverse}
-  #bL,#bR{width:64px;height:64px}
+  /* messages come up to the left of HAND BRAKE, which reaches up beside the speedometer here */
+  body.touch #toasts{right:calc(190px + var(--sr));width:min(220px,calc(100% - 402px - var(--sl) - var(--sr)))}
   body.touch #minWrap{top:calc(116px + var(--st) + var(--tlx,0px));flex-direction:row}
   body.touch #gpsTxt{margin-top:16px;max-width:190px}
   body.touch #prompt{bottom:calc(76px + var(--sb));font-size:11.5px;letter-spacing:.04em}
@@ -458,7 +474,9 @@ body.touch.padon #prompt kbd.gp{display:revert}
   /* clear of a message of three lines above it */
   #wrong{top:max(48%,calc(387px + var(--st) + var(--tlx,0px)))}
 }
-@media (max-width:340px){#pads{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}#bH{width:52px;height:52px}}
+/* a phone only 480 px long, held sideways: messages come up between the column and the dial, not over HAND BRAKE */
+@media (max-height:359px) and (min-width:440px) and (max-width:560px){body.touch #hud #toasts{top:calc(58px + var(--st));right:calc(126px + var(--sr));width:min(146px,30vw)}}
+@media (max-width:340px){#pads{padding-left:calc(8px + var(--sl));padding-right:calc(8px + var(--sr))}.pz.steer{gap:14px}#pads #bL,#pads #bR{width:62px;height:62px}.pz.ped{width:148px}#bG{width:78px;height:78px}#bB{width:66px;height:66px;right:6px;bottom:88px}#bH{width:64px;height:64px;right:84px;bottom:22px}}
 .sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;max-width:280px}
 .cust-on #gbar,.cust-on #gpick,.cust-on #ghint,.cust-on #gMus,.cust-on #gCloud{display:none}
 #cust{position:fixed;right:calc(16px + var(--sr));top:calc(64px + var(--st));bottom:calc(16px + var(--sb));width:min(380px,calc(100% - 32px));z-index:40;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-lg);
@@ -697,10 +715,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <h3>WHITE ISLE DRIVE</h3><h2 id="howTitle">How to play</h2>
   <div id="howGrid" tabindex="0" role="group" aria-labelledby="howTitle">
     <section id="howNew"><h3>What's new</h3><ul>
+      <li><b>31 Dec</b>Phones: steering buttons and pedals fit your thumbs</li>
+      <li><b>31 Dec</b>Tilt steering is accurate, with a bar to see it</li>
       <li><b>31 Dec</b>Handbrake drifts that keep their speed</li>
       <li><b>31 Dec</b>You can see the rain fall</li>
-      <li><b>31 Dec</b>Phones: the game turns itself sideways</li>
-      <li><b>30 Dec</b>Driving assist slows gently for junctions</li>
     </ul></section>
     <section><h3>Driving</h3><dl>
       <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
@@ -719,7 +737,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
       <div class="tc"><dt>&#9664; &#9654;</dt><dd>Steer</dd></div>
       <div class="tc"><dt>GAS</dt><dd>Hold to drive</dd></div>
       <div class="tc"><dt>BRAKE</dt><dd>Stop, let go, and it turns to REVERSE</dd></div>
-      <div class="tc"><dt>HAND BRAKE</dt><dd>For tight turns</dd></div>
+      <div class="tc"><dt>HAND BRAKE</dt><dd>For tight turns: slide your thumb over from GAS</dd></div>
       <div class="tc"><dt>Top bar</dt><dd>MAP, CAM, REAR (hold to look behind), PHOTO, PAUSE</dd></div>
       <div class="tc"><dt>PAUSE</dt><dd>AUTO GAS and TILT STEERING are in here</dd></div>
     </dl></section>
@@ -801,10 +819,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 </div>
 
 <div id="pads" class="hide">
-  <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div></div>
-  <div class="pz"><div class="pb" id="bH">HAND<br>BRAKE</div></div>
+  <div class="pz steer"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div></div>
+  <button type="button" id="tiltBar" class="hide" aria-label="Tilt steering: tap to make the way you hold the phone straight ahead"><i id="tiltDot"></i><span id="tiltTxt">TAP TO RECENTRE</span></button>
   <button type="button" id="turnChip"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="11" width="19" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 8a7 7 0 0 1 10-4.5M15.5 .8V4h-3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>LANDSCAPE</button>
-  <div class="pz ped"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div></div>
+  <div class="pz ped"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div><div class="pb" id="bH">HAND<br>BRAKE</div></div>
 </div>
 
 <div id="repair" class="ov hide" role="dialog" aria-modal="true" aria-labelledby="repairTitle">
@@ -853,6 +871,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pCloud">SAVE MY PROGRESS</button>
   <button class="mbtn" id="pSteer">STEERING: NORMAL</button>
   <button class="mbtn hide" id="pTilt">TILT STEERING: OFF</button>
+  <button class="mbtn hide" id="pTiltSens">TILT SENSITIVITY: NORMAL</button>
   <button class="mbtn hide" id="pLand">GO LANDSCAPE</button>
   <button class="mbtn" id="pSide">DRIVE ON: LEFT</button>
   <button class="mbtn" id="pFov">COCKPIT FOV: 80° ULTRA-WIDE</button>
@@ -1108,7 +1127,7 @@ const GARAGE_CAP=12;
 const COCKPIT_FOVS=[54,62,66,72,80];
 const COCKPIT_FOV_LABELS={54:"54° NARROW",62:"62° COMPACT",66:"66° MEDIUM",72:"72° WIDE",80:"80° ULTRA-WIDE"};
 const SAVE_KEY="white-isle-drive-v1";
-const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:80,fovSet:false,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,upright:false,champ:{},side:"L",mods:{}};
+const save={gen:0,v:2,cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,cockpitFov:80,fovSet:false,todMode:0,tod:16.6,weatherMode:0,wetGrip:false,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,tiltSens:1,upright:false,champ:{},side:"L",mods:{}};
 let loadedV=0,saveFound=false;   // saveFound: there was a save here, and it could be read
 try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
@@ -1152,7 +1171,7 @@ try{
   for(const k in save.ghost){const g=save.ghost[k];save.ghost[k]={c:g.c,t:g.t,d:g.d}}
   if(typeof save.ghostOn!=="boolean")save.ghostOn=true;
   // steering sensitivity (0 LOW, 1 NORMAL, 2 HIGH) and tilt-to-steer on phones (off unless switched on)
-  save.steer=Math.round(num(save.steer,1,0,2));if(typeof save.tilt!=="boolean")save.tilt=false;
+  save.steer=Math.round(num(save.steer,1,0,2));if(typeof save.tilt!=="boolean")save.tilt=false;save.tiltSens=Math.round(num(save.tiltSens,1,0,2));
   // upright: this player chose to stay upright on a phone, so PLAY no longer turns the game sideways (playSideways)
   if(typeof save.upright!=="boolean")save.upright=false;
   // which side of the road traffic keeps to: L (the default, as in Malaysia or the UK) or R (as in Spain)
@@ -4382,7 +4401,9 @@ function parkAll(except){
 /* ================================================================ INPUT */
 const keys={},pad={};
 const PAD_OWN=[];   // touch pointers held on each group of on-screen pads (set up with the pads)
-function clearInput(){for(const k in keys)keys[k]=false;for(const k in pad)pad[k]=false;PAD_OWN.forEach(m=>m.clear());document.querySelectorAll(".pb.on").forEach(e=>e.classList.remove("on"))}
+// what a press had built up goes with it: taking the wheel again right after RESUME, a tap steered as if it had been held all
+// along, and a fresh press of the brake didn't reverse
+function clearInput(){P.touchT=P.touchDir=P.touchA=P.holdT=P.holdDir=0;P.brkHold=false;tiltCalStop();for(const k in keys)keys[k]=false;for(const k in pad)pad[k]=false;PAD_OWN.forEach(m=>m.clear());document.querySelectorAll(".pb.on").forEach(e=>e.classList.remove("on"))}
 let locked=false,autoHold=false;
 // a game controller (the first one connected, standard layout): left stick steers, right trigger is the gas, left
 // trigger the brake, A the handbrake; Start pauses, View/Back opens the map, Y changes camera, X is the prompt key
@@ -4480,26 +4501,117 @@ function pollPad(){
   else if(state==="RESULT"){if(hit(0)&&resNext)$("rNext").onclick();else if(hit(0)||hit(1))$("rOk").onclick()}
 }
 addEventListener("gamepadconnected",e=>{if(typeof toast==="function")toast("CONTROLLER CONNECTED","Stick to steer, triggers for gas and brake, A handbrake, Start pause")});
-// tilt-to-steer on phones: the phone is a steering wheel. Its turn in the screen's own plane is worked out from the
-// up direction (from the tilt angles), so it works however far back the phone is held; the angle it's held at when
-// tilt is switched on, or the game is resumed, is straight ahead. About 26 degrees is full lock
-const TILT={phi:null,zero:null,turning:false};
-function tiltPhi(e){
-  if(e.beta==null||e.gamma==null)return null;
-  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
-  const a=((screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0))*Math.PI/180;
-  const sx=ux*Math.cos(a)-uy*Math.sin(a),sy=ux*Math.sin(a)+uy*Math.cos(a);
-  // lying flat there's no clear up within the screen: no steering from tilt
-  return Math.hypot(sx,sy)<.3?null:Math.atan2(-sx,sy);
+// tilt-to-steer on phones, upright or sideways: one side lowered, or the phone turned like a wheel, from the pull of gravity.
+// 31 Dec 2026, Jo Yee: "completely inaccurate". Three things were wrong. Straight ahead was wherever the phone happened to be
+// at each RESUME (8 degrees off put the car 5 m to the side in 2 s) or half a second after the screen turned, with the phone
+// still on its way round (full lock from then on). The same movement counted 1.5 to 4 times as much with the phone leaning
+// back, and not at all nearly flat. And the wheel followed the hand slowly at speed.
+// And then she said she plays lying on her side, where the phone is 45 to 90 degrees from level whatever she does: full lock
+// the whole time, and RECENTRE refused. Level is still straight ahead for anyone within 30 degrees of it. Otherwise it is the
+// way the phone is held (tiltSettles below)
+// raw: the last reading, in degrees (null: none since the screen turned). up: the same, as the up direction in the screen's
+// axes. phi: the tilt from straight ahead, positive to the right. zero: what counts as straight ahead for each way up of the
+// screen (none: level): r, how far the picture itself is turned, or for a phone lying nearly flat, which doesn't show that,
+// o, how far it is tipped. wait: nothing steers until the phone is held straight ahead, or still (turned: because the picture
+// turned). still, since: where the phone has stayed within 3.4 degrees of, and from when
+/** @typedef {{x:number,y:number,z:number}} TiltUp */
+/** @typedef {{r:number,o:number}} TiltMid */
+const TILT={raw:/** @type {{b:number,g:number}|null} */(null),up:/** @type {TiltUp} */({x:0,y:1,z:0}),phi:/** @type {number|null} */(null),at:0,
+  wait:false,turned:false,waitAt:0,zero:/** @type {Record<number,TiltMid>} */({}),still:/** @type {TiltUp} */({x:0,y:0,z:0}),since:0,was:"",cal:0,give:1,off:0,by:0};
+const scrAngle=()=>screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0;
+const TILT_LEVEL={r:0,o:0},tiltZero=()=>TILT.zero[scrAngle()]||TILT_LEVEL;
+// the up direction in the screen's own axes, for the phone's tilt angles and the way up of the screen (degrees)
+function tiltUp(beta,gamma,angle){
+  const b=beta*Math.PI/180,g=gamma*Math.PI/180,a=angle*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
+  return{x:ux*Math.cos(a)-uy*Math.sin(a),y:ux*Math.sin(a)+uy*Math.cos(a),z:Math.cos(b)*Math.cos(g)};
 }
-addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null&&!TILT.turning)TILT.zero=TILT.phi});
-// The way the phone is held now is straight ahead; while the screen is still turning, tiltTurned takes it once it has settled
-const tiltCentre=()=>{TILT.zero=TILT.turning?null:TILT.phi};
-// the first 1.7 degrees do nothing, and steering grows from nothing after them (it began at 7% and made the car twitch)
-const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.turning||TILT.phi===null||TILT.zero===null)return 0;
-  const d=wrapA(TILT.phi-TILT.zero);return Math.sign(d)*clamp((Math.abs(d)-.03)/(.45-.03),0,1)};
+// How far the phone is tipped to one side. Turned like a wheel, gravity shows it all with the phone standing up and little
+// of it lying down; tipped over sideways, the other way round. Measured against the larger of the two it reads much the same
+// for both at every way of holding it, and nothing jumps. The same from any straight ahead: its own way up stands for level
+const tiltPhi=(u,m)=>Math.asin(clamp(-(u.x*Math.cos(m.r)+u.y*Math.sin(m.r))/Math.max(Math.hypot(u.x,u.y),Math.abs(u.z)),-1,1))-m.o;
+// the straight ahead that belongs to a way of holding the phone, and how far it is from the one in use (a phone turned upside
+// down tilts 0, so the tilt can't say). By itself the game takes level for anything within TILT_SIDE of it
+const tiltMidOf=u=>Math.hypot(u.x,u.y)<.5?{r:0,o:tiltPhi(u,TILT_LEVEL)}:{r:Math.atan2(-u.x,u.y),o:0};
+const TILT_SIDE=.52,TILT_LOST=1.13;   // 30 and 65 degrees
+const tiltGuess=u=>{const m=tiltMidOf(u);return Math.abs(m.r)+Math.abs(m.o)<TILT_SIDE?TILT_LEVEL:m};
+const tiltLean=u=>{const m=tiltMidOf(u);return m.r+m.o};   // from level, all the way round
+const tiltFar=(m,n)=>Math.abs(wrapA(m.r-n.r))+Math.abs(m.o-n.o);
+const tiltWaits=turned=>{TILT.wait=true;TILT.turned=turned;TILT.waitAt=performance.now()};
+addEventListener("deviceorientation",e=>{
+  const t=performance.now();
+  // a reading without angles now and then changes nothing; none for half a second is no reading
+  if(e.beta==null||e.gamma==null){if(t-TILT.at>500)TILT.raw=TILT.phi=null;return}
+  const u=tiltUp(e.beta,e.gamma,scrAngle()),s=TILT.still,first=TILT.phi===null||t-TILT.at>TILT_OLD;
+  if(first||Math.hypot(u.x-s.x,u.y-s.y,u.z-s.z)>.06){TILT.still=u;TILT.since=t}
+  TILT.raw={b:e.beta,g:e.gamma};TILT.up=u;TILT.at=t;tiltSettles(t,first);TILT.phi=tiltPhi(u,tiltZero());
+});
+// Lying on your side, straight ahead has to be found. It is taken from a phone held still, when a way of holding it that far
+// from straight ahead can't be steering: at the first reading, on setting off again at a standstill, and after the picture
+// has turned. Then the tilt waits until the phone has been still for .6 s. PLAY turns the picture before the phone, though,
+// and a phone still on its way reads just like one held on its side, so there it takes 2.5 s, or a foot on a pedal. A hand
+// that won't keep still gets what there is after a while. Later on only what no driver does by steering counts: 65 degrees
+// from straight ahead, still, in a car that stands, or back at level
+function tiltSettles(t,first){
+  const u=TILT.up,m=tiltZero(),g=tiltGuess(u),far=tiltFar(g,m),held=t-TILT.since,slow=kphNow()<10,on=state==="DRIVE";
+  if(!save.tilt)return;
+  if(on&&!TILT.wait&&(first||TILT.was!=="DRIVE")&&far>(first||slow?TILT_SIDE:TILT_LOST))tiltWaits(false);
+  if(TILT.was!==state)landHold();
+  TILT.was=state;
+  if(TILT.wait){
+    // held the way the picture is, and about straight: steering starts
+    const c=Math.cos(m.r),s=Math.sin(m.r),x=u.x*c+u.y*s,y=u.y*c-u.x*s;
+    if(Math.abs(tiltPhi(u,m))<.12&&(y>Math.abs(x)*2||Math.hypot(x,y)<.17))TILT.wait=false;
+    else if(on&&!TILT.cal){
+      const since=t-TILT.waitAt,quick=!TILT.turned||pad.G||pad.B;
+      if(held>=(quick?since>2000?200:600:since>5000?200:2500)){TILT.wait=false;if(far>TILT_SIDE)tiltTake(g)}
+    }
+  }else if(on&&!TILT.cal&&far>TILT_LOST&&held>=(g===TILT_LEVEL?600:1200)&&(slow||g===TILT_LEVEL))tiltTake(g);
+}
+// this is straight ahead from now on
+function tiltTake(m){TILT.zero[scrAngle()]=m;TILT.wait=false;landHold();tiltSays("STRAIGHT AHEAD SET","Hold the phone like this to drive straight","good")}
+// TILT SENSITIVITY: the degrees that do nothing, and full lock
+const TILT_SENS=/** @type {[string,number,number][]} */([["LOW",5,55],["NORMAL",4,45],["HIGH",3,35]]);
+const tiltCurve=(phi,sens)=>{const[,dead,full]=TILT_SENS[sens],d=Math.abs(phi)*180/Math.PI;return Math.sign(phi)*Math.pow(clamp((d-dead)/(full-dead),0,1),1.4)};
+// Nothing at all from the sensor for a while (a phone's hand is never still that long) is no reading either: the last one went on
+// steering for as long as it lasted, and RECENTRE took it for the way the phone was held
+const TILT_OLD=1500,tiltDead=()=>TILT.phi===null||performance.now()-TILT.at>TILT_OLD;
+const tiltAsks=()=>!save.tilt||!isTouch||TILT.wait||tiltDead()?0:tiltCurve(TILT.phi,save.tiltSens)||0;
+const tiltSteer=()=>tiltAsks()*TILT.give;
+// A button or key steers instead of the tilt, and the tilt used to take over again in the step it was let go: a phone still
+// leaning left pulled the car straight back. Now the tilt waits (give 0) until the phone is about level or leans the way the
+// button steered, or .8 s, and comes back over .35 s
+function tiltTakesOver(dt){
+  const by=Math.sign(steerHeld());
+  if(by){TILT.give=0;TILT.off=0;TILT.by=by;return}
+  if(TILT.give>=1)return;
+  TILT.off+=dt;const a=tiltAsks();
+  if(TILT.give>0||Math.abs(a)<.06||a*TILT.by>0||TILT.off>.8)TILT.give=Math.min(1,TILT.give+dt/.35);
+}
+// steering you do with your hands: keys, on-screen pads or the controller's stick
+const steerHeld=()=>locked?0:((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0)||(GP.on?GP.steer:0);
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
-function steerIn(){if(locked)return 0;const k=((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0);if(k)return k;if(GP.on&&GP.steer)return GP.steer;return tiltSteer()}
+function steerIn(){return locked?0:steerHeld()||tiltSteer()}
+// Steering with the on-screen buttons. A thumb taps where a finger on a key can hold, so they have a build-up of their own
+// (Jo Yee's videos, 31 Dec 2026 and 1 Jan 2027). Eased like a key, a tap did next to nothing while it was down and too much
+// after it. As a share of what the tyres allow (42% at once, all of it half a second later) it was far more than the roads
+// need: at 90 km/h the coast road's bends take 3 to 9 degrees a second and a button gave 17, then 40, so she steered 16
+// degrees right and 14 back on a straight, once a second. Now a press asks for a turn rate: r0 at once (more in town, a0/v),
+// growing by rg (j0/v) every second it is held, up to the tyres' limit, and the wheel comes back quicker (back, yaw).
+// STEERING: SLOW, NORMAL or FAST scales both, and in a slide how fast the button gets to all of the steering (it was all of
+// it at once there, whatever the setting said)
+const padSteers=()=>pad.L!==pad.R&&!(keys.arrowright||keys.d||keys.arrowleft||keys.a);
+const TOUCH={r0:.24,a0:5,hold:.1,rg:1.2,j0:20,back:30,yaw:26,sl0:.25,slT:.35};
+function touchTurn(tgt,on,slide,dt,sp,rCap){
+  if(!on||tgt!==P.touchDir)P.touchT=P.touchA=0;else P.touchT+=dt;
+  P.touchDir=on?tgt:0;if(!on)return tgt;
+  // (driving assist settles the car in its lane afterwards, and a press has to reach the next one: half as much again)
+  const k=STEER_SENS[save.steer]*(save.assist?1.5:1),v=Math.max(sp,3),
+    grip=k*(Math.max(TOUCH.r0,TOUCH.a0/v)+Math.max(TOUCH.rg,TOUCH.j0/v)*Math.max(0,P.touchT-TOUCH.hold))/Math.max(rCap,.01),
+    drift=k*(TOUCH.sl0+P.touchT/TOUCH.slT*(1-TOUCH.sl0));
+  // held, it never gives any back: out of a slide, where it builds up sooner, it went 90%, 70%, 100% with the button down
+  P.touchA=Math.max(P.touchA,lerp(Math.min(1,grip),Math.min(1,drift),clamp(slide,0,1)));
+  return tgt*P.touchA;
+}
 const gasIn=()=>locked?0:(keys.arrowup||keys.w||pad.G)?1:GP.gas>.05?GP.gas:0;
 const brakeIn=()=>locked?0:(keys.arrowdown||keys.s||pad.B)?1:GP.brake>.05?GP.brake:0;
 const kL=()=>steerIn()<-.3;
@@ -4507,14 +4619,15 @@ const kR=()=>steerIn()>.3;
 const kB=()=>brakeIn()>0;
 // auto gas waits after the car is placed at a standstill (map travel, reset, leaving the dealer)
 // until the player touches a control, so the car doesn't roll away from where it was put
-// (the handbrake doesn't count, and holds a car that's standing or nearly so: it started one after a reset, and the car
-// pulled away against it)
-const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!(kH()&&Math.hypot(P.vx,P.vz)<3)))};
+// (the handbrake doesn't count, and AUTO GAS lets go of the gas while it is held: the car pulled away against it, and on
+// the move sped up from 80 to 108 km/h in 2 s. GAS you hold yourself still pulls, for a drift)
+const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!(P.autoT>0)&&!kB()&&!kH()))};
 // what the pedals and the assist's brake had built up goes when the car is put somewhere: it crept off by itself after a
 // reset at full gas
 // the brake let go, noted as it happens: let go and pressed again before the next physics step, it still counted as held,
 // so a standing car didn't reverse
-const brakeUp=()=>{if(!kB())P.brkHold=false};
+// (a finger still on BRAKE while another has gone to GAS hasn't let go of it: it reversed the car when GAS was let go)
+const brakeUp=()=>{if(!kB()&&!pad.onB)P.brkHold=false};
 const pedalsOff=()=>{P.thr=P.brkT=P.aBk=0;P.brkHold=P.aBrk=P.aCut=false};
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
@@ -4524,7 +4637,7 @@ const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
    Arcade model: throttle/brake along the car, tyres bleed
    off sideways speed (less in a slide or off the asphalt), the yaw rate
    follows the steering angle but is capped by how much grip the tyres have. */
-const P={x:0,y:0,z:0,h:0,vx:0,vz:0,vy:0,r:0,slide:0,ty:0,air:false,airT:0,steer:0,pitch:0,roll:0,nr:null,onRoad:true,hit:0,hitT:0,water:false};
+const P={x:0,y:0,z:0,h:0,vx:0,vz:0,vy:0,r:0,slide:0,ty:0,air:false,airT:0,steer:0,pitch:0,roll:0,nr:null,onRoad:true,hit:0,hitT:0,water:false,steerBy:"key",touchT:0,touchDir:0,touchA:0,autoT:0,knocked:false};
 let pc=null;        // current car instance
 let shake=0;
 const fwdOf=h=>({x:Math.sin(h),z:Math.cos(h)});
@@ -4563,7 +4676,7 @@ function groundKph(){return Math.hypot(P.vx,P.vz)*3.6}
 // needs, spread into the first part of the turn (csRoom) and never harder than the pedal (csLate was 18), and the brake
 // builds up (csRise) unless the turn needs all of it. With only GAS held it slows for a junction at jPlan, a little
 // earlier and more gently than for a bend (csPlan)
-// Slides. P.slide (0 to 1) is how far the tyres have let go of the car sideways: at 1 they keep slGrip of their hold.
+// Slides. P.slide (0 to 1) is how far the tyres have let go of the car sideways.
 // - A player's report, 31 Dec 2026: no drifting, no fishtail out of a handbrake turn. The handbrake gave all the grip back
 //   in the step it was let go. Now P.slide is 1 with the handbrake on and goes back over slHold s while GAS and the
 //   steering keep the slide going, slCatch s while the driver steers against it, or slEnd s otherwise.
@@ -4571,12 +4684,17 @@ function groundKph(){return Math.hypot(P.vx,P.vz)*3.6}
 //   ordinary bends (on the six event routes at up to 80 km/h, a simulated player on the buttons slid 44 times and left the
 //   road 94 times; 0 and 14 before). So only the handbrake starts a slide. Steering against one kept it going, hence
 //   slCatch. And it stopped the car (80 to 34 km/h in a second): what the tyres take off sideways now mostly goes into the
-//   way the car points (slKeep), the handbrake brakes less in a turn (slHb, 6 on a straight), and the slide stops growing
-//   near slMax rad (slMaxHb with the handbrake on).
+//   way the car points (slKeep).
+// - Her videos of 1 Jan 2027: the handbrake turned the nose, but the car ran on to the outside of the bend for its first .7 s,
+//   then came round faster and faster (76 degrees in 1.2 s and 31 more after it was let go, at 127 km/h). Now the wheel sets
+//   how far the car slides (slMaxHb rad with all of it, slMax once the handbrake is off, slBack of that when steered against),
+//   reached at slK. The tyres turn the car's path from the start, at up to slTurn rad/s at any speed (slGrip times what they
+//   hold in an ordinary bend at the most). They let go over slOn s. A slide on the handbrake loses slScrub of its speed a
+//   second (slHb m/s² at the most; 6 on a straight).
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
   asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10,csLate:13,csRoom:.5,csRise:40,jPlan:3,jHold:.06,jRoll:20,jSharp:1.15,
-  slGrip:.2,slV:6,slHold:1,slCatch:.5,slEnd:.35,slKeep:.85,slHb:2.5,slMax:.6,slMaxHb:.8};
+  slGrip:2.1,slTurn:1.2,slK:5.5,slYaw:2.4,slBack:.25,slV:6,slOn:.2,slHold:.8,slCatch:.5,slEnd:.35,slKeep:.85,slHb:10,slScrub:.36,slMax:.4,slMaxHb:.55};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -4674,6 +4792,7 @@ function stepPlayer(dt){
   const alongRoad=!!nr&&Math.abs(wrapA(Math.atan2(nr.dx*rdir,nr.dz*rdir)-P.h))<.6;
   // corner speed assist: holding W into a bend the car cannot make eases off and brakes gently
   // and holding a steering key into a junction slows the car enough to make the turn
+  tiltTakesOver(dt);
   const si=steerIn(),tgt0=Math.abs(si)>.5?Math.sign(si):0;
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
   let over=0,brkMax=HD.csBrake,late=false,turnScale=1;P.aBrk=false;P.aCut=false;
@@ -4726,8 +4845,14 @@ function stepPlayer(dt){
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
   const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
-  const bHeld=kB(),across=slidingAcross();if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP||across)P.brkHold=true;
-  if(!P.air){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
+  const bHeld=kB(),across=slidingAcross();
+  // AUTO GAS set off again the moment the brake was let go, so the second press that reverses found the car moving and only
+  // braked it: braked to a stop, it now waits .7 s, or for GAS
+  if(bHeld&&Math.abs(vF)<=REVERSE_STOP)P.autoT=.7;else if(P.autoT>0)P.autoT=gasIn()?0:P.autoT-dt;
+  if(!bHeld)brakeUp();else if(vF>REVERSE_STOP||across)P.brkHold=true;
+  // and one standing with nothing pressed stays where it is on a slope: put back on a 13% hill it rolled 4 m in 5 s
+  const still=!gas&&!brake&&Math.abs(vF)<=REVERSE_STOP;
+  if(!P.air&&!still){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
   // slows the car instead of stopping it dead. Nov 2026: was 9 to 22 m/s² in 0.7 s, which threw away speed into bends.
   // Past the finish line it's strong at once
@@ -4745,39 +4870,47 @@ function stepPlayer(dt){
   if(P.aBk>0){vF-=P.aBk*dt;P.aBrk=true}
   if(!onRoad){const d=((sand?3:HD.offDrag)+HD.offDragV*Math.abs(vF))*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
-  if(hb){const d=lerp(6,HD.slHb,sp0>HD.slV?Math.abs(P.steerS||0):0)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
+  if(hb){const d=lerp(6,Math.min(HD.slHb,sp0*HD.slScrub),sp0>HD.slV?Math.abs(P.steerS||0):0)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   // sa: the slip angle, how far the nose is ahead of the way the car is going (positive = to the right).
   // into: the steering is still turning the car further that way. Turned the other way, it is catching the slide
   let sa=Math.atan2(-vS,Math.max(vF,.1));
   const into=si*sa>0||Math.abs(sa)<.03;
-  if(hb&&sp0>HD.slV)P.slide=1;
-  else P.slide=Math.max(0,(P.slide||0)-dt/(gas&&into&&Math.abs(si)>.5&&sp0>HD.slV?HD.slHold:Math.abs(si)>.5&&!into?HD.slCatch:HD.slEnd));
-  const kS=(7+cd.grip*8)*surf*wetLat*Math.pow(HD.slGrip,P.slide),vS0=vS;
-  if(!P.air)vS*=Math.exp(-kS*dt);
+  if(hb&&sp0>HD.slV)P.slide=Math.min(1,(P.slide||0)+dt/HD.slOn);
+  // the further the wheel is turned, the more it counts (all of it when it is turned all the way, as with a key). It switched over at
+  // half: with a stick or tilt, a hair more held the slide three times as long and threw the car round
+  else P.slide=Math.max(0,(P.slide||0)-dt*lerp(1/HD.slEnd,1/(!into?HD.slCatch:gas&&sp0>HD.slV?HD.slHold:HD.slEnd),smooth(.15,1,Math.abs(si))));
+  // kS: the tyres' hold in an ordinary bend. A sliding car is pushed sideways too, but never by more than aSl m/s²
+  const kS=(7+cd.grip*8)*surf*wetLat,vS0=vS,aSl=Math.min(aLat*lerp(1,HD.slGrip,P.slide),sp0*HD.slTurn),
+    push=v=>aSl*(1-Math.exp(-kS*Math.abs(v)/aSl));
+  if(!P.air){const g=Math.abs(vS)*(1-Math.exp(-kS*dt));vS-=Math.sign(vS)*(P.slide>0&&sp0>HD.slV?Math.min(g,push(vS)*dt):g)}
   // a slide keeps most of its speed: what the tyres take off sideways goes into the way the car points
   if(P.slide>0&&vF>0)vF=Math.sqrt(vF*vF+HD.slKeep*P.slide*(vS0*vS0-vS*vS));
   // steering. Keys turn the wheel in quickly, a little more gently at speed,
   // and the turn rate is capped by the tyres' grip.
   // the steering input can be anywhere from -1 to 1 (a controller's stick, tilt); STEERING sensitivity scales how fast
   // the wheel turns in
-  const tgt=si,on=Math.abs(tgt)>=.05,sp=Math.abs(vF),dirV=vF>=0?1:-1,vNs=clamp(sp/HD.steerV,0,1);
-  const rate=!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
+  let tgt=si;const on=Math.abs(tgt)>=.05,sp=Math.abs(vF),dirV=vF>=0?1:-1,vNs=clamp(sp/HD.steerV,0,1);
+  // Tilt has its own build-up already, the hand's: the wheel follows it at once. Eased like a key press it took half a
+  // second at 140 km/h to turn in. The on-screen buttons have theirs in touchTurn. Which of them steers is kept while the
+  // wheel comes back after letting go (steerBy)
+  const bySteer=tgt===0?P.steerBy||"key":!steerHeld()?"tilt":padSteers()?"touch":"key",direct=bySteer!=="key";P.steerBy=bySteer;
+  const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
+  tgt=touchTurn(tgt,bySteer==="touch",Math.max(P.slide,hb&&sp>HD.slV?1:0),dt,sp,rCap);
+  const rate=bySteer==="touch"&&tgt*P.steer<=0?TOUCH.back:direct?HD.rCounter:!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
   P.steer+=clamp(tgt-P.steer,-rate*dt,rate*dt);
   // a short easing on top rounds off the start and end of each key press so the turn builds and lets go smoothly
   P.steerS=(P.steerS||0)+(P.steer-(P.steerS||0))*(1-Math.exp(-dt*HD.steerEase));
-  const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),lerp(1,HD.expHi,vNs));
+  const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),direct?1:lerp(1,HD.expHi,vNs));   // (tilt and the on-screen buttons have their own curves)
   // at low speed a full key press would spin the car on the spot, so the
   // tightest circle grows with speed (about 12 m at 30 km/h, 20 m at 60 km/h)
-  const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
   let rT=s*rCap*dirV*turnScale;
-  // in a full slide the car turns up to twice as fast as the tyres' grip allows; it eases back as they take hold
-  if(sp>HD.slV&&P.slide>0){
-    rT=lerp(rT,s*Math.min(rGeo,rLat*2)*dirV,P.slide);
-    // sa: how far the nose is ahead of the way the car is going (positive = to the right). Near the limit the car turns only
-    // as fast as it changes direction, which holds the angle
-    sa=Math.atan2(-vS,vF);const sA=Math.abs(sa),lim=hb?HD.slMaxHb:HD.slMax;
-    if(rT*sa>0){const hold=kS*Math.sin(sA)*Math.cos(sA)*(1+HD.slKeep*Math.tan(sA)**2);
-      rT=lerp(rT,Math.sign(rT)*Math.min(Math.abs(rT),hold),smooth(lim-.25,lim,sA)*P.slide)}
+  // sliding, the nose follows the path plus whatever is missing to the angle the wheel asks for; it eases back as the tyres hold
+  if(sp>HD.slV&&P.slide>0&&dirV>0){
+    // sa: how far the nose is ahead of the way the car is going (positive = to the right)
+    sa=Math.atan2(-vS,vF);
+    const lim=(hb?HD.slMaxHb:HD.slMax)*(s*sa<0&&!hb?HD.slBack:1)*P.slide,
+      path=Math.sign(sa)*push(vS)*Math.cos(sa)/Math.max(Math.hypot(vF,vS),1)*(1+HD.slKeep*Math.tan(Math.min(Math.abs(sa),1))**2);
+    rT=lerp(rT,clamp(path+(s*lim-sa)*HD.slK,-HD.slYaw,HD.slYaw),smooth(0,.3,P.slide));
   }
   // steering assist: follows the road and holds your line. With no key pressed
   // it keeps the car at the spot across the road where you last let go of
@@ -4815,7 +4948,9 @@ function stepPlayer(dt){
       else if(onRoad&&sp>15&&gap<.6&&Math.sign(rT)===Math.sign(sideDrv))rT*=lerp(1,.5,aw*(1-Math.max(0,gap)/.6));
     }
   }else P.laneT=null;   // whenever it isn't holding a line it forgets it: switched off and on again, it steered back to the old lane
-  P.r+=(rT-P.r)*(1-Math.exp(-dt*HD.yawResp));
+  // with the on-screen buttons the car also starts and stops turning sooner: more than half of a short press came after it.
+  // Not in a slide, which is as quick as ever
+  P.r+=(rT-P.r)*(1-Math.exp(-dt*(bySteer==="touch"?lerp(TOUCH.yaw,HD.yawResp,clamp(P.slide,0,1)):HD.yawResp)));
   P.vx=fx*vF+rx*vS;P.vz=fz*vF+rz*vS;
   P.h-=P.r*dt;                       // positive steer = right = heading decreases
   P.x+=P.vx*dt;P.z+=P.vz*dt;
@@ -4905,6 +5040,7 @@ function collidePlayer(){
     if(Math.abs(e)<1.05){P.h+=e*Math.min(.45,.12+impact*.05);P.r*=.5}}
   if(touch)P.scrape=Math.max(P.scrape||0,Math.min(1,Math.hypot(P.vx,P.vz)/22));
   damageVehicle(P,impact);
+  if(impact>1.5)P.knocked=true;
   if(impact>5.5){const now=performance.now()/1000;shake=Math.max(shake,Math.min(.6,(impact-4)/16));P.hitT=1.2;streakCrash();
     if(impact>8)P.flashT=Math.min(.7,impact/30);
     if(!(now-(P.lastThump||0)<.3)){P.lastThump=now;playThump(impact)}}
@@ -5136,7 +5272,10 @@ function updateStreak(dt){
     const sd=nr.side*SIDE();if((al>.3&&sd<-.8)||(al<-.3&&sd>.8))streakAction("ONCOMING",kph*.55*dt,false);
   }
   const vF=speedF(),vS=P.vx*-Math.cos(P.h)+P.vz*Math.sin(P.h),ang=Math.abs(Math.atan2(vS,Math.abs(vF)))*57.3;
-  if(ang>12&&kph>40&&!P.air)streakAction("DRIFT",ang*4*dt,false);
+  // knocked sideways by a wall or another car isn't a drift: no points until the car has run straight again (a crash that lost
+  // the streak started the next one with DRIFT 12)
+  if(P.knocked&&P.hitT<=0&&ang<6)P.knocked=false;
+  if(ang>12&&kph>40&&!P.air&&!P.knocked)streakAction("DRIFT",ang*4*dt,false);
   if(FR.timer>0){FR.timer-=dt;if(FR.timer<=0)streakBank()}
   FR.flash=Math.max(0,FR.flash-dt*2);
 }
@@ -7624,12 +7763,12 @@ function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audi
   $("pHome").textContent=job?"GO HOME · ENDS CONTRACT":"GO HOME · REPAIR FREE";
   show("pQuit",!!(ev||testDrive));$("pQuit").textContent=testDrive?"END TEST DRIVE":ev&&ev.fin?"SEE RESULT":"QUIT EVENT";show("pHome",!testDrive);
   syncPause();$("pFb").classList.toggle("wide",[...document.querySelectorAll("#pause .mbtn")].filter(b=>b.id!=="pRes"&&!b.classList.contains("hide")).length%2===1);show("pause",true)}
-function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true);tiltCentre()}}
+function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true)}}
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 function syncPause(){sideShow();$("pRepair").textContent="VEHICLE CONDITION: "+(damagePct()?damagePct()+"% DAMAGED":"GOOD");
   const rp=$("pReplay"),rOk=replayBounds().dur>=1;if(rp){rp.disabled=!rOk;rp.textContent=rOk?"INSTANT REPLAY":"INSTANT REPLAY (DRIVE FIRST)"}
-  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);show("pLand",isTouch&&(upright()||landLock));$("pLand").textContent=landLock?"LEAVE FULL SCREEN":"GO LANDSCAPE";$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
+  $("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pWeather").textContent="WEATHER: "+WEATHERS[save.weatherMode];$("pWetGrip").textContent="WET GRIP: "+(save.wetGrip?"REALISTIC":"COSMETIC");$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");$("pTiltSens").textContent="TILT SENSITIVITY: "+TILT_SENS[save.tiltSens][0];show("pTiltSens",isTouch&&save.tilt);show("pTilt",isTouch);show("pLand",isTouch&&(upright()||landLock));$("pLand").textContent=landLock?"LEAVE FULL SCREEN":"GO LANDSCAPE";$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT");$("pFov").textContent="COCKPIT FOV: "+(COCKPIT_FOV_LABELS[save.cockpitFov]||save.cockpitFov+"°");$("pMotion").textContent="HEAD MOTION: "+((reducedMotionOn||!!(reducedMotionMQ&&reducedMotionMQ.matches))?"OFF (REDUCED)":COCKPIT_CAM.motion?"ON":"OFF")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}
@@ -7669,6 +7808,14 @@ async function goLandscape(){
     await so.lock("landscape");landLock=true;return true;
   }catch(_){if(!was&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});return false}
 }
+// Held on its side a phone is near the point where it turns the picture over to the other landscape, and steering would take it
+// there: until the next pause the picture stays as it is
+let landKept=false;
+function landHold(){
+  const so=/** @type {any} */ (screen.orientation),on=landLock&&save.tilt&&state==="DRIVE"&&Math.abs(tiltZero().r)>TILT_SIDE;
+  if(on===landKept||!so||!so.lock)return;
+  landKept=on;so.lock(on?so.type:"landscape").catch(()=>{});
+}
 const turnOpen=()=>!$("turn").classList.contains("hide");
 function turnShow(byHand){
   $("turnKick").textContent=save.tilt?"TILT STEERING":"LANDSCAPE";
@@ -7684,20 +7831,55 @@ $("pLand").onclick=()=>{if(landLock){stayUpright(true);document.exitFullscreen()
 // left with the phone's back gesture while driving: the picture turns, so the game pauses
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&landLock){landLock=false;if(state==="DRIVE")pauseOn();else if(state==="PAUSE")syncPause()}});
 addEventListener("resize",()=>{if(!upright()&&turnOpen())turnClose();if(state==="PAUSE")syncPause()});
-// The picture turned: straight ahead is how the phone is held once it has settled (half a second), and until then tilting
-// doesn't steer
-let tiltSettle=0;
-function tiltTurned(){TILT.zero=null;TILT.turning=true;clearTimeout(tiltSettle);tiltSettle=setTimeout(()=>{TILT.turning=false;TILT.zero=TILT.phi},500)}
+// The picture turned: what the phone said before means something else now, and the phone may still be on its way round (PLAY
+// turns the picture first). Tilting steers again once the phone is held to match the picture, or still (tiltSettles)
+function tiltTurned(){TILT.raw=TILT.phi=null;tiltWaits(true);tiltCalStop()}
+// a RECENTRE under way ends with a pause or with tilt switched off: it went on in the menu and took the phone's way there
+function tiltCalStop(){clearTimeout(TILT.cal);TILT.cal=0}
 if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",tiltTurned);
 else addEventListener("orientationchange",tiltTurned);
+// RECENTRE: the way the phone is held becomes straight ahead, for this way up of the screen, whatever that way is. It takes
+// 0.3 s in which the phone moved less than 3.4 degrees, so a tap that shakes it doesn't count, and gives up after five tries
+// (a new answer takes the place of the last one: tapped twice, both messages stood there together)
+function tiltSays(t,sub,kind){for(const d of [...$("toasts").children])if(/STRAIGHT AHEAD SET|COULDN'T RECENTRE/.test(d.textContent))d.remove();toast(t,sub,kind)}
+function tiltRecentre(){
+  if(TILT.cal||tiltDead())return;
+  let tries=0;
+  const look=()=>{const from=TILT.since=performance.now();TILT.still=TILT.up;TILT.cal=setTimeout(()=>{TILT.cal=0;if(TILT.phi===null)return;
+    if(TILT.since===from&&performance.now()-TILT.at<1000){tiltTake(tiltMidOf(TILT.up));TILT.phi=0}
+    else if(++tries<5)look();else tiltSays("COULDN'T RECENTRE","Hold the phone still, then tap again","bad")},300)};
+  look();
+}
+// the tilt bar while driving: the dot is where the wheel is
+let tiltShown="";
+function tiltHud(){
+  const on=save.tilt&&isTouch;show("tiltBar",on);if(TILT_LOG)tiltLog();if(!on)return;
+  const none=tiltDead(),txt=none?"NO TILT DATA":TILT.cal?"HOLD STILL":TILT.wait?!TILT.turned?"HOLD STILL":upright()?"HOLD UPRIGHT":"HOLD SIDEWAYS":"TAP TO RECENTRE";
+  if(txt!==tiltShown){tiltShown=txt;$("tiltTxt").textContent=txt;$("tiltBar").classList.toggle("wait",none||TILT.wait)}
+  $("tiltDot").style.left=(50+clamp(P.steerS||0,-1,1)*39).toFixed(1)+"%";
+}
+// ?tiltDebug=1: every number between the sensor and the car, to read off a real phone
+const TILT_LOG=/[?&]tiltDebug=1\b/.test(location.search)?document.body.appendChild(Object.assign(document.createElement("pre"),{id:"tiltLog"})):null;
+function tiltLog(){
+  const f=(x,n=1)=>(x<0?"":" ")+x.toFixed(n),d=180/Math.PI,R=TILT.raw,z=tiltZero();
+  TILT_LOG.textContent=["beta  "+(R?f(R.b):"none")+"   gamma "+(R?f(R.g):"none")+"   screen "+scrAngle(),
+    "tilt  "+(TILT.phi===null?"none":f(tiltLean(TILT.up)*d))+"   centre "+f((z.r+z.o)*d)+"   from centre "+(TILT.phi===null?"none":f(TILT.phi*d))+"   still "+((performance.now()-TILT.since)/1000).toFixed(1)+" s",
+    "tilt asks "+f(tiltAsks(),2)+"   gets "+f(tiltSteer(),2)+"   used "+f(steerIn(),2)+"   wheel "+f(P.steer,2)+" "+f(P.steerS||0,2),
+    "turning "+f(P.r*d)+" deg/s   "+kphNow().toFixed(0)+" km/h",
+    "last reading "+(TILT.at?Math.round(performance.now()-TILT.at)+" ms ago":"never")+(TILT.wait?"   WAITING":"")+"   "+TILT_SENS[save.tiltSens][0]].join("\n");
+}
 // iPhones only send tilt after the player allows it, which must be asked from a tap
 $("pTilt").onclick=()=>{
-  if(save.tilt){save.tilt=false;syncPause();persist();return}
-  const on=()=>{save.tilt=true;tiltCentre();syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Hold the phone the way you want to drive straight, then resume")};
+  if(save.tilt){save.tilt=false;tiltCalStop();syncPause();persist();return}
+  const on=()=>{save.tilt=true;TILT.raw=TILT.phi=null;syncPause();persist();if(upright())turnShow(false);else toast("TILT STEERING","Sit or lie down as you like: how you hold the phone when you set off is straight ahead. The tilt bar sets it again")};
   // requestPermission only exists in Safari on iPhones and iPads
   const D=/** @type {any} */ (window.DeviceOrientationEvent);
   if(D&&typeof D.requestPermission==="function")D.requestPermission().then(r=>{if(r==="granted")on();else toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad")}).catch(()=>toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad"));
   else on()};
+$("pTiltSens").onclick=()=>{save.tiltSens=(save.tiltSens+1)%3;syncPause();persist()};
+// (iPhones forget the permission each time the page is opened: with nothing coming in, a tap asks again)
+$("tiltBar").onclick=()=>{const D=/** @type {any} */ (window.DeviceOrientationEvent);
+  if(tiltDead()&&D&&typeof D.requestPermission==="function")D.requestPermission().catch(()=>{});else tiltRecentre()};
 $("pGhost").onclick=()=>{save.ghostOn=!save.ghostOn;syncPause();persist();if(!save.ghostOn)ghostHide()};
 $("pSnd").onclick=()=>{save.sound=!save.sound;if(save.sound)audioInit();syncPause();persist()};
 $("pMus").onclick=$("gMus").onclick=()=>{save.music=!save.music;if(!save.music)titleUntil=0;audioInit();musicInit();syncPause();persist()};
@@ -7819,26 +8001,40 @@ addEventListener("keydown",e=>{
   else if(state==="RESULT"){if(k==="enter"||k==="escape")$("rOk").onclick()}
 });
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;brakeUp()});
-// the pedals, and the two steering pads, each work as one strip: a thumb can roll from BRAKE onto GAS (or from left
-// to right) without lifting, and with two fingers down the one that landed or moved there last counts. Before, a
-// press stayed with the button it started on, and BRAKE held by one finger beat GAS pressed by another, so pulling
-// away after braking could do nothing, or reverse
-const PAD_STICK=8;
-for(const grp of [[["bL","L"],["bR","R"]],[["bG","G"],["bB","B"]],[["bH","H"]]]){
-  const els=grp.map(([id,k])=>({el:$(id),k})),own=new Map();PAD_OWN.push(own);
+// The on-screen buttons. The left thumb steers and the right one has GAS, BRAKE and HAND BRAKE: a thumb slides from one to
+// another without lifting, and each finger presses one button at a time. Of two fingers on GAS and BRAKE, or on the two
+// steering buttons, the one that got there last counts; HAND BRAKE goes with any of them.
+// 31 Dec 2026 (Jo Yee's video): HAND BRAKE was in the middle of the screen, four thumbs' widths from GAS and out of reach,
+// and a thumb slid onto it from GAS went on pressing GAS. A thumb back between the steering buttons went on steering.
+const PAD_IN=6,PAD_OUT=14;   // px round a button in which a sliding finger takes it, and keeps it
+{
+  const pads=ids=>ids.map(([id,k])=>({el:$(id),k})),steer=pads([["bL","L"],["bR","R"]]),right=pads([["bG","G"],["bB","B"],["bH","H"]]);
   // events can share one clock tick, so the order they came in decides which finger was last
   let order=0;
-  // the button nearest the finger, but it stays with the one it is on (was) until another is PAD_STICK px nearer. A pressed
-  // button shrinks a little, which moved the line between the two: a finger there switched back and forth at every move
-  const keyAt=(x,y,was)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))-(o.k===was?PAD_STICK:0);if(d<bd){bd=d;best=o.k}}return best};
-  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}brakeUp()};
-  for(const o of els){
-    o.el.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS
-      try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});
-    o.el.addEventListener("pointermove",e=>{const v=own.get(e.pointerId);if(!v||els.length<2)return;const k=keyAt(e.clientX,e.clientY,v.k);if(k!==v.k){v.k=k;v.order=++order;sync()}});
+  const mid=el=>{const b=el.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}};
+  // Steering: left or right of the space between the two buttons, and nothing in it. A thumb that strays outwards, up or down
+  // goes on steering. The neutral space is never on a button: it reached 3 px into both, so a thumb on the inner edge of LEFT
+  // that moved a pixel stopped steering with LEFT still under it (audit, 1 Jan 2027)
+  const steerAt=(x,y,was)=>{const a=mid(steer[0].el),b=mid(steer[1].el),free=(b.x-a.x-steer[0].el.offsetWidth)/2,d=x-(a.x+b.x)/2;
+    const lim=was?free-3:free;return d<-lim?"L":d>lim?"R":""};
+  // Pedals: the button the finger is on. Between them, or off them all, it goes on pressing the one it left: a thumb drifting
+  // off GAS mustn't stop the car
+  const pedalAt=(x,y,was)=>{const on=(o,m)=>{const c=mid(o.el);return Math.hypot(x-c.x,y-c.y)<=o.el.offsetWidth/2+m},cur=right.find(o=>o.k===was);
+    if(cur&&on(cur,PAD_OUT))return was;const o=right.find(o=>on(o,PAD_IN));return o?o.k:was};
+  for(const [els,at] of /** @type {[{el:any,k:string}[],(x:number,y:number,was:string)=>string][]} */([[steer,steerAt],[right,pedalAt]])){
+    const own=new Map();PAD_OWN.push(own);
+    const sync=()=>{
+      let top=null,hand=false;for(const v of own.values())if(v.k==="H")hand=true;else if(!top||v.order>top.order)top=v;
+      for(const o of els){const on=o.k==="H"?hand:!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}
+      if(els===right)pad.onB=[...own.values()].some(v=>v.k==="B");brakeUp()};
+    const down=(e,k)=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS
+      try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k,order:++order});sync()};
+    const move=e=>{const v=own.get(e.pointerId);if(!v)return;const k=at(e.clientX,e.clientY,v.k);if(k!==v.k){v.k=k;v.order=++order;sync()}};
     const off=e=>{if(own.delete(e.pointerId))sync()};
-    ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>o.el.addEventListener(ev,off));
-    o.el.addEventListener("contextmenu",e=>e.preventDefault());
+    const listen=(el,k)=>{el.addEventListener("pointerdown",e=>{if(e.target===el||k)down(e,k)});el.addEventListener("pointermove",move);
+      ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>el.addEventListener(ev,off));el.addEventListener("contextmenu",e=>e.preventDefault())};
+    for(const o of els)listen(o.el,o.k);
+    if(els===steer)listen(steer[0].el.parentElement,"");   // a thumb that lands between the two can slide onto either
   }
 }
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -7931,7 +8127,7 @@ const CLOUD_HOSTS=["joyeechuah.github.io"];
 const FB_VER="10.12.2",CLOUD_KEY="white-isle-drive-cloud";
 // what isn't progress: settings, the car picked, a note about a contract under way. They're backed up too, but don't
 // count as a difference worth asking about. Ghost laps stay on each device (they can pass Firestore's 1 MB limit)
-const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","weatherMode","wetGrip","steer","tilt","upright","fovSet","side","diff","cur","jobActive","ghost","ghostOn"];
+const CL_PREFS=["auto","assist","sound","music","gfx","cam","cockpitFov","todMode","tod","weatherMode","wetGrip","steer","tilt","tiltSens","upright","fovSet","side","diff","cur","jobActive","ghost","ghostOn"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
 const clProg=sv=>{const o={};for(const k in sv)if(k!=="gen"&&!CL_PREFS.includes(k))o[k]=sv[k];return clHash(clCanon(o))};
@@ -8181,6 +8377,7 @@ let padRevShown=false;
 // winding roads the assist rightly slows a fast car for over half the time, and the words were up for all of that
 const CUE_SHOW=1.5;let assistCueT=0,assistCueS=0;
 function updateHUD(dt){
+  tiltHud();
   const damage=$("damageHud"),pct=$("dmgPct"),amount=damagePct();
   show("damageHud",amount>0);
   if(pct.textContent!==String(amount)){pct.textContent=String(amount);

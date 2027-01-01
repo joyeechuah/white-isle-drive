@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, "..", "..");
 // internal names the tests read; each is exposed as a getter, so the value is always the live one, and a name
 // that no longer exists fails only the tests that use it, with "<name> is not defined"
 const NAMES = (
-  "PR_MAX exitSeq curCarEnv carIndoors WARM AC AU BOATS CARS DEALER DEALER_MARK EDGES EVENTS FR GARAGE_CAP H HOUSE JOBS JOB_R LANDMARKS LANDMARK_REWARD MV " +
+  "TOUCH PR_MAX exitSeq curCarEnv carIndoors WARM AC AU BOATS CARS DEALER DEALER_MARK EDGES EVENTS FR GARAGE_CAP H HOUSE JOBS JOB_R LANDMARKS LANDMARK_REWARD MV " +
   "NODES P PASSPORT_BONUS PH PHOTO_LOOKS PZ RADARS RES ROADS SAVE_KEY SHOW STARTERS TODS TRAFFIC VTL W " +
   "adaptRes updateRadars applyDayNight aquaLight attachCar camMode camera carById closeDealer closeMap curCar curId cycleCam dPick dSel " +
   "discoverLandmark drawMap driveUpdate collidePlayer showDamageSmoke spawnTraffic earn edgePos endTestDrive ev fastTravel finishEvent updateEvent endEvent fishT fitZoom updateHUD " +
@@ -25,7 +25,7 @@ const NAMES = (
   "jobTarget jobsClose jobsOpen keys mapToWorld mapZoomAt nearestRoad nearestRoadGlobal openDealer openIntro " +
   "openMap updateCam camBoom shake openMapPopup pad passportClose passportOpen pauseOff pauseOn pc persist photoCapture photoEnter " +
   "photoExit photoLook photoLookSet photoReset photoRollSet photoSteerSet photoGridSet photoTrafficSet phMmToFov phFovToMm prNow promptAct renderer resetToRoad routeBetween save scene " +
-  "seaT setGPS clearGPS setState skyClock skyU startEvent startTestDrive state streakReset testDrive " +
+  "seaT setGPS clearGPS setState skyClock skyU startEvent startTestDrive state updateStreak streakReset testDrive " +
   "updatePrompt zoneAt medalOf ghostFor Hf LM_R gates fadeThen layoutHUD show audioOn acResume MUSIC SONGS songFetch musicTick musicWant photoFrame finishTestDrive gateOf trackRoute trackRouteFull mapMarkers CAMV snapCam DIFFS setDiff raceRewards GH ghostAt ghostTimeAt evDirs updateTraffic GP TILT steerIn STEER_SENS pollPad CUPS cupTimes cupsOpen PROF carShape cabinPaint GO garageWant garageCam HOUSE_MESHES SPOTS gW GO_STAGE custOpen custClose modsOf modCost MOD_OPTS carMeshes showMeshes getCar rebuildCar PLATE_TEX HD junctionAt RT TEDGES cupStart modsInPlace cupBlocked showResult SIDE buildHeroCar disposeHeroCar SHAPE_CACHE COCKPIT_CACHE CAR_ENV STUDIO_ENV ghostModel buildTrafficCar updateCarEnv rebuildCarModels tabStop tabIdle frame CL CLOUD_KEY FIREBASE_CONFIG fbAdapter clSync clProg clFresh clOpen lvlOf gaugeCv GAUGE drawGauges CAMS COCKPIT_FOVS COCKPIT_CAM WTH WEATHERS ROAD_MATS ROAD_WET_U lampFactor worldNight applyWeather updateWeather weatherSet stepPlayer headLight fillLight TRAFFIC_MATS poolMat stars water sun hemi PERF RPL RPL_SPEEDS RPL_CAMS resRivals replayReset replayBounds replayRecord replayApplyAt replayEnter replayExit replaySeek replayTogglePlay replaySpeedNext replayCamNext toast VILLAS obstaclesNear surfH meshH inTown CRUSH updateCrush audioInit songDecode RES streakAction streakCrash RAIN rainDrops"
 ).split(/\s+/);
 

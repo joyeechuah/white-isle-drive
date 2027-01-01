@@ -662,6 +662,74 @@ test.describe("driving", () => {
       }
   });
 
+  // Jo Yee's videos, 1 Jan 2027: with the handbrake the car ran on to the outside of the bend for the first .7 s, then came round
+  // faster and faster, a different amount at every speed, and went on turning after it was let go
+  for (const fps of [30, 60, 120])
+    test(`a handbrake turn is the same at any speed: the path bends at once, the angle settles, and it ends when let go (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          e = T.EDGES.filter((e) => e.type === "highway").sort((a, b) => b.len - a.len)[0],
+          q = T.edgePos(e, e.len / 2),
+          D = 180 / Math.PI;
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.c.G.visible = false;
+          t.wx = t.wz = 1e6;
+        }
+        T.save.assist = T.save.auto = false;
+        // D from the start; the handbrake from .3 to 1.3 s; then nothing. On flat asphalt without end: the car is put back each step
+        const run = (car, kph, hand) => {
+          T.attachCar(car);
+          P.x = q.x;
+          P.z = q.z;
+          T.resetToRoad(false);
+          P.h = P.vx = 0;
+          P.vz = kph / 3.6;
+          P.thr = 1;
+          const at = {};
+          for (let i = 1; i <= 2 * fps; i++) {
+            const t = i / fps;
+            T.keys.d = t <= 1.3;
+            T.keys[" "] = hand && t > 0.3 && t <= 1.3;
+            P.x = q.x;
+            P.z = q.z;
+            T.stepPlayer(1 / fps);
+            const path = -Math.atan2(P.vx, P.vz) * D;
+            for (const s of [0.8, 1, 1.1, 1.3, 2]) if (Math.abs(t - s) < 0.5 / fps) at[s] = { path, nose: -P.h * D, slip: -P.h * D - path, kph: Math.hypot(P.vx, P.vz) * 3.6 };
+          }
+          T.keys.d = T.keys[" "] = false;
+          return at;
+        };
+        const out = [];
+        for (const car of ["gtr", "golf"]) for (const kph of [60, 90, 120, 150]) out.push({ car, kph, hand: run(car, kph, true), grip: run(car, kph, false) });
+        return out;
+      }, fps);
+      test.info().annotations.push({
+        type: "at 0.8, 1.3 and 2 s: path, nose, slip (degrees), km/h",
+        description: r.map((x) => `${x.car} ${x.kph}: ` + [0.8, 1.3, 2].map((s) => Object.values(x.hand[s]).map(Math.round).join("/")).join(" | ")).join("; "),
+      });
+      for (const x of r) {
+        const name = `${x.car}, ${x.kph} km/h`;
+        // half a second in, the car is on a tighter line than without the handbrake
+        expect(x.hand[0.8].path, `${name}: degrees the path has turned, against ${x.grip[0.8].path.toFixed(1)} without the handbrake`).toBeGreaterThan(x.grip[0.8].path);
+        // the slide settles at an angle and stays there
+        expect(x.hand[1.3].slip, `${name}: degrees of slide after a second`).toBeGreaterThan(24);
+        expect(x.hand[1.3].slip, `${name}: degrees of slide after a second`).toBeLessThan(42);
+        expect(Math.abs(x.hand[1.3].slip - x.hand[1.1].slip), `${name}: change in the last 0.2 s`).toBeLessThan(5);
+        // let go, the car goes where it points: the nose doesn't swing on
+        expect(Math.abs(x.hand[2].nose - x.hand[1.3].nose), `${name}: degrees the nose turns after it is let go`).toBeLessThan(12);
+        expect(x.hand[2].slip, `${name}: degrees of slide 0.7 s later`).toBeLessThan(2);
+        // it slows the car for the bend, but doesn't stop it
+        expect(x.hand[1.3].kph / x.kph, `${name}: share of the speed left after a second`).toBeLessThan(0.86);
+        expect(x.hand[1.3].kph / x.kph, `${name}: share of the speed left after a second`).toBeGreaterThan(0.55);
+      }
+      for (const car of ["gtr", "golf"]) {
+        const nose = r.filter((x) => x.car === car).map((x) => x.hand[1.3].nose);
+        expect(Math.max(...nose) / Math.min(...nose), `${car}: the same second of handbrake from 60 to 150 km/h turned the nose ${nose.map((n) => n.toFixed(0)).join(", ")} degrees`).toBeLessThan(1.35);
+      }
+    });
+
   // steering against a slide used to keep it going: the tail came round 11° the other way at 114° a second
   test("steering against a handbrake slide catches it: the tail swings back a little, not violently", async ({ game }) => {
     for (const car of ["golf", "challenger", "gtr", "gt3"])
@@ -688,6 +756,57 @@ test.describe("driving", () => {
           expect(max, `${car}, assist ${assist ? "on" : "off"}, ${kph} km/h: degrees`).toBeLessThan(6);
         }
   });
+
+  // a stick or tilt at just over half way held a slide three times as long as just under: 0.1 degrees of tilt more turned the
+  // car 6 degrees further in a second (source audit, 31 Dec 2026)
+  for (const fps of [30, 60, 120])
+    test(`a little more steering turns a sliding car a little more, at any point of a stick or of tilt (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          e = T.EDGES.filter((e) => e.type === "highway").sort((a, b) => b.len - a.len)[0],
+          q = T.edgePos(e, e.len / 2),
+          out = [];
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.c.G.visible = false;
+          t.wx = t.wz = 1e6;
+        }
+        T.save.assist = T.save.auto = false;
+        T.attachCar("gtr");
+        T.GP.on = true;
+        for (const damage of [0, 73])
+          for (const way of ["into the slide", "against it"]) {
+            const turned = [];
+            for (let i = 20; i <= 100; i++) {
+              P.x = q.x;
+              P.z = q.z;
+              T.resetToRoad(false);
+              P.h = 0;
+              P.vx = 0;
+              P.vz = 22.2;
+              P.thr = 1;
+              P.damage = damage;
+              for (let k = 0; k < 1.5 * fps; k++) {
+                const hand = k < 0.5 * fps;
+                T.keys[" "] = hand;
+                T.keys.w = !hand;
+                T.GP.steer = way === "against it" ? (hand ? 1 : -i / 100) : i / 100;
+                T.stepPlayer(1 / fps);
+              }
+              turned.push((P.h * 180) / Math.PI);
+            }
+            const steps = turned.slice(1).map((h, i) => Math.abs(h - turned[i]));
+            out.push({ damage, way, most: Math.max(...steps), at: (steps.indexOf(Math.max(...steps)) + 21) / 100, usual: [...steps].sort((a, b) => a - b)[40] });
+          }
+        T.keys.w = T.keys[" "] = false;
+        T.GP.on = false;
+        T.GP.steer = P.damage = 0;
+        return out;
+      }, fps);
+      test.info().annotations.push({ type: "degrees turned for 1% more steering", description: JSON.stringify(r) });
+      for (const x of r) expect(x.most, `${x.way}, ${x.damage}% damage: most degrees for 1% more steering (at ${x.at}; usually ${x.usual.toFixed(2)})`).toBeLessThan(2.2);
+    });
 
   test("a car put back on the road in the middle of a slide has its grip back", async ({ game }) => {
     await slide(game, { car: "golf", kph: 60, assist: false, steer: 30, hand: 30, steps: 30 });
