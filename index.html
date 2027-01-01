@@ -2847,9 +2847,10 @@ function grassTex(){
   for(let i=0;i<46;i++){
     const u=rnd(i,17)*2-1,bx=64+Math.round(u*6)*7+(rnd(i,43)-.5)*3,h=(51+rnd(i,31)*68)*(1-.32*Math.abs(u));
     const tip=Math.max(4,Math.min(124,bx+u*18+(rnd(i,52)-.5)*34)),y=128-h;
-    const w=1.15+rnd(i,71)*1.23,k=bx+(tip-bx)*.24,v=153+Math.floor(rnd(i,84)*71);
-    const g=x.createLinearGradient(0,128,0,y);
-    g.addColorStop(0,"#605932");g.addColorStop(.54,`rgb(${v-32},${v-25},${v-62})`);
+    // Slightly wider blades keep the pale grass visible as the mip chain averages in transparent gaps.
+    const w=1.38+rnd(i,71)*1.48,k=bx+(tip-bx)*.24,v=153+Math.floor(rnd(i,84)*71);
+    const g=x.createLinearGradient(0,128,0,y),mid=100+Math.round(v*.68);
+    g.addColorStop(0,"#bfba88");g.addColorStop(.54,`rgb(${mid-5},${mid},${mid-35})`);
     g.addColorStop(1,`rgb(${v+26},${v+14},${v-21})`);
     x.fillStyle=g;x.beginPath();x.moveTo(bx-w*.53,128);
     x.quadraticCurveTo(k-w,128-h*.74,tip,y);x.quadraticCurveTo(k+w,128-h*.74,bx+w*.53,128);x.fill();
