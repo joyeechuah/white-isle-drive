@@ -107,12 +107,13 @@ test.describe("steering with the buttons", () => {
         })
       );
     });
-    // measured on the version before the buttons had their own steering
+    // measured on the version before the buttons had their own steering; at 160 km/h on 2 Jan 2027, when a key began to turn
+    // the wheel in faster above 140 (high-speed-steering.spec.js). It was 0.1, 0.4, 1.1 and 5.8 there
     expect(r).toEqual([
       [1.3, 6.2, 12.5, 29.4],
       [0.6, 3.3, 8.0, 18.0],
       [0.2, 1.0, 2.5, 9.3],
-      [0.1, 0.4, 1.1, 5.8],
+      [0.1, 0.7, 1.9, 7.2],
     ]);
   });
 
