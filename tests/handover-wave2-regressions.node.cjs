@@ -460,6 +460,104 @@ test("the reflection grid covers the final partial tile without changing the ter
   }
 });
 
+function blurFixture(touch = false) {
+  const src = read("index.html");
+  const THREE = require("../vendor/three.min.js");
+  const button = { setAttribute() {} };
+  const preference = { matches: false };
+  const settings = new Map();
+  const ctx = {
+    THREE, V3: THREE.Vector3, SAVE_KEY: "game", isTouch: touch,
+    localStorage: { getItem: k => settings.get(k), setItem: (k, v) => settings.set(k, v) },
+    matchMedia: () => preference, $: () => button, save: { gfx: 0 }, prNow: 1, PR_MAX: 1,
+    FOOT: { on: false }, BOAT: { on: false }, state: "DRIVE", lookingBehind: false,
+    camMode: 0, pc: { G: new THREE.Group(), under: { c: [[-1,2],[1,2],[1,-2],[-1,-2]] } },
+    P: { vx: 0, vz: -55 }, speedF: () => 55, clamp: (x,a,b) => Math.min(b,Math.max(a,x)),
+    camera: new THREE.PerspectiveCamera(60, 16/9, .25, 4000),
+    renderer: {
+      domElement: { width: 1280, height: 720 }, info: { autoReset: true }, autoClear: true,
+      copies: 0, copyFramebufferToTexture() { this.copies++; }, render() {},
+    },
+  };
+  ctx.camera.position.set(0, 3, 8);
+  ctx.camera.updateMatrixWorld();
+  const code = src.slice(src.indexOf("const blurPreference="), src.indexOf("function syncPause("));
+  const api = vm.runInNewContext(code +
+    "\n({drawSpeedBlur,speedBlurStrength,syncBlurButton,pass:()=>blurPass})", ctx);
+  return Object.assign(ctx, api, { button, preference, settings });
+}
+
+test("speed blur ramps up smoothly, keeps the projected car sharp and reuses the frame", () => {
+  const c = blurFixture();
+  assert.equal(c.speedBlurStrength(-35), 0);
+  assert.equal(c.speedBlurStrength(22), 0);
+  assert.equal(c.speedBlurStrength(40), .5);
+  assert.equal(c.speedBlurStrength(80), 1);
+  c.drawSpeedBlur();
+  const u = c.pass().uniforms, frame = u.frameMap.value;
+  assert.ok(u.guard.value.x < .5 && u.guard.value.z > .5);
+  assert.equal(u.focus.value.x, .5);
+  c.P.vx = 10;
+  c.drawSpeedBlur();
+  assert.ok(u.focus.value.x > .5);
+  assert.equal(u.frameMap.value, frame);
+  let released = false;
+  frame.addEventListener("dispose", () => { released = true; });
+  c.renderer.domElement.width = 920;
+  c.drawSpeedBlur();
+  assert.ok(released);
+  assert.equal(u.frameMap.value.image.width, 920);
+  c.renderer.render = () => { throw new Error("interrupted"); };
+  assert.throws(c.drawSpeedBlur, /interrupted/);
+  assert.ok(c.renderer.autoClear && c.renderer.info.autoReset);
+});
+
+test("no screen capture outside fast forward driving or when the frame budget drops", () => {
+  const c = blurFixture();
+  for (const state of ["PAUSE","PHOTO","REPLAY","GARAGE","MAP"]) {
+    c.state = state;
+    c.drawSpeedBlur();
+  }
+  c.state = "DRIVE";
+  c.camMode = 3;
+  c.drawSpeedBlur();
+  c.camMode = 0;
+  c.lookingBehind = true;
+  c.drawSpeedBlur();
+  c.lookingBehind = false;
+  c.prNow = .75;
+  c.drawSpeedBlur();
+  c.prNow = 1;
+  c.speedF = () => 12;
+  c.drawSpeedBlur();
+  assert.equal(c.renderer.copies, 0);
+  assert.equal(c.pass(), null);
+});
+
+test("touch requires opt-in and reduced motion or Smooth overrides the saved choice", () => {
+  const c = blurFixture(true);
+  c.drawSpeedBlur();
+  assert.equal(c.renderer.copies, 0);
+  c.button.onclick();
+  assert.equal(c.settings.get("game:speed-blur"), "on");
+  c.drawSpeedBlur();
+  assert.equal(c.renderer.copies, 1);
+  c.preference.matches = true;
+  c.syncBlurButton();
+  assert.ok(c.button.disabled);
+  c.drawSpeedBlur();
+  assert.equal(c.pass(), null);
+  c.preference.matches = false;
+  c.save.gfx = 2;
+  c.drawSpeedBlur();
+  assert.equal(c.renderer.copies, 1);
+  c.save.gfx = 1;
+  c.syncBlurButton();
+  assert.equal(c.button.disabled, false);
+  c.drawSpeedBlur();
+  assert.equal(c.renderer.copies, 2);
+});
+
 test("package.json and package-lock.json agree on engines.node >=20", () => {
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));
