@@ -3648,23 +3648,74 @@ function disposeHeroCar(c){
 const CAR_ENV={tex:null,mats:new Set(),t:-1e9,key:null,pm:null,scene:null,ground:null,dirty:false};
 function carEnvScene(){
   const s=new THREE.Scene(),m=new THREE.Mesh(new THREE.SphereGeometry(90,32,16),sky.material);m.frustumCulled=false;s.add(m);
-  const g=new THREE.Mesh(new THREE.CircleGeometry(85,32),new THREE.MeshBasicMaterial({color:0x55524c,fog:false}));g.rotation.x=-Math.PI/2;g.position.y=-3;s.add(g);
+  // A single shell in the cached reflection probe. Leave the live sky visible
+  // above the ridge and between façades without rendering the world six times.
+  m.renderOrder=-1;
+  const g=new THREE.Mesh(new THREE.SphereGeometry(60,48,24,0,Math.PI*2,.85,Math.PI-.85),new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,fog:false,
+    uniforms:{ground:{value:new THREE.Color()},hor:skyU.hor,sunDir:skyU.sunDir,
+      sunCol:skyU.sunCol,sunVis:skyU.sunVis,dusk:{value:0},urban:{value:0}},
+    vertexShader:`
+      varying vec3 ray;
+      void main(){
+        ray=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 ray;
+      uniform vec3 ground,hor,sunDir,sunCol;
+      uniform float sunVis,dusk,urban;
+      void main(){
+        vec3 d=normalize(ray);
+        float y=d.y;
+        float light=max(0.,dot(d,sunDir))*sunVis;
+        vec3 c=ground*(.48+.72*smoothstep(-1.,0.,y));
+        c+=(hor*.09+sunCol*.14*light*light)*smoothstep(-.55,0.,y);
+        if(y>-.035){
+          float a=atan(d.z,d.x+.00001);
+          float ridge=.065+.036*sin(5.*a)+.021*cos(9.*a);
+          float u=(a/6.2831853+.5)*28.;
+          float block=mod(floor(u),28.);
+          float seed=fract(sin(block*7.13)*4375.);
+          float street=smoothstep(.05,.22,min(abs(d.x),abs(d.z)));
+          float roof=urban*street*(.18+.27*seed);
+          if(y>max(roof,ridge))discard;
+          if(roof>ridge){
+            c=(ground+hor*.13)*(.35+.6*seed)+sunCol*light*.14;
+            vec2 pane=vec2(u*4.,(y+.035)*16.);
+            vec2 f=fract(pane);
+            float lit=step(.56,fract(dot(floor(pane),vec2(.37,.73))+seed));
+            if(f.x>.2&&f.x<.8&&f.y>.24&&f.y<.76)
+              c+=lit*(vec3(1.9,1.04,.42)*dusk+hor*.22);
+          }else{
+            c=ground*vec3(.31,.46,.26)+hor*.08+sunCol*light*.06;
+          }
+        }
+        gl_FragColor=vec4(c,1.);
+        #include <encodings_fragment>
+      }`
+  }));
+  g.frustumCulled=false;s.add(g);
   CAR_ENV.ground=g;return s}
 function carEnvTex(){if(!CAR_ENV.tex)updateCarEnv(true);return curCarEnv()}
 function updateCarEnv(force){
   const k=[skyU.top.value,skyU.hor.value,skyU.sunCol.value].map(c=>c.r+c.g+c.b).concat([skyU.sunDir.value.x,skyU.sunDir.value.y,skyU.cloudCov.value,scene.fog.color.r+scene.fog.color.g+scene.fog.color.b]);
+  const focus=P,urban=inTown(focus.x,focus.z);
+  k.push(night,skyU.sunVis.value);
   const old=CAR_ENV.key,now=performance.now();
   // redrawn at most every 4 s as the sky changes slowly with the hour, but at once when it changes a lot: the first map
   // is drawn while the game loads, before the hour's sky is set, and for up to 4 s after START the cars reflected
   // that grey sky (lighter paint, grey windows) and then changed colour
   const big=old&&k.some((v,i)=>Math.abs(v-old[i])>.25);
-  if(!force&&old&&!big&&((now-CAR_ENV.t<4000&&!CAR_ENV.dirty)||k.every((v,i)=>Math.abs(v-old[i])<.06))){CAR_ENV.dirty=false;return}CAR_ENV.dirty=false;
+  if(!force&&old&&!big&&((now-CAR_ENV.t<4000&&!CAR_ENV.dirty)||(urban===CAR_ENV.urban&&k.every((v,i)=>Math.abs(v-old[i])<.06)))){CAR_ENV.dirty=false;return}CAR_ENV.dirty=false;
   if(!CAR_ENV.pm){CAR_ENV.pm=new THREE.PMREMGenerator(renderer);CAR_ENV.scene=carEnvScene()}
-  CAR_ENV.ground.material.color.copy(hemi.groundColor).lerp(scene.fog.color,.35).multiplyScalar(.55);
+  const u=CAR_ENV.ground.material.uniforms;
+  u.urban.value=urban?1:0;u.dusk.value=night;
+  u.ground.value.copy(hemi.groundColor).lerp(scene.fog.color,.35).multiplyScalar(.55);
   const rt=CAR_ENV.pm.fromScene(CAR_ENV.scene,.02,.1,200),old2=CAR_ENV.rt;CAR_ENV.rt=rt;CAR_ENV.tex=rt.texture;
   if(!STUDIO_ENV.on)for(const m of CAR_ENV.mats){m.envMap=rt.texture;m.needsUpdate=true}
   for(const m of ROAD_MATS){m.envMap=rt.texture;m.needsUpdate=true}
-  if(old2)old2.dispose();CAR_ENV.key=k;CAR_ENV.t=now;
+  if(old2)old2.dispose();CAR_ENV.key=k;CAR_ENV.urban=urban;CAR_ENV.t=now;
 }
 const envMat=m=>{CAR_ENV.mats.add(m);return m};
 // Indoors (the garage and the showroom) the cars reflect a studio, a grey room with long light panels overhead and
