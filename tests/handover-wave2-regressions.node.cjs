@@ -368,6 +368,98 @@ test("the emissive map leaves closed shutters dark", () => {
   }
 });
 
+function seaFixture() {
+  const THREE = require("../vendor/three.min.js");
+  const src = read("index.html");
+  const camera = new THREE.PerspectiveCamera(58, 1.7, .2, 4400);
+  camera.position.set(1010, 4, 20);
+  camera.lookAt(1100, 2, 25);
+  camera.rotateZ(.25);
+  const ctx = {
+    THREE, V3: THREE.Vector3, camera, sky: { position: camera.position.clone() },
+    water: { visible: true }, scene: {}, state: "DRIVE", save: { gfx: 0 },
+    isTouch: false, prNow: 1, PR_MAX: 1, coastR: () => 1050, smooth: () => 0,
+    performance: { now: () => 100 }, renderer: {
+      shadowMap: { enabled: true }, toneMapping: THREE.ACESFilmicToneMapping,
+      clippingPlanes: [], target: null, getRenderTarget() { return this.target; },
+      setRenderTarget(t) { this.target = t; }, render() {},
+    },
+  };
+  const code = src.slice(src.indexOf("const SEA_LAYER="), src.indexOf("function seaReflectionShader("));
+  return Object.assign(ctx, vm.runInNewContext(code +
+    "\n({seaMirror,updateSeaMirror,seaTerrain,SEA_LAYER})", ctx));
+}
+
+test("sea camera reflects a rolled view and clips the submerged half of the hull", () => {
+  const { camera, seaMirror: r, updateSeaMirror, THREE, SEA_LAYER } = seaFixture();
+  updateSeaMirror();
+  assert.equal(r.eye.layers.mask, 1 << SEA_LAYER);
+  assert.equal(r.eye.position.y, -camera.position.y);
+  assert.equal(camera.position.y, 4);
+  assert.ok(r.clip[0].distanceToPoint(new THREE.Vector3(0, -1, 0)) < 0);
+  assert.ok(r.clip[0].distanceToPoint(new THREE.Vector3(0, 1, 0)) > 0);
+  camera.updateMatrixWorld();
+  const point = new THREE.Vector3(1030, 0, 23);
+  const real = point.clone().project(camera), mirrored = point.clone().applyMatrix4(r.vp.value);
+  assert.ok(Math.abs(mirrored.x + real.x * .82) < 1e-6);
+  assert.ok(Math.abs(mirrored.y - real.y * .82) < 1e-6);
+});
+
+test("sea captures respect quality, reuse the target, and release it on Smooth", () => {
+  const c = seaFixture();
+  let draws = 0, disposed = false;
+  c.renderer.render = () => draws++;
+  c.isTouch = true;
+  c.updateSeaMirror();
+  assert.equal(c.seaMirror.target, null);
+  c.save.gfx = 1;
+  c.camera.position.x = 0;
+  c.updateSeaMirror();
+  assert.equal(draws, 0);
+  c.camera.position.x = 1010;
+  c.updateSeaMirror();
+  const rt = c.seaMirror.target;
+  assert.equal(rt.width, 256);
+  rt.addEventListener("dispose", () => { disposed = true; });
+  c.updateSeaMirror();
+  assert.equal(draws, 1);
+  c.camera.position.x += 30;
+  c.updateSeaMirror();
+  assert.equal(draws, 2);
+  assert.equal(c.seaMirror.target, rt);
+  c.save.gfx = 2;
+  c.updateSeaMirror();
+  assert.ok(disposed);
+  assert.equal(c.seaMirror.map.value, null);
+  assert.equal(c.seaMirror.weight.value, 0);
+});
+
+test("a failed sea pass restores the previous target, sky, lighting and clipping", () => {
+  const c = seaFixture(), renderer = c.renderer, planes = renderer.clippingPlanes;
+  const prior = renderer.target = {};
+  renderer.render = () => { throw new Error("capture interrupted"); };
+  assert.throws(c.updateSeaMirror, /capture interrupted/);
+  assert.equal(renderer.target, prior);
+  assert.equal(renderer.clippingPlanes, planes);
+  assert.equal(renderer.toneMapping, c.THREE.ACESFilmicToneMapping);
+  assert.equal(renderer.shadowMap.enabled, true);
+  assert.ok(c.sky.position.equals(c.camera.position));
+});
+
+test("the reflection grid covers the final partial tile without changing the terrain", () => {
+  const c = seaFixture();
+  for (const n of [190, 256]) {
+    const g = new c.THREE.PlaneGeometry(2800, 2800, n, n);
+    g.setAttribute("color", g.attributes.normal);
+    const mesh = c.seaTerrain(g, n);
+    assert.equal(mesh.geometry.attributes.position, g.attributes.position);
+    assert.equal(mesh.layers.test(c.camera.layers), false);
+    assert.equal(g.index.count, 6 * n * n);
+    assert.equal(mesh.geometry.index.count, 6 * Math.ceil(n / 4) ** 2);
+    assert.equal(Math.max(...mesh.geometry.index.array), g.attributes.position.count - 1);
+  }
+});
+
 test("package.json and package-lock.json agree on engines.node >=20", () => {
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));
