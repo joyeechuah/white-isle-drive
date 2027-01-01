@@ -300,6 +300,74 @@ test("collidePlayer() clamps boosted npc.v to [0, 45] m/s on high-speed impacts"
   assert.ok(headOnV >= 0 && headOnV <= 45, `Expected npc.v in [0, 45], got ${headOnV}`);
 });
 
+test("street lamps share a depth-tested halo batch that switches off by day", () => {
+  const THREE = require("../vendor/three.min.js");
+  const src = read("index.html");
+  const { buildLampHalos, setLampGlow } = vm.runInNewContext(
+    extractFunction(src, "function buildLampHalos(") + "\n" +
+    extractFunction(src, "function setLampGlow(") + "\n({buildLampHalos,setLampGlow})", { THREE });
+  const lamps = [{ x: 1, y: 6, z: -3 }, { x: 8, y: 7, z: 11 }];
+  const halo = buildLampHalos(lamps);
+  assert.equal(halo.geometry.index.count, 12);
+  assert.equal(halo.geometry.attributes.position.count, 8);
+  assert.equal(halo.geometry.attributes.position.getX(4), 8);
+  assert.equal(halo.material.depthTest, true);
+  assert.equal(halo.material.depthWrite, false);
+  assert.equal(halo.material.blending, THREE.AdditiveBlending);
+  const bulb = new THREE.MeshBasicMaterial();
+  setLampGlow(bulb, halo, 0.5);
+  const dusk = halo.material.uniforms.strength.value;
+  assert.ok(dusk > 0);
+  setLampGlow(bulb, halo, 1);
+  assert.ok(halo.visible && halo.material.uniforms.strength.value > dusk);
+  assert.ok(bulb.color.r > 1 && bulb.color.r > bulb.color.b);
+  setLampGlow(bulb, halo, 0);
+  assert.equal(halo.visible, false);
+  assert.equal(halo.material.uniforms.strength.value, 0);
+});
+
+test("braking stands out at night and releasing restores the running lights", () => {
+  const THREE = require("../vendor/three.min.js");
+  const src = read("index.html");
+  const setLights = vm.runInNewContext("(" + extractFunction(src, "function setRearLights(") + ")");
+  const tail = new THREE.MeshBasicMaterial();
+  setLights(tail, 0, false);
+  const day = tail.color.r;
+  setLights(tail, 1, false);
+  const running = tail.color.clone();
+  assert.ok(running.r > day);
+  setLights(tail, 1, true);
+  assert.ok(tail.color.r > 3 * running.r && tail.color.g < 0.1);
+  setLights(tail, 1, false);
+  assert.ok(tail.color.equals(running));
+  const replay = extractFunction(src, "function replayApplyAt(");
+  assert.match(replay, /setRearLights\(pc\.tailM,lampFactor,brake>\.3\)/);
+});
+
+test("the emissive map leaves closed shutters dark", () => {
+  const src = read("index.html");
+  for (const seed of [7, 63, 458.23]) {
+    const closed = new Set(), panes = new Set();
+    const ctx = {
+      scale() {}, createLinearGradient: () => ({ addColorStop() {} }),
+      beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {},
+      fillRect(x, y, w, h) {
+        if (w === 13 && h === 34) closed.add(x + "," + y);
+        if (w === 22 && h === 30) panes.add((x - 2) + "," + (y - 2));
+      },
+    };
+    const draw = vm.runInNewContext("(" + extractFunction(src, "function windowTex(") + ")", {
+      FACADE_SEED: seed, THREE: require("../vendor/three.min.js"),
+      renderer: { capabilities: { getMaxAnisotropy: () => 1 } },
+      document: { createElement: () => ({ getContext: () => ctx }) },
+    });
+    draw(false);
+    draw(true);
+    assert.ok(closed.size && panes.size);
+    for (const pane of panes) assert.ok(!closed.has(pane), pane);
+  }
+});
+
 test("package.json and package-lock.json agree on engines.node >=20", () => {
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));
