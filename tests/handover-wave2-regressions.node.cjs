@@ -201,3 +201,67 @@ test("a model whose pictures can't be read leaves none of their temporary addres
   assert.ok(made > 0, "the model has pictures inside it");
   assert.deepEqual([...live], []);
 });
+
+test("paint uses a masked coat and resets finish properties on the same car", () => {
+  const src = read("index.html"), THREE = require("../vendor/three.min.js");
+  const { paintMat, applyFinish } = vm.runInNewContext([
+    src.slice(src.indexOf("const FINISH="), src.indexOf("function applyFinish(")),
+    extractFunction(src, "function paintMat("), extractFunction(src, "function applyFinish("),
+    "({ paintMat, applyFinish })"
+  ].join("\n"), { THREE, envMat: m => m });
+  const maps = { col: new THREE.Texture(), rm: new THREE.Texture() };
+  const m = paintMat(null, true, 0xffaa00, maps);
+  assert.equal(m.clearcoatMap, maps.rm);
+  applyFinish(m, 0);
+  const metallic = m.clearcoatRoughness;
+  applyFinish(m, 1);
+  assert.ok(m.clearcoatRoughness < metallic);
+  applyFinish(m, 3);
+  assert.ok(m.sheen && m.sheen.isColor);
+  applyFinish(m, 2);
+  assert.equal(m.sheen, null);
+  assert.equal(m.clearcoat, 0);
+  applyFinish(m, 0);
+  assert.equal(m.clearcoatRoughness, metallic);
+  const lite = paintMat(null, false, 0xffaa00, maps);
+  applyFinish(lite, 3);
+  assert.equal(lite.clearcoatMap, undefined);
+  assert.equal(lite.roughnessMap, maps.rm);
+  assert.equal(lite.metalnessMap, maps.rm);
+});
+
+test("changing a rim colour updates the stationary and spinning wheels together", () => {
+  const src = read("index.html");
+  const change = vm.runInNewContext(extractFunction(src, "function modsInPlace(") + ";modsInPlace",
+    { MOD_REBUILD: [], CAR_GLB: { models: {} } });
+  const Mt = { rims: [{}, {}], spinning: [{}, {}] };
+  const rimMeshes = [{}, {}], wheels = Array.from({ length: 4 }, () => ({ userData: { blur: {} } }));
+  const car = { mods: { rimC: 0 }, refs: { Mt, rimMeshes }, glass: {}, wheels };
+  for (const rimC of [1, 0]) {
+    assert.equal(change(car, { rimC }), true);
+    for (const mesh of rimMeshes) assert.equal(mesh.material, Mt.rims[rimC]);
+    for (const w of wheels) assert.equal(w.userData.blur.material, Mt.spinning[rimC]);
+  }
+});
+
+test("grass leaves taper to tips inside the alpha cutout at both extremes of the seed", () => {
+  const src = read("index.html"), THREE = require("../vendor/three.min.js");
+  for (const seed of [0, .999]) {
+    const curves = [];
+    const pen = {
+      createLinearGradient: () => ({ addColorStop() {} }),
+      beginPath() {}, moveTo() {}, ellipse() {}, fill() {}, stroke() {},
+      quadraticCurveTo: (...args) => curves.push(args)
+    };
+    const canvas = { getContext: () => pen };
+    const tex = vm.runInNewContext(extractFunction(src, "function grassTex(") + ";grassTex()",
+      { THREE, document: { createElement: () => canvas }, rnd: () => seed, TAU: Math.PI * 2 });
+    assert.equal(tex.image, canvas);
+    assert.ok(curves.length > 0);
+    for (let i = 0; i < curves.length; i += 2) {
+      const [, , x, y] = curves[i];
+      assert.ok(x > 0 && x < canvas.width && y > 0 && y < canvas.height);
+      assert.equal(curves[i + 1][3], canvas.height);
+    }
+  }
+});

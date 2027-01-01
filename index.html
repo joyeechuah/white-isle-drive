@@ -2843,11 +2843,22 @@ function vegRock(x,z,y,s){vput("rock",x,y+s*.15,z,rnd(x,z)*TAU,s*1.3,s*.75,s,rnd
 
 function grassTex(){
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
-  for(let i=0;i<46;i++){const bx=6+Math.random()*116,h=50+Math.random()*74,bend=(Math.random()-.5)*34,v=165+Math.random()*90|0;
-    x.strokeStyle=`rgb(${v},${v},${Math.max(0,v-18)})`;x.lineWidth=1.3+Math.random()*2.2;x.lineCap="round";
-    x.beginPath();x.moveTo(bx,128);x.quadraticCurveTo(bx+bend*.3,128-h*.6,bx+bend,128-h);x.stroke();
-    if(Math.random()<.25){x.fillStyle=`rgb(${v+10},${v},${v-30})`;x.beginPath();x.ellipse(bx+bend,128-h,2,5,0,0,TAU);x.fill()}}
-  const t=new THREE.CanvasTexture(c);return t;
+  // Keep tips inside the cutout. Shorter outer leaves fan away from a darker, denser base.
+  for(let i=0;i<46;i++){
+    const u=rnd(i,17)*2-1,bx=64+Math.round(u*6)*7+(rnd(i,43)-.5)*3,h=(51+rnd(i,31)*68)*(1-.32*Math.abs(u));
+    const tip=Math.max(4,Math.min(124,bx+u*18+(rnd(i,52)-.5)*34)),y=128-h;
+    const w=1.15+rnd(i,71)*1.23,k=bx+(tip-bx)*.24,v=153+Math.floor(rnd(i,84)*71);
+    const g=x.createLinearGradient(0,128,0,y);
+    g.addColorStop(0,"#605932");g.addColorStop(.54,`rgb(${v-32},${v-25},${v-62})`);
+    g.addColorStop(1,`rgb(${v+26},${v+14},${v-21})`);
+    x.fillStyle=g;x.beginPath();x.moveTo(bx-w*.53,128);
+    x.quadraticCurveTo(k-w,128-h*.74,tip,y);x.quadraticCurveTo(k+w,128-h*.74,bx+w*.53,128);x.fill();
+    if(rnd(i,95)<.16){
+      x.fillStyle=`rgb(${v+28},${v+7},${v-45})`;x.beginPath();
+      x.ellipse(tip,y,1.45,4.7,Math.atan2(tip-k,h*.26),0,TAU);x.fill();
+    }
+  }
+  return new THREE.CanvasTexture(c);
 }
 const grassT={value:0};
 // bushes and grass the car drives into are flattened (crushed), not driven through
@@ -2906,7 +2917,7 @@ function buildVegetation(){
   // materials and instanced meshes
   const lam=()=>new THREE.MeshLambertMaterial();
   const crownM=lam(),M={trunk:lam(),crown:crownM,crownFar:crownM,shrub:lam(),rock:lam(),
-    grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.5})};
+    grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.36})};
   M.grass.onBeforeCompile=sh=>{sh.uniforms.gT=grassT;
     sh.vertexShader="uniform float gT;\n"+sh.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17;transformed.x+=sin(gT*1.9+ph)*.09*position.y;transformed.z+=cos(gT*1.5+ph)*.06*position.y;\n#endif")};
@@ -3300,12 +3311,19 @@ const PROF={
        cabin:[[1.15,1.18],[.45,1.74],[-2.05,1.78],[-2.36,1.22],[1.15,1.18]],w:2.04,cw:1.84,wb:1.48,tr:.92,rear:-2.48,front:2.44,tail:1.02,ws:[1.15,1.18],roofF:.45,roof:1.76,eye:1.52,wr:.43}
 };
 const wheelGeo={tire:new THREE.CylinderGeometry(.36,.36,.3,20),rim:new THREE.CylinderGeometry(.24,.24,.32,14),sa:new THREE.BoxGeometry(.34,.06,.42),sb:new THREE.BoxGeometry(.34,.42,.06)};
-// a spinning wheel seen at speed: the spokes would strobe (seem to stop or turn backwards), so
-// they are swapped for a blurred disc
-const wheelGeo_blur=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,4,32,32,32);
-  g.addColorStop(0,"#9aa0a8");g.addColorStop(.35,"#6c7178");g.addColorStop(.75,"#8a9098");g.addColorStop(1,"#b6bcc4");x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+// One radial texture for every rotating rim. Keep the hub, recessed brake and machined lip
+// visible at speed. The neutral map takes the same colour as the stationary spokes.
+const wheelGeo_blur=(()=>{
+  const c=document.createElement("canvas");c.width=c.height=128;
+  const x=c.getContext("2d"),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,"#484848");g.addColorStop(.15,"#303030");g.addColorStop(.18,"#dddddd");
+  g.addColorStop(.25,"#777777");g.addColorStop(.32,"#333333");g.addColorStop(.4,"#ababab");
+  g.addColorStop(.68,"#686868");g.addColorStop(.8,"#858585");g.addColorStop(.87,"#363636");
+  g.addColorStop(.93,"#262626");g.addColorStop(.96,"#eeeeee");g.addColorStop(1,"#999999");
+  x.fillStyle=g;x.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+})();
 wheelGeo.blur=new THREE.CylinderGeometry(.245,.245,.335,24);
-const blurM=new THREE.MeshPhongMaterial({map:wheelGeo_blur,shininess:60});
 const tireM=new THREE.MeshPhongMaterial({color:0x141416,shininess:18});
 const rimM=new THREE.MeshPhongMaterial({color:0xb6bcc4,shininess:170,specular:0xffffff});
 const spokeM=new THREE.MeshPhongMaterial({color:0x50555c,shininess:80});
@@ -3571,13 +3589,13 @@ function cockpitGeos(shape){
 // frees what a car model owns; the wheels, tyres and cockpit materials are shared by every car and stay
 // what every car shares and no car may free: wheel and body shapes, their textures, the common materials
 function carShared(){
-  const G=new Set(Object.values(wheelGeo)),M=new Set([tireM,rimM,spokeM,blurM,gaugeM,darkInM,seatM,headlinerM,cockpitInM,shadowM,trafficWheelM]),T=new Set([gaugeTex,blurM.map,shadowM&&shadowM.map]);
+  const G=new Set(Object.values(wheelGeo)),M=new Set([tireM,rimM,spokeM,gaugeM,darkInM,seatM,headlinerM,cockpitInM,shadowM,trafficWheelM]),T=new Set([gaugeTex,wheelGeo_blur,shadowM&&shadowM.map]);
   for(const k in SHAPE_CACHE){const p=SHAPE_CACHE[k];G.add(p.body);G.add(p.cabin);G.add(p.bodyR);G.add(p.bodyL);if(p.headGeo)G.add(p.headGeo);if(p.tailGeo)G.add(p.tailGeo);for(const t of [p.bt,p.ct])for(const x of Object.values(t))T.add(x);
     for(const l of Object.values(p.liv))for(const x of [l.R,l.L,l.cab])if(x)T.add(x);for(const m of Object.values(p.glass))M.add(m)}
   for(const k in COCKPIT_CACHE){const c=COCKPIT_CACHE[k];G.add(c.staticGeo);G.add(c.paintGeo);G.add(c.wheelGeo);G.add(c.gaugeGeo)}
   for(const t of Object.values(PLATE_TEX))T.add(t);
   for(const k in WHEEL_CACHE)for(const g of Object.values(WHEEL_CACHE[k]))G.add(g);
-  for(const k in LOOKM){for(const m of Object.values(LOOKM[k]))if(m.isMaterial){M.add(m);if(m.map)T.add(m.map)}LOOKM[k].rims.forEach(m=>M.add(m))}
+  for(const k in LOOKM){for(const m of Object.values(LOOKM[k]))if(m.isMaterial){M.add(m);if(m.map)T.add(m.map)}for(const a of [LOOKM[k].rims,LOOKM[k].spinning])a.forEach(m=>M.add(m))}
   for(const g of CAR_GLB.geos)G.add(g);for(const m of CAR_GLB.mats)M.add(m);for(const t of CAR_GLB.texs)T.add(t);
   return{G,M,T};
 }
@@ -3767,7 +3785,8 @@ function paintSurface(za,zb,secFn,TW,TH0,ends,fn,geo,zr0){
     o.c=1;o.r=.36;o.m=.35;o.l=0;o.lr=1;o.lg=1;o.lb=1;fn(L[a]*e+L[a+5]*f,L[a+1]*e+L[a+6]*f,z,L[a+2]*e+L[a+7]*f,L[a+3]*e+L[a+8]*f,L[a+4]*e+L[a+9]*f,o,px,j/TH);
     sum[0]+=Math.min(1,o.c);sum[1]+=o.r;sum[2]+=o.m;sum[3]+=o.l*o.lr;sum[4]+=o.l*o.lg;sum[5]+=o.l*o.lb};
   const store=(i,j,n)=>{const q=((TH-1-j)*TW+i)*4,k=255/n;col[q]=col[q+1]=col[q+2]=Math.round(Math.pow(sum[0]/n,1/2.2)*255);
-    rm[q]=0;rm[q+1]=Math.round(sum[1]*k);rm[q+2]=Math.round(sum[2]*k);
+    // Pack clear coat coverage into spare red. Dark trim, panel gaps and glass lose the paint highlight.
+    rm[q]=Math.round(sum[0]*k);rm[q+1]=Math.round(sum[1]*k);rm[q+2]=Math.round(sum[2]*k);
     lit[q]=Math.round(sum[3]*k);lit[q+1]=Math.round(sum[4]*k);lit[q+2]=Math.round(sum[5]*k);col[q+3]=rm[q+3]=lit[q+3]=255};
   for(let i=0;i<TW;i++){column(i);if(zr0&&(z<zr0[0]||z>zr0[1]))continue;for(let j=0;j<TH;j++){sum.fill(0);sample(j);store(i,j,1)}}
   // A pixel is wide across the nose and the tail. There, each one on an edge takes the average of six points.
@@ -3977,8 +3996,19 @@ function lookMats(env,hi){
    dx.strokeStyle="rgba(22,25,28,.55)";dx.lineWidth=2;
    for(let i=0;i<8;i++){const a=i/8*TAU;dx.beginPath();dx.moveTo(64+Math.cos(a)*26,64+Math.sin(a)*26);dx.lineTo(64+Math.cos(a+.22)*56,64+Math.sin(a+.22)*56);dx.stroke()}}
   const discTex=new THREE.CanvasTexture(discCanvas);discTex.encoding=THREE.sRGBEncoding;
+  // Lathe UVs follow the ten profile rings. The centre strip (4/9 to 5/9) is the tread.
+  const tc=document.createElement("canvas");tc.width=64;tc.height=256;
+  const tx=tc.getContext("2d"),tg=tx.createLinearGradient(0,0,0,256);
+  tg.addColorStop(0,"#101113");tg.addColorStop(.12,"#25262a");tg.addColorStop(.28,"#18191c");
+  tg.addColorStop(.5,"#202124");tg.addColorStop(.72,"#18191c");tg.addColorStop(.88,"#25262a");tg.addColorStop(1,"#101113");
+  tx.fillStyle=tg;tx.fillRect(0,0,64,256);
+  tx.fillStyle="#0b0c0e";for(const y of [20,62,119,127,135,192,234])tx.fillRect(0,y,64,2);
+  tx.fillStyle="#323338";for(const y of [22,60,194,232])tx.fillRect(0,y,64,1);
+  tx.fillStyle="#121316";for(let u=0;u<64;u+=8){tx.fillRect(u,99,2,22);tx.fillRect(u+4,135,2,22)}
+  const tireTex=new THREE.CanvasTexture(tc);tireTex.encoding=THREE.sRGBEncoding;tireTex.wrapS=THREE.RepeatWrapping;tireTex.repeat.set(8,1);
   const o={
-    tire:new THREE.MeshStandardMaterial({color:0x111316,roughness:.84,metalness:0,envMap:env,envMapIntensity:.25}),
+    tire:new THREE.MeshStandardMaterial({color:0xffffff,map:tireTex,roughness:.87,metalness:0,envMap:env,envMapIntensity:.22}),
+    spinning:MOD_RIMC.map(color=>envMat(new THREE.MeshStandardMaterial({color,map:wheelGeo_blur,metalness:.34,roughness:.4,envMap:env,envMapIntensity:.85}))),
     rim:new THREE.MeshStandardMaterial({color:0xaeb4bc,roughness:.24,metalness:1,envMap:env,envMapIntensity:1.0}),
     rimIn:new THREE.MeshStandardMaterial({color:0x4e5359,roughness:.42,metalness:1,envMap:env,envMapIntensity:.6,side:THREE.DoubleSide}),
     disc:new THREE.MeshStandardMaterial({color:0xa8adb4,map:discTex,roughness:.36,metalness:.92,envMap:env,envMapIntensity:.75}),
@@ -3994,7 +4024,7 @@ function lookMats(env,hi){
 function paintMat(env,hi,color,maps){
   const P=hi?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
   return envMat(new P(Object.assign({color,map:maps.col,roughnessMap:maps.rm,metalnessMap:maps.rm,roughness:1,metalness:1,envMap:env,envMapIntensity:.75},
-    hi?{clearcoat:1,clearcoatRoughness:.03}:{})));
+    hi?{clearcoat:1,clearcoatMap:maps.rm}:{})));
 }
 // plate: a small canvas
 const PLATE_TEX={};
@@ -4013,10 +4043,19 @@ function plateMat(text){text=text||MOD_STOCK.plate;
 function aeroGeo(chord,thick,span){const s=new THREE.Shape();s.moveTo(0,0);s.quadraticCurveTo(chord*.25,thick*1.4,chord,thick*.2);s.lineTo(chord,0);s.quadraticCurveTo(chord*.3,-thick*.25,0,0);
   const g=new THREE.ExtrudeGeometry(s,{depth:span,bevelEnabled:false,curveSegments:10});g.rotateY(Math.PI/2);g.translate(-span/2,0,0);g.rotateY(Math.PI);return g}
 // paint finishes: METALLIC (stock), GLOSS, MATTE, PEARL. The paint texture holds the stock values; these scale them
-const FINISH=[{m:1,r:1,cc:1,e:.75},{m:.3,r:.85,cc:1,e:.75},{m:.4,r:2,cc:0,e:.45},{m:1.6,r:.8,cc:1,e:.85,sh:0xc4d2ff}];
-// the simpler material (phones, SMOOTH) has no clear coat to carry the shine, so its paint reflects less, or it looks washed out
-function applyFinish(m,i){const f=FINISH[i]||FINISH[0],pl=m.isMeshPhysicalMaterial;m.metalness=f.m*(pl?1:.55);m.roughness=f.r*(pl?1:1.15);m.envMapIntensity=f.e*(pl?1:.6);
-  if(m.isMeshPhysicalMaterial){m.clearcoat=f.cc;m.sheen=f.sh?new THREE.Color(f.sh):null}m.needsUpdate=true}
+const FINISH=[
+  {m:1,r:1,cc:.84,cr:.14,e:.8},                   // metallic
+  {m:.3,r:.82,cc:1,cr:.045,e:.78},                // gloss
+  {m:.35,r:2.15,cc:0,cr:1,e:.42},                 // matte
+  {m:1.45,r:.92,cc:.9,cr:.1,e:.88,sh:0xc4d2ff}   // pearl
+];
+// The simpler material (phones, SMOOTH) has no clear coat and needs less reflection.
+function applyFinish(m,i){
+  const f=FINISH[i]||FINISH[0],pl=m.isMeshPhysicalMaterial;
+  m.metalness=f.m*(pl?1:.55);m.roughness=f.r*(pl?1:1.15);m.envMapIntensity=f.e*(pl?1:.6);
+  if(pl){m.clearcoat=f.cc;m.clearcoatRoughness=f.cr;m.sheen=f.sh?new THREE.Color(f.sh):null}
+  m.needsUpdate=true;
+}
 // decals painted from the shape itself: stripes over the top, a stripe along the side, a race number on the doors.
 // Each is a mask (white where the colour goes) drawn over the paint; masks for stripes are shared by every car of a
 // body type, a race number's are drawn per number (one for each side, so the digits read the right way on both)
@@ -4051,8 +4090,8 @@ function liveryMasks(parts,type,num){
 // the window glass for a tint: one material per body type and tint, shared
 function glassTint(parts,t,env,hi){
   if(!parts.glass[t]){const P=hi?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
-    parts.glass[t]=envMat(new P(Object.assign({color:MOD_TINT[t],roughness:.03,metalness:0,envMap:env,envMapIntensity:1.3,alphaMap:parts.ct.lit,alphaTest:.5,
-      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4},hi?{clearcoat:1,clearcoatRoughness:0}:{})))}
+    parts.glass[t]=envMat(new P(Object.assign({color:t===1?0x1a2934:MOD_TINT[t],roughness:.075,metalness:0,envMap:env,envMapIntensity:1.4,alphaMap:parts.ct.lit,alphaTest:.5,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4},hi?{clearcoat:.8,clearcoatRoughness:.055}:{})))}
   return parts.glass[t];
 }
 const tipMat=(i,env,Mt)=>i?envMat(new THREE.MeshStandardMaterial({color:MOD_EXHC[i],roughness:i===1?.4:.15,metalness:1,envMap:env,envMapIntensity:1})):Mt.chrome;
@@ -4075,7 +4114,10 @@ function modsInPlace(c,to){
   const cab=c.glbActive?[]:[c.glass.material];
   if(M.fin!==to.fin)[c.bodyM,...cab,...R.livMats].forEach(m=>applyFinish(m,to.fin));
   if(M.roof!==to.roof&&cab.length){const r=MOD_ROOF[to.roof];cab[0].color.copy(r===null?c.bodyM.color:new THREE.Color(r))}
-  if(M.rimC!==to.rimC)R.rimMeshes.forEach(m=>m.material=R.Mt.rims[to.rimC]||R.Mt.rim);
+  if(M.rimC!==to.rimC){
+    R.rimMeshes.forEach(m=>m.material=R.Mt.rims[to.rimC]||R.Mt.rim);
+    c.wheels.forEach(w=>w.userData.blur.material=R.Mt.spinning[to.rimC]||R.Mt.spinning[0]);
+  }
   if(M.cal!==to.cal)R.calM.color.setHex(to.cal>0?MOD_CAL[to.cal]:R.S.cal);
   if(M.exhC!==to.exhC){const old=R.tips[0]&&R.tips[0].material,m=tipMat(to.exhC,R.env,R.Mt);R.tips.forEach(t=>t.material=m);if(old&&old!==R.Mt.chrome){CAR_ENV.mats.delete(old);old.dispose()}}
   if(M.livC!==to.livC)R.livMats.forEach(m=>m.color.setHex(MOD_LIVC[to.livC]));
@@ -4122,7 +4164,7 @@ function buildLook(cd,color,env,q,mods){
   // livery: in its own colour, with the paint's shine
   if(M.liv>0){const mk=liveryMasks(parts,M.liv,M.num),P=hi?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
     const lm=(a,rm)=>{const m=envMat(new P(Object.assign({color:MOD_LIVC[M.livC],roughnessMap:rm,metalnessMap:rm,envMap:env,alphaMap:a,alphaTest:.5,
-      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4},hi?{clearcoatRoughness:.03}:{})));applyFinish(m,M.fin);livMats.push(m);return m};
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4},hi?{clearcoatMap:rm}:{})));applyFinish(m,M.fin);livMats.push(m);return m};
     const lb=lm(mk.R,parts.bt.rm);
     if(mk.L)shell.add(new THREE.Mesh(parts.bodyR,lb),new THREE.Mesh(parts.bodyL,lm(mk.L,parts.bt.rm)));else shell.add(new THREE.Mesh(parts.body,lb));
     if(mk.cab)glass.add(new THREE.Mesh(parts.cabin,lm(mk.cab,parts.ct.rm)))}
@@ -4192,7 +4234,7 @@ function buildLook(cd,color,env,q,mods){
     const spin=new THREE.Group();spin.scale.setScalar(sc);
     const ty=new THREE.Mesh(W.tire,Mt.tire);ty.castShadow=true;const fc=new THREE.Mesh(W.face,rimM),br=new THREE.Mesh(W.barrel,Mt.rimIn),lp=new THREE.Mesh(W.lip,rimM);rimMeshes.push(fc,lp);const cp=new THREE.Mesh(W.cap,Mt.black);
     spin.add(ty,fc,br,lp,cp);
-    const bl=new THREE.Mesh(wheelGeo.blur,blurM);bl.rotation.z=Math.PI/2;bl.visible=false;spin.add(bl);spin.userData.spokes=[fc,cp];spin.userData.blur=bl;
+    const bl=new THREE.Mesh(wheelGeo.blur,Mt.spinning[M.rimC]||Mt.spinning[0]);bl.rotation.z=Math.PI/2;bl.visible=false;spin.add(bl);spin.userData.spokes=[fc,cp];spin.userData.blur=bl;
     const fixed=new THREE.Group();fixed.scale.setScalar(sc);fixed.add(new THREE.Mesh(W.disc,Mt.disc),new THREE.Mesh(W.hub,Mt.rimIn));
     const cal=new THREE.Mesh(W.cal,calM);cal.position.x=.02;cal.rotation.x=z>0?0:Math.PI*.1;fixed.add(cal);
     st.add(fixed,spin);G.add(st);wheels.push(spin);if(f)front.push(st)});
