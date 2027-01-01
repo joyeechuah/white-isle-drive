@@ -34,7 +34,7 @@ Notable development milestones for [White Isle Drive](README.md). This is a cura
 - **Race starts:** the car stands still until GO on a sloping grid, and with AUTO GAS on it sets off at GO after a reset too.
 - **Map and sign-in:** the map opens with the whole island on screen and no marker over a place name, and after closing Google's sign-in window you can try again at once.
 - **Safari:** pressing APPLY straight after typing a number plate works the first time.
-- **Camera:** the chase view comes back out from a wall at the same speed on every phone and screen, and the shake of a crash dies away while you look behind instead of coming when you let go of REAR.
+- **Camera:** the chase view comes back out from a wall at the same speed on every phone and screen, and the shake of a crash dies away while you look behind instead of coming when you let go of REAR. Among trees, where the camera comes in close, the car stays in the picture; it used to drop below the bottom edge.
 - **Selling a car** pays its credits without driver XP: one sale could take a new driver to level 5.
 - **Easier to read:** the start screen's messages and the replay's title have a dark backing, and on an upright phone the dealership shows the whole car, clear of its name.
 - **Also:** a map popup stays with its marker when the phone is turned or the map is zoomed; the map's key no longer covers the scale on a phone held sideways; replayed traffic no longer floats; no grass shows through the road at junctions on a phone; the pause menu needs no scrolling in a laptop's browser window; leaving the window while the garage door opens pauses the game.
