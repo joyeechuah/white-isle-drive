@@ -716,10 +716,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <h3>WHITE ISLE DRIVE</h3><h2 id="howTitle">How to play</h2>
   <div id="howGrid" tabindex="0" role="group" aria-labelledby="howTitle">
     <section id="howNew"><h3>What's new</h3><ul>
+      <li><b>2 Jan</b>Steering that works at top speed</li>
       <li><b>31 Dec</b>Phones: steering buttons and pedals fit your thumbs</li>
       <li><b>31 Dec</b>Tilt steering is accurate, with a bar to see it</li>
       <li><b>31 Dec</b>Handbrake drifts that keep their speed</li>
-      <li><b>31 Dec</b>You can see the rain fall</li>
     </ul></section>
     <section><h3>Driving</h3><dl>
       <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, then brake again to reverse</dd></div>
@@ -5020,9 +5020,24 @@ function groundKph(){return Math.hypot(P.vx,P.vz)*3.6}
 //   hold in an ordinary bend at the most). They let go over slOn s. A slide on the handbrake loses slScrub of its speed a
 //   second (slHb m/s² at the most; 6 on a straight).
 const STEER_SENS=[.7,1,1.35];
-const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
+const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,rUpTop:5,topV:70,aero:.4,aeroV:83,
   asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10,csLate:13,csRoom:.5,csRise:40,jPlan:3,jHold:.06,jRoll:20,jSharp:1.15,
   slGrip:2.1,slTurn:1.2,slK:5.5,slYaw:2.4,slBack:.25,slV:6,slOn:.2,slHold:.8,slCatch:.5,slEnd:.35,slKeep:.85,slHb:10,slScrub:.36,slMax:.4,slMaxHb:.55};
+// Very high speed (Jo Yee, 2 Jan 2027, on a computer with driving assist off: above all at top speed, holding left or right
+// did next to nothing, STEERING HIGH or not). At 300 km/h a held key had turned the car 1.2 degrees after half a second,
+// 12 cm to the side over 42 m of road, and all of the wheel was a circle of 418 m, which half the coast road is tighter
+// than. Two causes: a key went on turning the wheel in as slowly as at 140 km/h (rUpHi), and the grip only ever fell with
+// speed. From steerV (140 km/h) up the key now turns the wheel in faster again, rUpTop from topV (250 km/h) on, and the air
+// presses the car down, as it does a real one: aero (40%) more grip at aeroV (300 km/h), growing with the square of the speed.
+// That counts for the driver's own steering. Driving assist still plans its speeds without it, slides are as they were, and
+// so is everything below 140 km/h
+const downforce=v=>1+HD.aero*Math.max(0,v*v-HD.steerV*HD.steerV)/(HD.aeroV*HD.aeroV-HD.steerV*HD.steerV);
+// the fastest speed for a bend with it (k v² = aC x downforce(v)); without it, the same as before
+function vCornerDown(k,aC){
+  const v=vCorner(k,aC);if(v<=HD.steerV)return v;
+  const d=HD.aero/(HD.aeroV*HD.aeroV-HD.steerV*HD.steerV),left=k-aC*d;
+  return left>0?Math.sqrt(aC*(1-d*HD.steerV*HD.steerV)/left):1e9;
+}
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -5033,7 +5048,8 @@ const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rM
 // Dec 2026, where turned in good time the car slowed to 43 km/h at every town T-junction)
 // jMinV: the slowest a junction is planned at (0 in a race, which slows for a junction as for a bend). sharp: the way
 // out is known, and one that turns back sharper than a right angle is planned at the speed of its own tighter arc
-// plan: how hard to brake for it (the assist's own csPlan and jPlan if 0); react: seconds before the brakes bite
+// plan: how hard to brake for it (the assist's own csPlan and jPlan if 0: with a plan of its own it is the BRAKE warning,
+// for a driver who steers, so with downforce); react: seconds before the brakes bite
 function limitFromAngles(ang,sp,aC,jn,jMinV=0,sharp=false,plan=0,react=.35){
   let lim=1e9;
   for(let i=1;i<ang.length-1;i++){
@@ -5041,7 +5057,7 @@ function limitFromAngles(ang,sp,aC,jn,jMinV=0,sharp=false,plan=0,react=.35){
     if(jn&&jn.length)for(const j of jn)if(i>=j-1&&i<=j+2){
       const turn=Math.abs(wrapA(ang[Math.min(ang.length-1,j+3)]-ang[Math.max(0,j-2)]));
       k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);vMin=sharp?Math.min(jMinV,vCorner(1/sharpRadius(turn),aC)):jMinV;break}
-    const vc=Math.max(vMin,vCorner(k,aC)),dd=i*8;
+    const vc=Math.max(vMin,(plan?vCornerDown:vCorner)(k,aC)),dd=i*8;
     lim=Math.min(lim,Math.sqrt(vc*vc+2*(plan||(vMin?HD.jPlan:HD.csPlan))*Math.max(0,dd-sp*react)));
   }
   return lim;
@@ -5225,14 +5241,16 @@ function stepPlayer(dt){
   const bySteer=tgt===0?P.steerBy||"key":!steerHeld()?"tilt":padSteers()?"touch":"key",direct=bySteer!=="key";P.steerBy=bySteer;
   const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
   tgt=touchTurn(tgt,bySteer==="touch",Math.max(P.slide,hb&&sp>HD.slV?1:0),dt,sp,rCap);
-  const rate=bySteer==="touch"&&tgt*P.steer<=0?TOUCH.back:direct?HD.rCounter:!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
+  const rate=bySteer==="touch"&&tgt*P.steer<=0?TOUCH.back:direct?HD.rCounter:!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(lerp(HD.rUp,HD.rUpHi,vNs),HD.rUpTop,hb?0:clamp((sp-HD.steerV)/(HD.topV-HD.steerV),0,1)*(1-P.slide))*STEER_SENS[save.steer]);
   P.steer+=clamp(tgt-P.steer,-rate*dt,rate*dt);
   // a short easing on top rounds off the start and end of each key press so the turn builds and lets go smoothly
   P.steerS=(P.steerS||0)+(P.steer-(P.steerS||0))*(1-Math.exp(-dt*HD.steerEase));
   const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),direct?1:lerp(1,HD.expHi,vNs));   // (tilt and the on-screen buttons have their own curves)
   // at low speed a full key press would spin the car on the spot, so the
   // tightest circle grows with speed (about 12 m at 30 km/h, 20 m at 60 km/h)
-  let rT=s*rCap*dirV*turnScale;
+  // (what the downforce adds comes in with the wheel: a little of it, by tilt or a stick, steers as finely as it did)
+  const rDown=Math.min(rGeo,rLat*downforce(sp),rLow)-rCap;
+  let rT=s*(rCap+rDown*Math.abs(s))*dirV*turnScale;
   // sliding, the nose follows the path plus whatever is missing to the angle the wheel asks for; it eases back as the tyres hold
   if(sp>HD.slV&&P.slide>0&&dirV>0){
     // sa: how far the nose is ahead of the way the car is going (positive = to the right)
