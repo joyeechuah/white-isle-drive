@@ -184,7 +184,7 @@ test.describe("steering with the buttons", () => {
       expect(x[200][2], `${name}: FAST against NORMAL`).toBeGreaterThan(x[200][1] * 1.12);
       if (!x.hand) expect(x[500][1], `${x.kph} km/h, 0.5 s: degrees`).toBeLessThan(x.kph < 70 ? 16 : 13);
     }
-    for (const hand of [false]) {
+    for (const hand of [false, true]) {
       const all = r.filter((x) => x.hand === hand && x.kph >= 80).map((x) => x[200][1]);
       expect(Math.max(...all) / Math.min(...all), `0.2 s from 80 to 165 km/h${hand ? ", handbrake" : ""}: most against least, ${all.join(", ")} degrees`).toBeLessThan(hand ? 1.5 : 1.25);
     }
