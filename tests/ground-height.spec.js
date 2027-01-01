@@ -11,7 +11,8 @@ const compare = (picked) => {
   T.scene.traverse((m) => {
     if (!m.isMesh || m === terrain || !m.receiveShadow || m.castShadow) return;
     if (m.userData.layer) return;   // grass and shrubs, which cars flatten
-    for (let q = m; q; q = q.parent) if (!q.visible || q === T.pc.G) return;
+    // (nor your car, nor the cars driving past: their wheels take shadows too, and one on a junction was ground 68 cm high)
+    for (let q = m; q; q = q.parent) if (!q.visible || q === T.pc.G || T.TRAFFIC.some((t) => t.c.G === q)) return;
     meshes.push(m);
   });
   const junctions = T.NODES.filter((n) => n.r).sort((a, b) => Math.hypot(a.x - T.HOUSE.x, a.z - T.HOUSE.z) - Math.hypot(b.x - T.HOUSE.x, b.z - T.HOUSE.z));

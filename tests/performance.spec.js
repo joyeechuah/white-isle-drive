@@ -180,6 +180,9 @@ test.describe("performance", () => {
   test("leaving the garage builds no new programs and uploads no new pictures @webgl", async ({ game }) => {
     test.setTimeout(600000);
     await game.open({ render: true });
+    // the picture's scale stays as it is: on a slow machine it goes down after 3 s, and the sea's reflection is given up with
+    // it, one picture fewer whenever that came between the two counts
+    await game.eval(() => Object.assign(__T.RES, { baseline: 0, retry: 1e9, raiseWait: 1e9 }));
     await game.frames(4);
     const count = () => game.eval(() => ({ programs: __T.renderer.info.programs.length, textures: __T.renderer.info.memory.textures }));
     const before = await count();
