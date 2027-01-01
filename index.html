@@ -3135,7 +3135,7 @@ function mirrorSeaCamera(src,eye,aim){
   eye.updateMatrixWorld();
 }
 function updateSeaMirror(){
-  const r=seaMirror,p=camera.position,size=seaReflectionSize(save.gfx,isTouch,prNow/PR_MAX);
+  const r=seaMirror,p=camera.position,size=seaReflectionSize(save.gfx,isTouch,resLow());
   r.weight.value=0;
   if(!size){
     if(r.target){r.target.dispose();r.target=null;r.map.value=null}
@@ -5117,6 +5117,8 @@ function laneNear(e,x){
 // sliding, more sideways than along its nose, at over 2 m/s: the car isn't standing, so the brake slows it and doesn't put
 // it in reverse
 const slidingAcross=()=>{const s=Math.abs(P.vz*Math.sin(P.h)-P.vx*Math.cos(P.h));return s>2&&s>Math.abs(speedF())};
+// how wet the road counts for the tyres: with WET GRIP REALISTIC, in free driving
+const wetNow=()=>save.wetGrip&&!ev&&P.onRoad?WTH.wet:0;
 const REVERSE_STOP=.03; // allow for tiny residual movement, but brake a car that is still creeping forwards
 function stepPlayer(dt){
   const cd=curCar();
@@ -5130,7 +5132,7 @@ function stepPlayer(dt){
   const gas=kG(),brake=kB()||(!!ev&&ev.phase==="finish"&&vF>.5),hb=kH(),sp0=Math.abs(vF),gA=gas?gasAmt():0,bA=kB()?brakeIn():1;
   const vMax=onRoad?cd.top/3.6:sand?Math.min(cd.top/3.6*.35,20):Math.min(cd.top/3.6*.45,30),power=(HD.pBase+cd.acc*HD.pAcc)*damagePower(P);
   // tyre grip: arcade-strong on asphalt, a bit more at low speed; opt-in realistic wet grip applies in free ride only
-  const wetRoad=save.wetGrip&&!ev&&onRoad?WTH.wet:0,wetLat=1-.14*wetRoad,wetBrk=1-.12*wetRoad;
+  const wetRoad=wetNow(),wetLat=1-.14*wetRoad,wetBrk=1-.12*wetRoad;
   const vN=clamp(sp0/55,0,1),aLatRoad=9.81*(HD.latBase+cd.grip*HD.latGrip)*(1+HD.latLow*(1-vN))*wetLat,aLat=aLatRoad*surf;
   // road the car is driving along, and which way along it
   const f0=fwdOf(P.h),rdir=nr?((f0.x*nr.dx+f0.z*nr.dz)>=0?1:-1):1;
@@ -8343,7 +8345,7 @@ function drawSpeedBlur(){
     return;
   }
   if(state!=="DRIVE"||!pc||lookingBehind||camMode===3||P.water||
-    (save.gfx===0&&prNow<PR_MAX*.9))return;
+    (save.gfx===0&&resLow()<.9))return;
   const strength=speedBlurStrength(speedF());
   if(!strength)return;
   const {width:w,height:h}=renderer.domElement;
@@ -8998,13 +9000,14 @@ function brakeSoon(dt){
   if(save.assist||vF<14||!nr||!P.onRoad||P.air||(ev&&ev.phase!=="run")){WARN.on=0;WARN.at=0;return false}
   WARN.on=Math.max(0,WARN.on-dt);WARN.at-=dt;
   if(WARN.at<=0){WARN.at=.08;
-    const f=fwdOf(P.h),dir=f.x*nr.dx+f.z*nr.dz>=0?1:-1,vN=clamp(vF/55,0,1),
-      aC=9.81*(HD.latBase+curCar().grip*HD.latGrip)*(1+HD.latLow*(1-vN))*WARN.grip;let lim=1e9,R=null,at=0;
+    // (a wet road holds and brakes as much less here as in stepPlayer: on one the sign came too late, or not at all)
+    const f=fwdOf(P.h),dir=f.x*nr.dx+f.z*nr.dz>=0?1:-1,vN=clamp(vF/55,0,1),wet=wetNow(),plan=WARN.plan*(1-.12*wet),
+      aC=9.81*(HD.latBase+curCar().grip*HD.latGrip)*(1+HD.latLow*(1-vN))*WARN.grip*(1-.14*wet);let lim=1e9,R=null,at=0;
     if(ev){if(ev.d<14){R=ev.R;at=ev.sNow}}
     else if(gps.route&&gps.route.len>40){const tr=trackRoute(gps.route,P.x,P.z,0);if(tr.d<14){R=gps.route;at=tr.s}}
     if(R){const q=edgePos(R,at);if(q.dx*f.x+q.dz*f.z<.5)R=null}
-    if(R)lim=pathLimit(R,at,vF,aC,ev?0:vCorner(1/HD.jR,aC),WARN.plan,WARN.react);
-    else if(Math.abs(wrapA(Math.atan2(nr.dx*dir,nr.dz*dir)-P.h))<.6)lim=cornerLimit(nr,dir,vF,aC,WARN.plan,WARN.react).lim;
+    if(R)lim=pathLimit(R,at,vF,aC,ev?0:vCorner(1/HD.jR,aC),plan,WARN.react);
+    else if(Math.abs(wrapA(Math.atan2(nr.dx*dir,nr.dz*dir)-P.h))<.6)lim=cornerLimit(nr,dir,vF,aC,plan,WARN.react).lim;
     if(vF>lim)WARN.on=.3}
   return WARN.on>0;
 }
@@ -9065,9 +9068,14 @@ let prevTs=0,fishT=0,doorOpen=1;
 // again, step back up. Steps are small and spaced out so the picture never pumps.
 // A level that turned out too slow right after stepping up to it is not retried for 30 s, so a phone on the
 // edge doesn't flip back and forth.
-const RES={frames:[],elapsed:0,baseline:0,previous:0,retry:0,raiseWait:0,sinceRaise:Infinity};
+const RES={frames:[],elapsed:0,baseline:0,previous:0,retry:0,raiseWait:0,sinceRaise:Infinity,low:1,was:1};
+// The sea's reflection and the motion blur are left out of a picture that had to step down. They went by the scale of the
+// moment, so on a computer at the edge of its speed, where the scale is tried higher for 3 s in every 33, the sea changed
+// colour each time. Now they go by the lowest scale it needed since GRAPHICS or the window last changed (a step down that
+// turned out not to help doesn't count)
+const resLow=()=>Math.min(prNow/PR_MAX,RES.low);
 function resetResolutionSample(){
-  RES.frames.length=0;RES.elapsed=0;RES.baseline=0;RES.retry=0;RES.raiseWait=0;RES.sinceRaise=Infinity;
+  RES.frames.length=0;RES.elapsed=0;RES.baseline=0;RES.retry=0;RES.raiseWait=0;RES.sinceRaise=Infinity;RES.low=1;
 }
 function adaptRes(dt){
   if(document.hidden||PR_MIN>=PR_MAX||!(dt>0))return;
@@ -9081,12 +9089,13 @@ function adaptRes(dt){
   if(RES.baseline){
     // A cheaper picture should earn its loss of detail. Roll back a fruitless trial: a phone held back by its
     // processor, or by battery saving, runs no faster at a lower scale, only blurrier. Not tried again for a minute.
-    if(median>RES.baseline*.95){next=RES.previous;RES.retry=60}
+    if(median>RES.baseline*.95){next=RES.previous;RES.retry=60;RES.low=RES.was}
     RES.baseline=0;
   }
   if(next===prNow){
     if(median>1/36&&prNow>PR_MIN&&RES.retry===0){
       RES.previous=prNow;RES.baseline=median;next=Math.max(PR_MIN,prNow-.25);
+      RES.was=RES.low;RES.low=Math.min(RES.low,next/PR_MAX);
       RES.raiseWait=RES.sinceRaise<8?30:6;
     }else if(median<1/50&&prNow<PR_MAX&&RES.raiseWait===0){
       next=Math.min(PR_MAX,prNow+.25);RES.sinceRaise=0;

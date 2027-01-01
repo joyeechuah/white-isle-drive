@@ -166,3 +166,52 @@ test("the BRAKE button lights up and the sign says BRAKE, also while braking, un
   expect((await look(150, { s: true })).lit, "while braking").toBe(true);
   expect(await look(40)).toEqual({ same: true, lit: false, sign: "" });
 });
+
+// WET GRIP: REALISTIC takes 14% off the tyres' hold and 12% off the brakes. The sign counted with a dry road.
+test("on a wet road with realistic grip it comes sooner, by as much as the road holds less", async ({ game }) => {
+  const r = await game.eval(() => {
+    const T = __T,
+      P = T.P;
+    // for each bend: the fastest speed 60 m before it that gives no sign
+    const quiet = (wet) => {
+      T.save.wetGrip = wet > 0;
+      T.WTH.wet = wet;
+      const out = [];
+      for (const i of long) {
+        const e = T.EDGES[i];
+        for (let s = 40; s < e.len - 120; s += 40) {
+          const q = T.edgePos(e, s),
+            h = Math.atan2(q.dx, q.dz);
+          let lo = 14,
+            hi = 95;
+          for (let k = 0; k < 14; k++) {
+            const v = (lo + hi) / 2;
+            T.WARN.on = T.WARN.at = 0;
+            Object.assign(P, { x: q.x, z: q.z, h, vx: q.dx * v, vz: q.dz * v, onRoad: true, air: false });
+            P.nr = { e, s, d: 0, dx: q.dx, dz: q.dz, side: 0 };
+            if (T.brakeSoon(1 / 30)) hi = v;
+            else lo = v;
+          }
+          out.push(lo);
+        }
+      }
+      return out;
+    };
+    const dry = quiet(0),
+      wet = quiet(1),
+      cosmetic = (() => {
+        const w = quiet(0);
+        T.save.wetGrip = false;
+        T.WTH.wet = 1;
+        return w;
+      })();
+    const both = dry.map((d, i) => [d, wet[i]]).filter(([d]) => d > 20 && d < 90);
+    return { places: both.length, ratio: both.reduce((a, [d, w]) => a + w / d, 0) / both.length, later: both.filter(([d, w]) => w > d + 0.05).length, same: cosmetic.every((v, i) => v === dry[i]) };
+  });
+  test.info().annotations.push({ type: "wet against dry", description: JSON.stringify(r) });
+  expect(r.places).toBeGreaterThan(50);
+  expect(r.ratio, "speed without a sign, wet against dry").toBeLessThan(0.95);
+  expect(r.ratio, "speed without a sign, wet against dry").toBeGreaterThan(0.85);
+  expect(r.later, "places where the sign comes later on a wet road").toBe(0);
+  expect(r.same, "with WET GRIP: COSMETIC nothing changes").toBe(true);
+});
