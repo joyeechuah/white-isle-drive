@@ -93,6 +93,37 @@ test("water spray arcs down under gravity and expires",()=>{
   const start=y();g.P.vx=g.P.vz=0;g.run(10);const peak=y();g.run(7);
   assert.ok(peak>start && y()<peak);g.run(5);empty(g);
 });
+test("all puff corners clear the ground as particles grow, drift and turn towards the camera",()=>{
+  for(const mode of ["smoke","dust","spray"])for(const slope of [0,1,-1,2]){
+    const g=game(), {P,env,mist}=g;
+    const height=(x,z)=>slope===2?2+.28*Math.abs(x-4)-.17*z:2+slope*(.08*x-.12*z);
+    env.surfH=env.meshH=height;
+    if(mode==="dust"&&slope===2)P.nr=null;
+    if(mode==="dust")P.onRoad=false;
+    if(mode==="spray")env.WTH.wet=1;
+    P.h=.3;P.vx=19;P.vz=16;
+    let samples=0;
+    for(let frame=0;frame<80;frame++){
+      if(frame===25)P.vx=P.vz=0;
+      env.camera.rotation.set(-.42,frame*.07,.17);
+      g.run(1);
+      const v=mist.geometry.attributes.position;
+      for(let i=0;i<count(mist)*4;i++){
+        const gap=v.getY(i)-height(v.getX(i),v.getZ(i));
+        assert.ok(gap>=-1e-5,mode+" frame "+frame+" corner "+i+" clearance "+gap);
+        samples++;
+      }
+    }
+    assert.ok(samples>100,mode+" must exercise live puffs");
+    assert.equal(count(mist),0);
+  }
+});
+test("grass dust stays lighter and more opaque than the old brown tint",()=>{
+  const g=game(true);g.P.onRoad=false;g.run(3);
+  const c=g.mist.geometry.attributes.color;
+  assert.ok(count(g.mist)>0);
+  assert.ok(c.getX(0)>.7 && c.getY(0)>.5 && c.getW(0)>.4);
+});
 test("reduced motion keeps tracks, suppresses puffs, and tracks expire",()=>{
   const g=game(true);g.env.reducedMotionOn=true;g.run();
   assert.ok(count(g.marks)>0);assert.equal(count(g.mist),0);

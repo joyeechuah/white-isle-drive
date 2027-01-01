@@ -7077,9 +7077,9 @@ const TYRE_FX=(()=>{
   const tracks=batch("Tyre marks",pairs*2,mask(false)),mist=batch("Tyre mist",limit,mask(true));
   tracks.mesh.renderOrder=1;mist.mesh.renderOrder=2;
   const strips=Array.from({length:pairs},()=>({age:5,alpha:0,points:new Float32Array(24)}));
-  const puffs=Array.from({length:limit},()=>({age:1,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,size:0,alpha:0,tint:0,dx:0,dz:0,stretch:0}));
+  const puffs=Array.from({length:limit},()=>({age:1,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,size:0,alpha:0,tint:0,dx:0,dz:0,stretch:0,field:false}));
   const prev=new Float32Array(12),right=new V3(),up=new V3();
-  const colours=[[.69,.72,.75],[.54,.34,.16],[.58,.77,.91]];
+  const colours=[[.69,.72,.75],[.96,.72,.42],[.58,.77,.91]];
   let head=0,next=0,carry=0,link=false,lastX=0,lastZ=0,placed=false,seed=0,live=false;
   function reset(){
     for(const s of strips)s.age=5;
@@ -7135,8 +7135,10 @@ const TYRE_FX=(()=>{
         p.x=x+side*tr*ch-P.vx*behind;p.z=z-side*tr*sh-P.vz*behind;
         p.vx=P.vx*.14+spread*ch;p.vz=P.vz*.14-spread*sh;
         p.vy=(water?1.65:.56)+rnd(seed,2)*.46;p.g=water?9.81:tint===1?1.6:.35;
-        p.y=(i?y1:y0)+.12+(p.vy-.5*p.g*age)*age;p.vy-=p.g*age;
-        p.size=(water?.38:.62)+rnd(seed,3)*.23;p.alpha=strength*(water?.28:.32);p.tint=tint;live=true;
+        // Height above the surface. Away from roads the terrain grid is the surface.
+        p.field=!P.onRoad&&P.nr===null;
+        p.y=.12+(p.vy-.5*p.g*age)*age;p.vy-=p.g*age;
+        p.size=(water?.38:.62)+rnd(seed,3)*.23;p.alpha=strength*(water?.28:tint===1?.56:.32);p.tint=tint;live=true;
         p.dx=P.vx/speed;p.dz=P.vz/speed;p.stretch=Math.min(3,1.25*speed/rate);
       }
     }
@@ -7163,10 +7165,17 @@ const TYRE_FX=(()=>{
       const t=p.age/p.life,size=.18+p.size*Math.sqrt(t),c=colours[p.tint],a=p.alpha*(1-t)*smooth(1,2.4,d);
       // Stretch along the motion projected into the camera plane, never towards the lens.
       const dx=p.dx*right.x+p.dz*right.z,dy=p.dx*up.x+p.dz*up.z;
+      // Bound the full vertical span after stretch and camera roll. Compress both
+      // sides together so the soft edge survives instead of flattening two corners.
+      const sy=p.stretch*(dx*right.y+dy*up.y);
+      const span=Math.abs(size*right.y+dx*sy)+Math.abs(size*up.y+dy*sy);
+      const height=Math.max(p.y,p.tint===2?.15:.55*size),scale=Math.min(1,(height-.012)/Math.max(span,.001));
       for(let k=0;k<4;k++){
         const x=k%2?1:-1,y=k<2?-1:1,ext=p.stretch*(x*dx+y*dy);
         const u=x*size+dx*ext,v=y*size+dy*ext;
-        mist.pos.setXYZ(n*4+k,p.x+u*right.x+v*up.x,p.y+u*right.y+v*up.y,p.z+u*right.z+v*up.z);
+        const wx=p.x+u*right.x+v*up.x,wz=p.z+u*right.z+v*up.z;
+        const floor=p.field?meshH(wx,wz):surfH(wx,wz);
+        mist.pos.setXYZ(n*4+k,wx,floor+height+scale*(u*right.y+v*up.y),wz);
         mist.col.setXYZW(n*4+k,c[0]*light,c[1]*light,c[2]*light,a);
       }
       n++;
