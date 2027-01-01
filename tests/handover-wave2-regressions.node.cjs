@@ -368,6 +368,9 @@ test("the emissive map leaves closed shutters dark", () => {
   }
 });
 
+// the game's own rule for how far the picture has had to step down
+const pictureScale = () => read("index.html").match(/const resLow=.*\n/)[0];
+
 function seaFixture() {
   const THREE = require("../vendor/three.min.js");
   const src = read("index.html");
@@ -378,7 +381,7 @@ function seaFixture() {
   const ctx = {
     THREE, V3: THREE.Vector3, camera, sky: { position: camera.position.clone() },
     water: { visible: true }, scene: {}, state: "DRIVE", save: { gfx: 0 },
-    isTouch: false, prNow: 1, PR_MAX: 1, coastR: () => 1050, smooth: () => 0,
+    isTouch: false, prNow: 1, PR_MAX: 1, RES: { low: 1 }, coastR: () => 1050, smooth: () => 0,
     performance: { now: () => 100 }, renderer: {
       shadowMap: { enabled: true }, toneMapping: THREE.ACESFilmicToneMapping,
       clippingPlanes: [], target: null, getRenderTarget() { return this.target; },
@@ -386,7 +389,7 @@ function seaFixture() {
     },
   };
   const code = src.slice(src.indexOf("const SEA_LAYER="), src.indexOf("function seaReflectionShader("));
-  return Object.assign(ctx, vm.runInNewContext(code +
+  return Object.assign(ctx, vm.runInNewContext(pictureScale() + code +
     "\n({seaMirror,updateSeaMirror,seaTerrain,SEA_LAYER})", ctx));
 }
 
@@ -469,7 +472,7 @@ function blurFixture(touch = false) {
   const ctx = {
     THREE, V3: THREE.Vector3, SAVE_KEY: "game", isTouch: touch,
     localStorage: { getItem: k => settings.get(k), setItem: (k, v) => settings.set(k, v) },
-    matchMedia: () => preference, $: () => button, save: { gfx: 0 }, prNow: 1, PR_MAX: 1,
+    matchMedia: () => preference, $: () => button, save: { gfx: 0 }, prNow: 1, PR_MAX: 1, RES: { low: 1 },
     FOOT: { on: false }, BOAT: { on: false }, state: "DRIVE", lookingBehind: false,
     camMode: 0, pc: { G: new THREE.Group(), under: { c: [[-1,2],[1,2],[1,-2],[-1,-2]] } },
     P: { vx: 0, vz: -55 }, speedF: () => 55, clamp: (x,a,b) => Math.min(b,Math.max(a,x)),
@@ -482,7 +485,7 @@ function blurFixture(touch = false) {
   ctx.camera.position.set(0, 3, 8);
   ctx.camera.updateMatrixWorld();
   const code = src.slice(src.indexOf("const blurPreference="), src.indexOf("function syncPause("));
-  const api = vm.runInNewContext(code +
+  const api = vm.runInNewContext(pictureScale() + code +
     "\n({drawSpeedBlur,speedBlurStrength,syncBlurButton,pass:()=>blurPass})", ctx);
   return Object.assign(ctx, api, { button, preference, settings });
 }

@@ -112,3 +112,39 @@ test("Auto restores sharpness after an ineffective trial and ignores isolated st
   expect(result.trial).toContain(1.75);
   expect(result.end).toBe(2);
 });
+
+// Jo Yee's bug hunt, 2 Jan 2027: AUTO tries the sharper picture again for 3 s in every 33, and the sea's reflection and the
+// motion blur came and went with it, so near the coast the water changed colour each time
+test("at the edge of its speed a computer gives the sea's reflection up once, and doesn't switch it on and off", async ({ game }) => {
+  await game.open({ save: { v: 3, gfx: 0 } });
+  const r = await game.eval(() => {
+    const T = __T, out = {};
+    const on = () => T.seaReflectionSize(T.save.gfx, false, T.resLow()) > 0;
+    // ms a frame: the pixels' share, which falls with the scale, the rest, and the reflection's own
+    const play = (seconds, pixels, rest, mirror) => {
+      let was = on(), changes = 0, t = 0;
+      while (t < seconds) {
+        const k = T.renderer.getPixelRatio() / T.PR_MAX, dt = (pixels * k * k + rest + (was ? mirror : 0)) / 1000;
+        T.adaptRes(dt); t += dt;
+        if (on() !== was) { was = !was; changes++; }
+      }
+      return { changes, on: was, scale: T.renderer.getPixelRatio() / T.PR_MAX };
+    };
+    const fresh = () => { T.resetResolutionSample(); };
+    fresh(); out.edge = play(600, 20, 6, 7);
+    // GRAPHICS pressed round to AUTO again: a new try
+    for (let i = 0; i < 3; i++) document.getElementById("pGfx").click();
+    out.again = on();
+    fresh(); out.fast = play(120, 8, 4, 2);
+    // held back by its processor: the step down doesn't help, so nothing is taken away for it
+    fresh(); out.cpu = play(40, .2, 30, .2);
+    return out;
+  });
+  test.info().annotations.push({ type: "reflection", description: JSON.stringify(r) });
+  expect(r.edge.changes, "times the reflection came or went in 10 minutes").toBe(1);
+  expect(r.edge.on).toBe(false);
+  expect(r.edge.scale, "without it the full picture runs").toBe(1);
+  expect(r.again, "after GRAPHICS is changed").toBe(true);
+  expect(r.fast).toEqual({ changes: 0, on: true, scale: 1 });
+  expect(r.cpu.on, "a step down that didn't help").toBe(true);
+});
